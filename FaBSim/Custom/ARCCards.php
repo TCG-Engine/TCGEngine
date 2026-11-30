@@ -256,6 +256,28 @@ function FaBARCAsInstant(int $player,object $obj): bool {
     if(intval(FaBARCCard(intval($obj->UniqueID),'instantTurn'))===intval(GetTurnNumber()))return true;
     return FaBARCEffect($player,'ARC_NEXT_NAA_INSTANT')>0 || (FaBHasType($obj,'Wizard')&&FaBARCEffect($player,'ARC_NEXT_WIZARD_INSTANT')>0);
 }
+/** Project Reload's offered hand indices to the compacted hand written to disk. */
+function FaBARCReloadChoicesForSave(array $zone, int $seat): array {
+    foreach ($zone as $index => $choice) {
+        if ($choice === null || $choice->Removed()) continue;
+        if ($choice->Type === 'MZMAYCHOOSE' && in_array($choice->Tooltip, ['Reload', 'Reload_a_card_face_down'], true)) {
+            $prefix = '';
+        } elseif ($choice->Type === 'MZMULTICHOOSE' && $choice->Tooltip === 'Reload' && str_starts_with($choice->Param, '0|1|')) {
+            $prefix = '0|1|';
+        } else {
+            break;
+        }
+        $param = FaBPreparedHandParamForSave($seat, substr($choice->Param, strlen($prefix)), FaBChoiceRefs($seat, 'Hand'));
+        if ($param !== null && $prefix . $param !== $choice->Param) {
+            $copy = clone $choice;
+            $copy->Param = $prefix . $param;
+            $zone[$index] = $copy;
+        }
+        break;
+    }
+    return $zone;
+}
+
 function FaBARCLoadArsenal(int $player,string $chosen,bool $faceUp,int $power=0): bool {
     if(!FaBELEArsenalSpace($player))return false;
     $f=FaBIdentityFromMZ($chosen);if($f===null||$f['player']!==$player||!in_array($f['zone'],['Hand','Temp','Deck'],true))return false;

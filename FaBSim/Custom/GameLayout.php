@@ -362,7 +362,9 @@ window.swuTwNormalizeSelection = function(specs) {
   return {inlineNormalized: specs.map(function(spec) {
     var match = spec.zone && spec.zone.match(/^p([1-4])(.+)$/);
     if (!match || !seats.includes(match[1])) return spec;
-    return Object.assign({}, spec, {zone: (match[1] === viewer ? 'my' : 'their') + match[2]});
+    const zone = (match[1] === viewer ? 'my' : 'their') + match[2];
+    // Duel Temp cards are sent privately to their viewer and have no board slot.
+    return zone === 'myTemp' ? {...spec, zone, forcePopup: true} : {...spec, zone};
   }), offViewSpecs: []};
 };
 window.swuTwRemapCardId = function(cardId) {

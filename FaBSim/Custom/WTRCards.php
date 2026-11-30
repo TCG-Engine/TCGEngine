@@ -415,6 +415,7 @@ function EngineRemapZoneForSave(array $zone, string $zoneName, int $seat): array
     $zone = FaBPreparedDarkestChoicesForSave($zone, $seat);
     $zone = FaBDTDPreparePitchChoicesForSave($zone, $seat);
     $zone = FaBPreparedHandChoicesForSave($zone, $seat);
+    $zone = FaBARCReloadChoicesForSave($zone, $seat);
     $zone = FaBELEFusionChoicesForSave($zone, $seat);
     $zone = FaBHVYBeatChoicesForSave($zone, $seat);
     $pending = FaBGetState()['pendingPayment'];

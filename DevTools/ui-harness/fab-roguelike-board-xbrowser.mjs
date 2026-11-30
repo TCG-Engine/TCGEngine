@@ -98,7 +98,25 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await seedBoard(page);
         assert.equal((await box(page, '.fab-chain-art img')).width, 92);
         assert.equal((await box(page, '#fab-duel-layout')).width, 2560);
-        console.log(`${name}: large roguelike board, panel resizing, and saved position passed`);
+
+        await page.addScriptTag({ url: `${origin}/Core/UILibraries20261031.js` });
+        await page.evaluate(() => {
+            const viewer = document.createElement('input');
+            viewer.id = 'playerID'; viewer.type = 'hidden'; viewer.value = '2';
+            document.body.append(viewer);
+            window.myTempData = 'wounding_blow_red 0 -<|>zap_blue 0 -';
+            window.GetZoneData = () => ({ Visibility: 'Self', DisplayMode: 'All' });
+            window.RenderCardHTML = card => `<img src="/FaBSim/concat/${card}.webp" alt="${card}">`;
+            window.SubmitInput = (mode, params) => { window.choice = [mode, new URLSearchParams(params.slice(1)).get('cardID')]; };
+            window.SelectionMode = {};
+            window.CheckAndShowDecisionQueue([{ Type: 'MZCHOOSE', Param: 'p2Temp-0&p2Temp-1', Tooltip: 'Banish_card_from_hand' }]);
+        });
+        const popup = page.locator('#mzchoose-popup');
+        await popup.getByText('Banish card from hand', { exact: true }).waitFor();
+        assert.equal(await popup.locator('.mzchoose-popup-card').count(), 2);
+        await popup.getByRole('img', { name: 'zap_blue' }).click();
+        assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'p2Temp-1']);
+        console.log(`${name}: board scaling, panel position, and Surgical Extraction prompt passed`);
     } finally {
         await browser.close();
     }

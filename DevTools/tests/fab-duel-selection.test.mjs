@@ -7,8 +7,11 @@ const layout = fs.readFileSync(new URL('../../FaBSim/Custom/GameLayout.php', imp
 const ui = fs.readFileSync(new URL('../../Core/UILibraries20261031.js', import.meta.url), 'utf8');
 const multi = fs.readFileSync(new URL('../../Core/MZMultiChooseUI.js', import.meta.url), 'utf8');
 function setup(viewer, seats = '12') {
-  const context = vm.createContext({window: {SeatOrderData: seats}, document: {getElementById: () => ({value: viewer})}});
-  vm.runInContext(layout.slice(layout.indexOf('window.swuTwNormalizeSelection ='), layout.indexOf('function FaBToggleWindow(')), context);
+  const context = vm.createContext({window: {SeatOrderData: seats}, document: {getElementById: () => ({value: viewer})},
+    GetZoneData: () => ({Visibility: 'Self', DisplayMode: 'All'})});
+  const hooksStart = layout.indexOf('window.swuTwNormalizeSelection =');
+  vm.runInContext(layout.slice(hooksStart, layout.indexOf("document.addEventListener('DOMContentLoaded'", hooksStart)), context);
+  vm.runInContext(ui.slice(ui.indexOf('function CategorizeMZChooseSpecs('), ui.indexOf('function ParseMZMultiChooseParam(')), context);
   vm.runInContext(ui.slice(ui.indexOf('function IsSelectableCard('), ui.indexOf('function IsSelectableSubcard(')), context);
   vm.runInContext(multi.slice(multi.indexOf('function parseCardJson('), multi.indexOf('function instructionText(')), context);
   return context;
@@ -29,6 +32,19 @@ test('Art of War hand choices highlight and submit the offered seat for either d
     const other = viewer === '1' ? '2' : '1';
     assert.equal(context.window.swuTwRemapCardId('theirHero-0'), 'p' + other + 'Hero-0');
     assert.equal(context.window.swuTwRemapCardId('PASS'), 'PASS');
+  }
+});
+
+test('Surgical Extraction sends duel Temp cards to the popup with their private viewer data', () => {
+  for (const viewer of ['1', '2']) {
+    const context = setup(viewer);
+    const offered = [0, 1].map(specificIndex => ({zone: `p${viewer}Temp`, specificIndex, isSpecificCard: true,
+      originalSpec: `p${viewer}Temp-${specificIndex}`}));
+    const normalized = context.window.swuTwNormalizeSelection(offered).inlineNormalized;
+    const { inlineSpecs, popupCards } = context.CategorizeMZChooseSpecs(normalized);
+    assert.equal(inlineSpecs.length, 0);
+    assert.deepEqual(Array.from(popupCards, spec => spec.zone), ['myTemp', 'myTemp']);
+    assert.deepEqual(Array.from(popupCards, spec => spec.originalSpec), offered.map(spec => spec.originalSpec));
   }
 });
 
