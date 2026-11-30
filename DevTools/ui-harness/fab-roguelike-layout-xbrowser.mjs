@@ -23,6 +23,7 @@ const origin = 'https://fab-roguelike.test';
 const path = '/TCGEngine/SharedUI/Sites/FaBSim/Roguelike.php';
 const powers = ['rogue604', 'rogue603', 'rogue707'];
 const rewards = ['flying_kick_yellow', 'salt_the_wound_yellow', 'phoenix_flame_red', 'wounding_blow_red'];
+const copyCards = ['inflame_red', 'leg_tap_blue', 'minnowism_red', 'brand_with_cinderclaw_yellow'];
 const opponents = ['rogue027', 'rogue014', 'rogue020'];
 const saveKey = 'FaBSim:roguelike:v1';
 const run = {
@@ -230,6 +231,18 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             assert.equal(newRun.background, 'travelling_duo');
             assert.equal(newRun.archiveFight, null);
             assert.equal(await setupCards.count(), 3);
+
+            for (const [mode, copies] of [['copy', 1], ['duplicate', 2]]) {
+                await loadRun(page, { ...run, deck: copyCards, travel: [{ kind: 'cards', mode, stock: copyCards }] });
+                const options = page.locator('.fab-run-image-choice');
+                assert.deepEqual(await options.allTextContents(), ['', '', '', '']);
+                await options.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+                assert.deepEqual(await layoutErrors(options), [], `${name} ${mode} choices at ${width}px`);
+                assert.equal(await skip.count(), 1);
+                await page.getByRole('button', { name: 'Inflame · Red', exact: true }).press('Enter');
+                const deck = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).deck, saveKey);
+                assert.deepEqual(deck, [...copyCards, ...Array(copies).fill(copyCards[0])]);
+            }
         }
 
         await loadRun(page, null);
