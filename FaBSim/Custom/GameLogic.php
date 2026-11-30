@@ -3101,7 +3101,7 @@ function DoActivatedAbility($player, $mzID, $abilityIndex = 0) {
     return function_exists('FaBWTRActivate') ? FaBWTRActivate(intval($player), (string)$mzID, intval($abilityIndex)) : false;
 }
 
-function DoDrawCard($player, $amount) {
+function DoDrawCard($player, $amount, bool $openingHand = false) {
     if (!FaBPENCanDraw()) return false;
     if (function_exists('FaBWTRCanDraw') && !FaBWTRCanDraw(intval($player))) return false;
     if(FaBUPRBleak()&&empty(FaBGetState()['uprRefill']))return;
@@ -3117,7 +3117,7 @@ function DoDrawCard($player, $amount) {
     FaBEVRDrew(intval($player),$drawn);
     FaBSEADrew(intval($player),$drawn);
     FaBDYNDrawn(intval($player),$drawn);FaBDTDAdd(intval($player),'DRAWN',$drawn);
-    if ($drawn && intval(GetTurnPlayer()) === intval($player) && GetCurrentPhase() === 'MAIN' && !empty(FaBGetState()['roguelikeRun'])) {
+    if ($drawn && !$openingHand && intval(GetTurnPlayer()) === intval($player) && GetCurrentPhase() === 'MAIN' && !empty(FaBGetState()['roguelikeRun'])) {
         $whetstones = FaBRoguelikePowerCount(intval($player), 'rogue601');
         if ($whetstones) FaBWTRAddEffect(intval($player), 'ROGUE_WHETSTONE', $drawn * $whetstones);
         $enemy = FaBDefaultDefender(intval($player));

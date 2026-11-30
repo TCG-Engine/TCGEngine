@@ -55,7 +55,7 @@ function FaBBotChoice(int $p,object $d): ?string {
     if(in_array($d->Type,['MZCHOOSE','MZMAYCHOOSE'],true)){
         $refs=[];
         foreach(explode('&',$d->Param) as $ref){$f=FaBIdentityFromMZ($ref);if($f!==null)$refs[]=$ref;}
-        if(!$refs)return $d->Type==='MZMAYCHOOSE'?'PASS':null;
+        if(!$refs)return $d->Type==='MZMAYCHOOSE'?'PASS':FaBDTDRecoverBotCombatPrevention($p,$d);
         usort($refs,function($a,$b)use($p){
             $fa=FaBIdentityFromMZ($a);$fb=FaBIdentityFromMZ($b);
             $score=function($f)use($p){if($f['zone']==='Hero')return $f['player']===$p?-1000:100-intval(GetHealth($f['player']));return -FaBBotKeepValue($f['object'],$p);};

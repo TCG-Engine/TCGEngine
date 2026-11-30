@@ -126,7 +126,7 @@ function FaBLoadPlayer($playerID, $resolved, bool $bot = false) {
         DecisionQueueController::AddDecision($playerID,'CUSTOM','FAB_ARC_SETUP',1);
     }else {
         $intellect = intval(CardIntelligence($resolved['hero']));
-        DoDrawCard($playerID, str_starts_with($resolved['hero'], 'rogue') ? max(0, $intellect) : max(1, $intellect ?: 4));
+        DoDrawCard($playerID, str_starts_with($resolved['hero'], 'rogue') ? max(0, $intellect) : max(1, $intellect ?: 4), openingHand: true);
     }
 }
 

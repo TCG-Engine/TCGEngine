@@ -414,6 +414,7 @@ function EngineRemapZoneForSave(array $zone, string $zoneName, int $seat): array
     $zone = FaBPreparedRouseChoicesForSave($zone, $seat);
     $zone = FaBPreparedDarkestChoicesForSave($zone, $seat);
     $zone = FaBDTDPreparePitchChoicesForSave($zone, $seat);
+    $zone = FaBDTDPreventionChoicesForSave($zone, $seat);
     $zone = FaBPreparedHandChoicesForSave($zone, $seat);
     $zone = FaBARCReloadChoicesForSave($zone, $seat);
     $zone = FaBELEFusionChoicesForSave($zone, $seat);

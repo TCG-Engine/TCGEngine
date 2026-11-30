@@ -21,7 +21,7 @@ function FaBFaiReturnFlame(int $player,string $chosen): void {
 }
 function FaBFaiSetup(int $player,bool $useFlame): void {
     if($useFlame)foreach(GetDeck($player) as $obj)if(empty($obj->removed)&&$obj->CardID==='phoenix_flame_red'){FaBMoveUID(intval($obj->UniqueID),'Graveyard',$player);break;}
-    DoDrawCard($player,max(1,intval(CardIntelligence(GetHero($player)[0]->CardID))));
+    DoDrawCard($player,max(1,intval(CardIntelligence(GetHero($player)[0]->CardID))),openingHand:true);
 }
 function FaBFaiCardPlayed(int $player,object $obj): void {
     $effects=[];

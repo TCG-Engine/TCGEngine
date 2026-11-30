@@ -132,3 +132,69 @@ checkRoguelike(FaBRoguelikeAttackPower(1, $attack) === 3 && FaBCurrentDefense($a
     'Whetstone and Teachings of War did not modify power and defense');
 checkRoguelike(FaBRoguelikeCost(1, 'harmonized_kodachi', true) === -1, 'Mountain Shard did not discount a weapon ability');
 echo "Validated legacy rewards, all power assets, cave setup, and runtime power choices.\n";
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(1);
+SetTurnNumber(1);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'fai', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue028', Owner: 2, Controller: 2);
+foreach (range(1, 5) as $unused) AddDeck(1, 'head_jab_red');
+FaBSetState(FaBGetState() + ['roguelikeRun' => $runId]);
+FaBRoguelikeEquipPowers(1, ['rogue601']);
+FaBFaiSetup(1, false);
+checkRoguelike(FaBHandCount(1) === 4 && FaBARCEffect(1, 'ROGUE_WHETSTONE') === 0,
+    'Fai’s opening hand was counted by Earthlore Whetstone');
+DoDrawCard(1, 1);
+checkRoguelike(FaBHandCount(1) === 5 && FaBARCEffect(1, 'ROGUE_WHETSTONE') === 1,
+    'Earthlore Whetstone missed a draw on the first turn');
+
+foreach ([1, 2] as $seat) {
+    AddHealth($seat, 20);
+    SetShortcutPreferencesState($seat, ['windows' => array_fill_keys(array_keys(GetShortcutWindowRegistry()), false)]);
+}
+AddEquipment(2, CardID: 'celestial_kimono', Owner: 2, Controller: 2);
+AddEquipment(2, CardID: 'wave_of_reality', Owner: 2, Controller: 2);
+$attack = AddCombatChain(1, CardID: 'head_jab_red', Owner: 1, Controller: 1, Role: 'ATTACK', ChainLink: 1);
+$state = FaBGetState();
+$state['botProfiles'] = [2 => 'roguelike'];
+$state['attacker'] = 1;
+$state['defender'] = 2;
+$state['attackUID'] = intval($attack->UniqueID);
+$state['chainLink'] = 1;
+$state['combatOpen'] = true;
+$state['combatStep'] = $state['window'] = 'REACTION';
+$state['attackTarget'] = ['type' => 'HERO', 'player' => 2, 'uid' => FaBUPRHeroUID(2), 'zone' => 'Hero'];
+FaBSetState($state);
+SetPriorityPlayer(2);
+checkRoguelike(FaBDTDCombatPrevention() && ProcessBotControllerStep(1, 'FaBSim')['applied'], 'Bot failed its first Ward choice');
+checkRoguelike(FaBStackTop()?->CardID === 'celestial_kimono' && GetDecisionQueue(2)[0]->Param === 'p2Equipment-1',
+    'Expected the second Ward choice while Celestial Kimono was on the stack');
+
+$saveRoot = sys_get_temp_dir() . '/fabsim-kimono-' . bin2hex(random_bytes(8)) . '/';
+$gameName = 'kimono';
+$saveDir = $saveRoot . 'Games/' . $gameName;
+mkdir($saveDir, 0700, true);
+try {
+    WriteGamestate($saveRoot);
+    ParseGamestate($saveRoot);
+    checkRoguelike(GetDecisionQueue(2)[0]->Param === 'p2Equipment-0', 'Ward choice did not follow the remaining equipment after save');
+    // Older saves kept the index from before Kimono was destroyed.
+    GetDecisionQueue(2)[0]->Param = 'p2Equipment-1';
+    for ($step = 0; FaBStackTop() !== null && $step < 8; ++$step) {
+        $advanced = BotControllerPendingPlayerForClient() ? ProcessBotControllerStep(1, 'FaBSim')['applied'] : FaBPassPriority(1);
+        checkRoguelike($advanced, 'Combat stalled with Celestial Kimono on the stack');
+        WriteGamestate($saveRoot);
+        ParseGamestate($saveRoot);
+    }
+    checkRoguelike(FaBStackTop() === null && !FaBHasPendingDecision() && intval(GetResources(2)) === 1,
+        'Celestial Kimono did not resolve its resource gain');
+} finally {
+    if (is_file($saveDir . '/Gamestate.txt')) unlink($saveDir . '/Gamestate.txt');
+    rmdir($saveDir);
+    rmdir($saveRoot . 'Games');
+    rmdir($saveRoot);
+}
+echo "Validated opening-hand draws and the bot’s saved Ward choices.\n";
