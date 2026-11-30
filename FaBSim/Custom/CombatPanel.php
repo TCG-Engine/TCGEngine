@@ -39,10 +39,14 @@
 window.FaBClampPanel = function(panel, left, top) {
   if (panel.hidden) return;
   const rect = panel.getBoundingClientRect();
+  const nextLeft = Math.max(8, Math.min(left ?? rect.left, window.innerWidth - rect.width - 8));
+  const nextTop = Math.max(8, Math.min(top ?? rect.top, window.innerHeight - Math.min(rect.height, window.innerHeight) - 8));
+  // Leave an in-bounds default anchored in CSS so resizing recenters it.
+  if (left == null && top == null && nextLeft === rect.left && nextTop === rect.top) return;
   // Convert centered layouts to viewport coordinates before moving them.
   panel.style.transform = 'none';
-  panel.style.left = Math.max(8, Math.min(left ?? rect.left, window.innerWidth - rect.width - 8)) + 'px';
-  panel.style.top = Math.max(8, Math.min(top ?? rect.top, window.innerHeight - Math.min(rect.height, window.innerHeight) - 8)) + 'px';
+  panel.style.left = nextLeft + 'px';
+  panel.style.top = nextTop + 'px';
 };
 window.FaBMakeDraggablePanel = function(panel, handle) {
   if (!panel || !handle || handle.dataset.fabDragBound) return;

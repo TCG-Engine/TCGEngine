@@ -17,7 +17,7 @@ include __DIR__ . '/Playmats.php';
 <link rel="stylesheet" href="./FaBSim/Custom/Interaction.css?v=<?= filemtime(__DIR__ . '/Interaction.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/Shortcuts.css?v=<?= filemtime(__DIR__ . '/Shortcuts.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/TableControls.css?v=<?= filemtime(__DIR__ . '/TableControls.css') ?>">
-<div id="fab-table">
+<div id="fab-table"<?= $fabIsRoguelike ? ' class="fab-roguelike-table"' : '' ?>>
 <nav id="fab-table-tools" aria-label="Table controls">
   <a href="<?= $fabHomeHref ?>"><?= $fabIsRoguelike ? 'Return to run' : 'Home' ?></a>
   <div id="fab-events-mount"></div>
@@ -180,6 +180,28 @@ body.fab-lunge-active .fab-floating-window:not([hidden]){opacity:0;visibility:hi
     --fab-hand-card:clamp(36px,12vh,76px);
   }
   #myHandSlot{height:calc(var(--fab-hand-card) + 12px);bottom:0}
+}
+
+@media (min-width:1200px) and (min-height:820px){
+  #fab-table.fab-roguelike-table #fab-duel-layout{
+    --fab-card-size:clamp(94px,min(6.1vw,12vh),144px);
+    --fab-hand-card:calc(var(--fab-card-size) + 8px);
+    --fab-hand-inset:calc(var(--fab-hand-card) + 16px);
+    width:min(100%,clamp(1280px,150vh,1920px));margin-inline:auto
+  }
+  .fab-roguelike-table .fab-board{left:50%;right:auto;width:100vw;transform:translateX(-50%)}
+  .fab-roguelike-table #myHandSlot{bottom:0}
+  .fab-roguelike-table #myHandSlot,.fab-roguelike-table #theirHandSlot{height:var(--fab-hand-inset)}
+  .fab-roguelike-table #myWeaponsSlot,.fab-roguelike-table #theirWeaponsSlot{
+    left:calc(50% - var(--fab-card-size)*1.9);width:calc(var(--fab-card-size)*3.8)
+  }
+  .fab-roguelike-table .fab-duel-arena{right:max(55%,calc(50% + var(--fab-card-size)*1.9 + 8px))}
+  #fab-table.fab-roguelike-table #fab-upf-chain-panel{
+    --fab-chain-card-size:clamp(96px,min(5.8vw,11vh),132px);
+    left:50%;top:calc(50% + 20px);transform:translate(-50%,-50%)
+  }
+  .fab-roguelike-table #fab-my-arena{top:calc(50% + 100px)}
+  .fab-roguelike-table #fab-their-arena{bottom:calc(50% + 100px)}
 }
 
 @media (prefers-reduced-motion:reduce){

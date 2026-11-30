@@ -65,10 +65,10 @@
         .fab-history-popover[hidden]{display:none}
         .fab-history-title{color:#d8c18d;font-size:11px;margin-bottom:5px}
         .fab-chain-row{display:flex;align-items:center;gap:8px;padding:4px 2px;flex:none}
-        .fab-chain-card{position:relative;flex:0 0 92px;text-align:center}
-        .fab-chain-card [data-mzid]{position:relative!important;display:inline-block!important;margin:0!important;width:92px!important;height:92px!important}
+        .fab-chain-card{--fab-chain-art-size:var(--fab-chain-card-size,92px);position:relative;flex:0 0 var(--fab-chain-art-size);text-align:center}
+        .fab-chain-card [data-mzid]{position:relative!important;display:inline-block!important;margin:0!important;width:var(--fab-chain-art-size)!important;height:var(--fab-chain-art-size)!important}
         .fab-chain-card [data-mzid]:before,.fab-chain-card [data-mzid]:after{display:none!important}
-        .fab-chain-card img{width:92px!important;height:92px!important;object-fit:cover!important}
+        .fab-chain-card img{width:var(--fab-chain-art-size)!important;height:var(--fab-chain-art-size)!important;object-fit:cover!important}
         .fab-chain-role{font-size:9px;color:#bcb8ac;margin-bottom:3px;white-space:nowrap}
         .fab-chain-arrow{flex:none;color:#d6aa4d;font-size:16px}
         .fab-chain-totals{display:flex;flex-direction:column;gap:5px;flex:none;align-self:center;padding-right:3px}
@@ -76,7 +76,7 @@
         .fab-chain-total.is-block{color:#c5d2db}
         .fab-chain-total svg{width:17px;height:17px;flex:none}
         .fab-chain-total small{font-size:9px;font-weight:500;color:#aab5bd}
-        .fab-chain-art{position:relative;width:92px;height:92px}
+        .fab-chain-art{position:relative;width:var(--fab-chain-art-size);height:var(--fab-chain-art-size)}
         .fab-go-again{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:28px;height:28px;z-index:5;color:#b0f5be;pointer-events:none}
         .fab-go-again svg{display:block;width:100%;height:100%}
       `;
