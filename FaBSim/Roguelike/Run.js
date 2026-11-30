@@ -272,17 +272,11 @@
         const titles = {add: 'Choose a reward', remove: 'Choose a card to remove', removeAll: 'Choose a card to remove every copy of',
             copy: 'Choose a card to copy', duplicate: 'Choose a card to copy twice'};
         paragraph(titles[frame.mode] + '.');
-        const showCardArt = ['add', 'copy', 'duplicate'].includes(frame.mode);
-        const parent = showCardArt ? cardChoices() : choices();
+        const parent = cardChoices();
         for (const card of frame.stock) {
             const select = () => finish(events.choose(run, frame, card));
             const power = content.legacy.powers[card];
-            if (showCardArt) {
-                cardButton(content.cardNames[card] || card, card, select, parent, power?.text || content.gearSlots[card]);
-            } else {
-                button(content.cardNames[card], select, parent,
-                    power?.text || content.gearSlots[card] || '', power ? `/TCGEngine/FaBSim/WebpImages/${card}.webp` : '');
-            }
+            cardButton(content.cardNames[card] || card, card, select, parent, power?.text || content.gearSlots[card]);
         }
         const canSkip = !frame.mandatory || !frame.stock.length;
         const canReroll = run.rerolls > 0 && frame.reroll && frame.stock.length;

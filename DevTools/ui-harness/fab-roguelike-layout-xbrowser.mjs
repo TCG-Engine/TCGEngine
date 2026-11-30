@@ -23,7 +23,7 @@ const origin = 'https://fab-roguelike.test';
 const path = '/TCGEngine/SharedUI/Sites/FaBSim/Roguelike.php';
 const powers = ['rogue604', 'rogue603', 'rogue707'];
 const rewards = ['flying_kick_yellow', 'salt_the_wound_yellow', 'phoenix_flame_red', 'wounding_blow_red'];
-const copyCards = ['inflame_red', 'leg_tap_blue', 'minnowism_red', 'brand_with_cinderclaw_yellow'];
+const deckChoices = ['head_jab_blue', 'fyendals_fighting_spirit_red', 'brand_with_cinderclaw_red', 'rise_up_red'];
 const marketStock = ['engulfing_flamewave_red', 'flex_claws_blue', 'breaking_point_red', 'hope_merchants_hood',
     'arcanite_skullcap', 'whisper_of_the_oracle_yellow', 'fyendals_fighting_spirit_blue', 'rogue603'];
 const opponents = ['rogue027', 'rogue014', 'rogue020'];
@@ -258,16 +258,22 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             assert.equal(newRun.archiveFight, null);
             assert.equal(await setupCards.count(), 3);
 
-            for (const [mode, copies] of [['copy', 1], ['duplicate', 2]]) {
-                await loadRun(page, { ...run, deck: copyCards, travel: [{ kind: 'cards', mode, stock: copyCards }] });
+            const [targetCard, ...otherCards] = deckChoices;
+            const startingDeck = [...deckChoices, targetCard];
+            for (const [mode, expected] of [
+                ['copy', [...startingDeck, targetCard]], ['duplicate', [...startingDeck, targetCard, targetCard]],
+                ['remove', [...otherCards, targetCard]], ['removeAll', otherCards]
+            ]) {
+                const mandatory = mode === 'removeAll';
+                await loadRun(page, { ...run, deck: startingDeck, travel: [{ kind: 'cards', mode, stock: deckChoices, mandatory }] });
                 const options = page.locator('.fab-run-image-choice');
                 assert.deepEqual(await options.allTextContents(), ['', '', '', '']);
                 await options.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
                 assert.deepEqual(await layoutErrors(options), [], `${name} ${mode} choices at ${width}px`);
-                assert.equal(await skip.count(), 1);
-                await page.getByRole('button', { name: 'Inflame · Red', exact: true }).press('Enter');
+                assert.equal(await skip.count(), mandatory ? 0 : 1);
+                await page.getByRole('button', { name: 'Head Jab · Blue', exact: true }).press('Enter');
                 const deck = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).deck, saveKey);
-                assert.deepEqual(deck, [...copyCards, ...Array(copies).fill(copyCards[0])]);
+                assert.deepEqual(deck, expected);
             }
         }
 
