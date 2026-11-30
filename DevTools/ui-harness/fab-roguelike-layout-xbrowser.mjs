@@ -254,6 +254,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             await page.getByText(/The man smiles and hands you your reward/).waitFor();
             const newRun = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
             assert.equal(newRun.hero, 'fai');
+            assert.equal(newRun.health, 20);
             assert.equal(newRun.background, 'travelling_duo');
             assert.equal(newRun.archiveFight, null);
             assert.equal(await setupCards.count(), 3);
@@ -286,7 +287,19 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.getByRole('button', { name: 'The Doctor', exact: true }).click();
         const arakniRun = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
         assert.equal(arakniRun.archiveFight, null);
+        assert.equal(arakniRun.health, 19);
         assert.deepEqual(arakniRun.gear, ['spiders_bite', 'nerve_scalpel', 'ironrot_plate']);
+        await page.locator('.fab-run-image-choice').first().click();
+        await page.locator('.fab-run-route').first().click();
+        const arakniEncounter = page.waitForRequest(request => request.url().endsWith('/Roguelike/api.php'));
+        await page.getByRole('button', { name: 'Play Encounter', exact: true }).click();
+        assert.equal((await arakniEncounter).postDataJSON().health, 19);
+        await page.waitForURL('**/NextTurn.php?*');
+
+        await loadRun(page, { ...arakniRun, health: 18, travel: [], market: { id: 8, stock: [] } });
+        await page.getByRole('button', { name: 'Visit the healer 1 gold · Recover 1 health', exact: true }).click();
+        assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).health, saveKey), 19);
+        assert.equal(await page.getByRole('button', { name: /Visit the healer/ }).count(), 0);
 
         await loadRun(page, { ...run, archiveFight: 'rogue001', travel: [] });
         await page.getByRole('button', { name: /Fight Woottonhog/ }).click();

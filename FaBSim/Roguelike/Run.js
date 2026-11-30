@@ -219,7 +219,7 @@
         const starter = content.heroes[hero];
         const selected = starter.backgrounds[background];
         const gear = [...selected.gear, 'ironrot_plate'];
-        const next = {id, hero, background, round: 0, health: content.startHealth,
+        const next = {id, hero, background, round: 0, health: starter.startHealth,
             deck: [...starter.core, ...selected.cards], gear, inventory: [...gear], powers: [], travel: [],
             rewardFrame: null, battle: null, result: '', market: null, majesticChance: 1, cleansed: false,
             archiveFight: null, gold: 3, healPrice: 1, removePrice: 1, rerolls: 2,
@@ -364,7 +364,7 @@
             }, parent, power?.text, `${price} gold`);
         }
         const actions = actionRow();
-        const recovery = Math.max(0, Math.min(5, content.startHealth - run.health));
+        const recovery = Math.max(0, Math.min(5, content.heroes[run.hero].startHealth - run.health));
         if (id === 8 && recovery > 0) button('Visit the healer', () => {
             if (run.gold < run.healPrice) throw new Error('You cannot afford healing.');
             marketUpdate({health: run.health + recovery, gold: run.gold - run.healPrice, healPrice: run.healPrice + 1});

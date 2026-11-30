@@ -1,7 +1,5 @@
 <?php
 
-const FAB_ROGUELIKE_START_HEALTH = 20;
-
 function FaBRoguelikeLegacyDecks(): array {
     static $data;
     return $data ??= json_decode(file_get_contents(__DIR__ . '/LegacyDecks.json'), true, 64, JSON_THROW_ON_ERROR);
@@ -75,7 +73,7 @@ function FaBRoguelikeContent(): array {
         foreach ($backgrounds[$id] as $key => [$name, $gear, $extra]) {
             $heroBackgrounds[$key] = ['name' => $name, 'gear' => $gear, 'cards' => $extra];
         }
-        $heroes[$id] = ['name' => ucfirst($id), 'hero' => $hero, 'core' => $cards,
+        $heroes[$id] = ['name' => ucfirst($id), 'hero' => $hero, 'startHealth' => (int)CardHealth($hero), 'core' => $cards,
             'backgrounds' => $heroBackgrounds, 'rewards' => $rewardPools[$id]];
     }
     $routes = [
@@ -102,7 +100,7 @@ function FaBRoguelikeContent(): array {
     foreach (array_diff_key($source['encounters'], $linked) as $id => [$name, $health]) {
         $archive[$id] = ['name' => $name, 'health' => $health];
     }
-    return ['startHealth' => FAB_ROGUELIKE_START_HEALTH, 'heroes' => $heroes, 'rounds' => $rounds,
+    return ['heroes' => $heroes, 'rounds' => $rounds,
         'marketRounds' => [3, 6], 'cave' => ['round' => 3, 'id' => 'rogue025', 'enemy' => $cave], 'archive' => $archive];
 }
 
