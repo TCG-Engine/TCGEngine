@@ -19,7 +19,7 @@ echo RenderHead($def);
 .fab-run-form details{max-width:100%;min-width:0;overflow-wrap:anywhere}
 .fab-run-choices{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
 .fab-run-actions{display:flex;flex-wrap:wrap;gap:8px}
-.fab-run .fab-run-actions > .fab-run-button{min-height:44px;margin:0;padding-inline:12px}
+.fab-run .fab-run-actions > .fab-run-button{min-height:44px;max-width:100%;margin:0;padding-inline:12px;white-space:normal}
 .fab-run .fab-run-choices > .fab-run-button{
   box-sizing:border-box;width:100%;height:auto;min-width:0;min-height:58px;margin:0;padding:12px;
   display:flex;align-items:center;text-align:left;white-space:normal;overflow-wrap:anywhere
@@ -33,6 +33,9 @@ echo RenderHead($def);
 }
 .fab-run-image-choice img{display:block;width:100%;height:auto;aspect-ratio:450/628;border-radius:6px}
 .fab-run .fab-run-image-choice:hover img{box-shadow:0 0 0 2px var(--gold)}
+.fab-run .fab-run-card-choices > .fab-run-priced-card{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;text-align:center}
+.fab-run-card-price{padding:8px 4px 4px;color:var(--gold);font-size:.875rem}
+.fab-run-market-stock{display:grid;grid-template-columns:repeat(4,minmax(0,172px))}
 .fab-run-button-layout,.fab-run-button-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
 .fab-run-button-layout{width:100%}
 .fab-run-button-copy{gap:4px;line-height:1.3}
@@ -46,8 +49,12 @@ echo RenderHead($def);
 .fab-run-route .fab-run-button-layout{display:flex;flex-direction:row-reverse;align-items:center;gap:12px}
 .fab-run-route .fab-run-button-copy{flex:1}
 .fab-run-route img{flex:none;width:48px;aspect-ratio:1;object-fit:contain}
+@media(max-width:700px){
+  .fab-run-market-stock{grid-template-columns:repeat(3,minmax(0,172px))}
+}
 @media(max-width:460px){
   .fab-run-choices{grid-template-columns:minmax(0,1fr)}
+  .fab-run-market-stock{grid-template-columns:repeat(2,minmax(0,172px))}
   .fab-run-button-layout-with-art{grid-template-columns:58px minmax(0,1fr);align-items:center;gap:12px}
   .fab-run-backgrounds .fab-run-button-layout-with-art{align-items:start}
 }

@@ -239,7 +239,14 @@
         return parent;
     }
 
-    function cardButton(label, card, action, parent, description = '') {
+    function actionRow() {
+        const parent = document.createElement('div');
+        parent.className = 'fab-run-actions';
+        view.append(parent);
+        return parent;
+    }
+
+    function cardButton(label, card, action, parent, description = '', priceText = '') {
         const element = button(label, action, parent);
         if (description) element.setAttribute('aria-description', description);
 
@@ -247,10 +254,17 @@
         image.alt = label;
         image.addEventListener('error', () => {
             element.classList.remove('fab-run-image-choice');
-            element.textContent = label;
+            image.replaceWith(document.createTextNode(label));
         }, {once: true});
         element.classList.add('fab-run-image-choice');
         element.replaceChildren(image);
+        if (priceText) {
+            const price = document.createElement('span');
+            price.className = 'fab-run-card-price';
+            price.textContent = priceText;
+            element.classList.add('fab-run-priced-card');
+            element.append(price);
+        }
         image.src = `/TCGEngine/FaBSim/WebpImages/${card}.webp`;
     }
 
@@ -273,9 +287,7 @@
         const canSkip = !frame.mandatory || !frame.stock.length;
         const canReroll = run.rerolls > 0 && frame.reroll && frame.stock.length;
         if (canSkip || canReroll) {
-            const actions = document.createElement('div');
-            actions.className = 'fab-run-actions';
-            view.append(actions);
+            const actions = actionRow();
             if (canSkip) button('Skip', () => finish(run), actions);
             if (canReroll) button(`Reroll (${run.rerolls} left)`, () => {
                 const next = {...run, rerolls: run.rerolls - 1};
@@ -334,36 +346,40 @@
         const id = run.market.id;
         paragraph(content.legacy.events[id].name);
         narrate(id === 8 && run.market.removing ? dialogue.travel.marketReflection : content.legacy.events[id].text);
-        const parent = choices();
         function marketUpdate(changes) {
             update({...run, ...changes});
         }
         if (run.market.removing) {
-            for (const card of new Set(run.deck)) button(content.cardNames[card], () =>
+            paragraph(`Choose a card to remove for ${run.removePrice} gold.`);
+            const parent = cardChoices();
+            for (const card of new Set(run.deck)) cardButton(content.cardNames[card] || card, card, () =>
                 update({...events.choose(run, {mode: 'remove'}, card), market: {...run.market, removing: false},
                     gold: run.gold - run.removePrice, removePrice: run.removePrice + 1}), parent);
-            button('Back to market', () => marketUpdate({market: {...run.market, removing: false}}), parent);
+            button('Back to market', () => marketUpdate({market: {...run.market, removing: false}}), actionRow());
             return;
         }
+        const parent = cardChoices();
+        parent.classList.add('fab-run-market-stock');
         for (const card of run.market.stock) {
             const price = events.price(id, card);
             const power = content.legacy.powers[card];
-            button(content.cardNames[card], () => {
+            cardButton(content.cardNames[card] || card, card, () => {
                 if (run.gold < price) throw new Error('You cannot afford this card.');
                 update({...events.take(run, card), market: {...run.market, stock: run.market.stock.filter(item => item !== card)},
                     gold: run.gold - price});
-            }, parent, [`${price} gold`, power?.text].filter(Boolean).join(' · '), power ? `/TCGEngine/FaBSim/WebpImages/${card}.webp` : '');
+            }, parent, power?.text, `${price} gold`);
         }
+        const actions = actionRow();
         const recovery = Math.max(0, Math.min(5, content.startHealth - run.health));
         if (id === 8 && recovery > 0) button('Visit the healer', () => {
             if (run.gold < run.healPrice) throw new Error('You cannot afford healing.');
             marketUpdate({health: run.health + recovery, gold: run.gold - run.healPrice, healPrice: run.healPrice + 1});
-        }, parent, `${run.healPrice} gold · Recover ${recovery} health`);
+        }, actions, `${run.healPrice} gold · Recover ${recovery} health`);
         if (id === 8 && run.deck.length) button('Remove a card', () => {
             if (run.gold < run.removePrice) throw new Error('You cannot afford to remove a card.');
             marketUpdate({market: {...run.market, removing: true}});
-        }, parent, `${run.removePrice} gold`);
-        button('Leave the market', () => marketUpdate({market: null}), parent);
+        }, actions, `${run.removePrice} gold`);
+        button('Leave the market', () => marketUpdate({market: null}), actions);
     }
 
     function formatCardList(cards, showSingles = false) {

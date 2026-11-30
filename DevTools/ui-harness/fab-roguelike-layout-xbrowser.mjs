@@ -24,6 +24,8 @@ const path = '/TCGEngine/SharedUI/Sites/FaBSim/Roguelike.php';
 const powers = ['rogue604', 'rogue603', 'rogue707'];
 const rewards = ['flying_kick_yellow', 'salt_the_wound_yellow', 'phoenix_flame_red', 'wounding_blow_red'];
 const copyCards = ['inflame_red', 'leg_tap_blue', 'minnowism_red', 'brand_with_cinderclaw_yellow'];
+const marketStock = ['engulfing_flamewave_red', 'flex_claws_blue', 'breaking_point_red', 'hope_merchants_hood',
+    'arcanite_skullcap', 'whisper_of_the_oracle_yellow', 'fyendals_fighting_spirit_blue', 'rogue603'];
 const opponents = ['rogue027', 'rogue014', 'rogue020'];
 const saveKey = 'FaBSim:roguelike:v1';
 const run = {
@@ -50,7 +52,7 @@ async function layoutErrors(cards) {
         for (const button of buttons) {
             const bounds = button.getBoundingClientRect();
             if (!fits(bounds, panel)) errors.push(`button outside panel: ${button.textContent}`);
-            for (const element of button.querySelectorAll('img, strong, small')) {
+            for (const element of button.querySelectorAll('img, strong, small, .fab-run-card-price')) {
                 const range = document.createRange();
                 range.selectNodeContents(element);
                 if (!fits(element.getBoundingClientRect(), bounds) || [...range.getClientRects()].some(rect => !fits(rect, bounds))) {
@@ -81,17 +83,41 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         for (const width of [1280, 768, 390, 320]) {
             await page.setViewportSize({ width, height: 850 });
             for (const market of [false, true]) {
-                await loadRun(page, market ? { ...run, round: 3, travel: [], market: { id: 8, stock: [...powers, 'head_jab_red'] } } : run);
-                const cards = page.locator(market ? '.fab-run-card' : '.fab-run-image-choice');
+                await loadRun(page, market ? { ...run, round: 3, health: 6, healPrice: 1, removePrice: 1,
+                    travel: [], market: { id: 8, stock: marketStock } } : run);
+                const cards = page.locator('.fab-run-image-choice');
                 await cards.last().waitFor();
                 await cards.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
-                assert.equal(await cards.count(), 3);
+                assert.equal(await cards.count(), market ? 8 : 3);
                 await cards.first().hover();
                 assert.equal(await cards.first().evaluate(button => getComputedStyle(button).transform), 'none');
                 assert.deepEqual(await layoutErrors(cards), [], `${name} at ${width}px (${market ? 'market' : 'reward'})`);
                 if (market) {
-                    await cards.first().click();
+                    assert.deepEqual(await cards.locator('.fab-run-card-price').allTextContents(),
+                        ['4 gold', '4 gold', '2 gold', '4 gold', '12 gold', '2 gold', '2 gold', '6 gold']);
+                    const widths = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().width));
+                    assert.ok(Math.max(...widths) - Math.min(...widths) <= 1);
+                    const services = page.locator('.fab-run-actions > button');
+                    assert.equal(await services.count(), 3);
+                    assert.deepEqual(await layoutErrors(services), [], `${name} market services at ${width}px`);
+                    if (process.env.SHOTS_DIR && [1280, 390].includes(width)) {
+                        await page.locator('.fab-run').screenshot({ path: join(process.env.SHOTS_DIR, `fab-market-${name}-${width}.png`) });
+                    }
+                    await page.getByRole('button', { name: 'Engulfing Flamewave · Red 4 gold', exact: true }).press('Enter');
+                    assert.equal(await cards.count(), 7);
+                    const purchased = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+                    assert.equal(purchased.deck.at(-1), marketStock[0]);
+                    assert.equal(purchased.gold, 16);
+
+                    await page.locator('.fab-run-actions').getByRole('button', { name: /Remove a card/ }).click();
+                    await page.getByText('Choose a card to remove for 1 gold.', { exact: true }).waitFor();
                     assert.equal(await cards.count(), 2);
+                    await cards.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+                    await page.getByRole('button', { name: 'Head Jab · Red', exact: true }).click();
+                    const removed = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+                    assert.deepEqual(removed.deck, [marketStock[0]]);
+                    assert.equal(removed.gold, 15);
+                    assert.equal(removed.market.removing, false);
                 } else {
                     assert.equal(await page.locator('.fab-run-actions').getByRole('button', { name: 'Reroll (2 left)' }).count(), 1);
                     await cards.first().click();
