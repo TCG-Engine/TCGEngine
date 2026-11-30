@@ -9,6 +9,7 @@ if (PHP_OS_FAMILY === 'Windows' && PHP_ZTS && PHP_VERSION_ID < 80200 && PHP_SAPI
 
 include_once __DIR__ . '/../../Core/ShortcutPreferences.php';
 include_once __DIR__ . '/../../Core/DeterministicRNG.php';
+require_once __DIR__ . '/../Roguelike/Rules.php';
 include_once __DIR__ . '/WTRCards.php';
 include_once __DIR__ . '/CardChoices.php';
 include_once __DIR__ . '/WTRAbilities.php';
@@ -69,6 +70,7 @@ include_once __DIR__ . '/LeviaBot.php';
 include_once __DIR__ . '/Bot.php';
 
 $customDQHandlers = [];
+FaBRoguelikeRegisterPowerHandlers($customDQHandlers);
 $customDQHandlers['FAB_ELE_EMERGING_DECLARE']=function($p,$parts,$lastDecision){
     $uid=intval($parts[0]??0);$epoch=intval($parts[1]??0);
     $entry=FaBGetState()['eleEmergingDeclarations'][$uid.':'.$epoch]??null;
@@ -254,6 +256,10 @@ function FaBResetWindowState(): array {
     $state = FaBStateDefaults();
     $state['passiveSeats'] = $passiveSeats;
     $state['gameMode'] = (string)($previous['gameMode'] ?? '');
+    if (isset($previous['roguelikeRun'], $previous['roguelikeSeatKeyHash'])) {
+        $state['roguelikeRun'] = $previous['roguelikeRun'];
+        $state['roguelikeSeatKeyHash'] = $previous['roguelikeSeatKeyHash'];
+    }
     if ($state['gameMode'] === '' && !empty($passiveSeats)) $state['gameMode'] = 'GOLDFISH';
     foreach (['mpgDurations', 'botProfiles', 'turnEffects', 'nextTurnEffects', 'hitsThisTurn', 'cardsPlayedThisTurn', 'intimidated', 'weaponHits', 'attackActionHits', 'arcNames', 'arcaneDealt', 'arcCards', 'arcActions'] as $key) {
         $state[$key] = is_array($previous[$key] ?? null) ? $previous[$key] : [];
@@ -278,12 +284,16 @@ function FaBGetState(): array {
     // Card legality/stat hooks repeatedly read the same state within an action.
     // Key by the serialized value so direct setters, undo, and game loads also
     // invalidate the cache. PHP arrays return by value (copy on write).
-    static $serialized = null, $state = [];
+    static $serialized = null, $state = [], $roguelikeCardsRegistered = false;
     $current = (string)GetGameState();
     if ($current !== $serialized) {
         $decoded = json_decode($current, true);
         $state = array_replace(FaBStateDefaults(), is_array($decoded) ? $decoded : []);
         $serialized = $current;
+        if (!$roguelikeCardsRegistered && !empty($state['roguelikeRun'])) {
+            FaBRoguelikeRegisterCards();
+            $roguelikeCardsRegistered = true;
+        }
     }
     return $state;
 }
@@ -429,6 +439,7 @@ function FaBCurrentDefense(object $obj, int $player): int {
     if(FaBPENShoesActive($player)&&FaBWTRIsAttackAction($obj))$base=intval(ceil($base/2));
     if (FaBHasType($obj, 'Equipment')) $base -= intval(FaBObjectCounters($obj)['DEFENSE'] ?? 0);
     $delta = $omnDefense + (function_exists('EvaluateDefenseModifier') ? intval(EvaluateDefenseModifier($obj->CardID, $player, $obj, $base, $obj)) : 0);
+    if (!empty(FaBGetState()['roguelikeRun']) && FaBWTRIsAttackAction($obj)) $delta += FaBRoguelikePowerCount($player, 'rogue802');
     if (function_exists('FaBWTRDefenseModifier')) $delta += FaBWTRDefenseModifier($player, $obj);
     if ($obj->CardID==='arcanite_skullcap'&&FaBARCLowerLife($player)) ++$delta;
     $delta+=FaBMPGDefense($player,$obj);
@@ -1002,6 +1013,7 @@ function FaBCardCost(object $obj, int $player): int {
     if(FaBWTRBase($obj->CardID)==='numbskull')return $base;
     $delta = function_exists('EvaluateCostModifier') ? intval(EvaluateCostModifier($obj->CardID, $player, $obj, $base, $obj)) : 0;
     if (function_exists('FaBWTRCostModifier')) $delta += FaBWTRCostModifier($player, $obj);
+    if (!empty(FaBGetState()['roguelikeRun'])) $delta += FaBRoguelikeCost($player, $obj->CardID, false);
     $delta += FaBARCCostModifier($player, $obj) + FaBProfessorCost($player,$obj) + FaBCRUCost($player,$obj) + FaBELETax($player) + FaBUPRCost($player,$obj) + FaBDTDCost($player,$obj) + FaBEVOCost($player,$obj) + FaBHVYCost($player,$obj) + FaBMSTCost($player,$obj) + FaBROSCost($player,$obj) + FaBHNTCost($player,$obj) + FaBSEACost($player,$obj) + FaBSUPCost($player,$obj) - ($obj->CardID==='solid_ground_blue'?FaBMPGSurges($player):0);
     if(FaBWTRBase($obj->CardID)==='jump_start'&&FaBChoiceRefs($player,'Arena',['base'=>'hyper_driver']))--$delta;
     return max(0, $base + $delta + FaBIARCost($player,$obj) + FaBOMNCost($player,$obj) + FaBMPGDefense($player,$obj) + FaBPENInflation() + FaBPENBetaCost($player,$obj) + FaBPENHavocCost());
@@ -1360,6 +1372,10 @@ function OnCardPlayed($player, $mzID, $cardID, $fromZone) {
     if ($omnPlayed) { FaBOMNPlayed(intval($player), $omnPlayed['object']); FaBIARPlayed(intval($player), $omnPlayed['object'], (string)$fromZone); }
     $params = ['mzID' => $mzID, 'cardID' => $cardID, 'fromZone' => $fromZone];
     if (function_exists('FaBWTRCardPlayed')) FaBWTRCardPlayed(intval($player), (string)$mzID, (string)$cardID, (string)$fromZone);
+    if ($omnPlayed && !empty(FaBGetState()['roguelikeRun'])) {
+        FaBRoguelikePlayed(intval($player), $omnPlayed['object']);
+        FaBRoguelikePowersPlayed(intval($player), $omnPlayed['object'], (string)$fromZone);
+    }
     $count = FaBRunSourceMacro('CardPlayed', intval($player), (string)$cardID, $params);
     return $count + (function_exists('DispatchMacroListeners') ? DispatchMacroListeners('CardPlayed', intval($player), $params) : 0);
 }
@@ -1369,6 +1385,10 @@ function OnAttackDeclared($player, $mzID, $attacker, $defender) {
     if($found){FaBOMNDeclared(intval($player),$found['object']);FaBPENDeclared(intval($player),$found['object']);FaBHVYAttackDeclared(intval($player),$found['object']);FaBMSTDeclared(intval($player),$found['object']);FaBROSDeclared(intval($player),$found['object']);FaBHNTDeclared(intval($player),$found['object']);FaBSEADeclared(intval($player),$found['object']);FaBSUPDeclared(intval($player),$found['object']);}
     if ($found !== null && function_exists('FaBWTRAttackDeclared')) FaBWTRAttackDeclared(intval($player), $found['object'], intval($defender));
     if($found!==null)FaBCRUAttack(intval($player),$found['object']);
+    if ($found !== null && !empty(FaBGetState()['roguelikeRun'])) {
+        FaBRoguelikeAttack(intval($player), $found['object']);
+        FaBRoguelikePowersAttack(intval($player), $found['object'], intval($defender));
+    }
     if($found!==null)FaBMONAttack(intval($player),$found['object']);
     if($found!==null)FaBEVRAttack(intval($player),$found['object']);
     if($found!==null)FaBELEAttack(intval($player),$found['object']);
@@ -1412,6 +1432,7 @@ function OnHit($player, $mzID, $amount) {
         && FaBWTRPureTokenHitSpec((string)$found['object']->CardID) !== null;
     if ($found !== null && function_exists('FaBWTRHit')) FaBWTRHit(intval($player), $found['object'], intval($amount));
     if($found!==null&&FaBCRUHitSuppressed($found['object'],true))return 0;
+    if ($found !== null && !empty(FaBGetState()['roguelikeRun'])) FaBRoguelikeHit(intval($player), $found['mzID'], $found['object'], intval($amount));
     if($found!==null){FaBIARHit(intval($player),$found['object']);FaBOMNHit(intval($player),$found['object']);FaBSUPHit(intval($player),$found['object']);FaBPENHit(intval($player));FaBMPGHit(intval($player),$found['object'],intval($amount));FaBSEAHit(intval($player),$found['object'],intval($amount));FaBCRUHit(intval($player),$found['object'],intval($amount));FaBMONHit(intval($player),$found['object']);FaBELEHit(intval($player),$found['object'],intval($amount));FaBEVRHit(intval($player),$found['object'],intval($amount));FaBDYNHit(intval($player),$found['object'],intval($amount));FaBOUTHit(intval($player),$found['object'],intval($amount));FaBDTDHit(intval($player),$found['object'],intval($amount));FaBEVOHit(intval($player),$found['object'],intval($amount));FaBHVYHit(intval($player),$found['object'],intval($amount));FaBMSTHit(intval($player),$found['object']);FaBROSHit(intval($player),$found['object']);if(FaBFaiHeroHit())FaBHNTHit(intval($player),$found['object'],intval(FaBGetState()['defender']));FaBEVRFractalDispatch(intval($player),$found['object'],'Hit',['mzID'=>$mzID,'amount'=>$amount]);if(intval($amount)>0)FaBBoltynHit(intval($player));}
     // Effects such as Seek Enlightenment can move the attack before its own hit ability.
     if($found!==null){$live=FaBFindUID(intval($found['object']->UniqueID));if($live!==null)$params['mzID']=$live['mzID'];}
@@ -2202,6 +2223,7 @@ function FaBCanBlock(int $player, string $mzID): bool {
     if ((!is_numeric(CardDefense($found['object']->CardID))&&!in_array($found['object']->CardID,['base_of_the_mountain','arcanite_fortress','mutated_mass_blue','headliner_helm','bloodied_oval','grandstand_legplates','ticket_puncher','stadium_centerpiece'],true))) return false;
     if (FaBARCNamedProhibited($found['object']->CardID) || !FaBCRUBlockLegal($player,$found) || !FaBDYNBlockLegal($player,$found) || !FaBEVOBlockLegal($player,$found) || !FaBHVYBlockLegal($player,$found)||!FaBHNTBlockLegal($player,$found)) return false;
     if ($found['zone']==='Hand' && FaBHasType($found['object'],'Defense Reaction')) return false;
+    if ($found['zone'] === 'Hand' && FaBWTRBase($found['object']->CardID) === 'nimblism' && FaBRoguelikeHero($player) === 'rogue015') return false;
     if ($found['zone'] === 'Hand' && FaBCurrentAttackHasKeyword($state, 'Dominate') && FaBHandDefendingCount($state,$player) >= 1) return false;
     return true;
 }
@@ -2270,6 +2292,7 @@ function FaBAttackPower(array $state): int {
     if(FaBWTRBase($attack['object']->CardID)==='numbskull')return intval(CardPower($attack['object']->CardID));
     if($attack['object']->CardID==='mutated_mass_blue')$base=FaBMONMass(intval($state['attacker']));
     $delta = function_exists('EvaluateAttackPowerModifier') ? intval(EvaluateAttackPowerModifier($attack['object']->CardID, intval($state['attacker']), $attack['object'], $base, $attack['object'])) : 0;
+    if (!empty($state['roguelikeRun'])) $delta += FaBRoguelikeAttackPower(intval($state['attacker']), $attack['object']);
     if (function_exists('FaBWTRAttackPowerModifier')) $delta += FaBWTRAttackPowerModifier(intval($state['attacker']), $attack['object'], $state);
     $delta += FaBControlledZombiePower(intval($state['attacker']), $attack['object']);
     if(FaBWTRIsAttackAction($attack['object'])&&FaBCRUCount(intval($state['attacker']),'SNAG'))$delta-=max(0,intval(EvaluateAttackPowerModifier($attack['object']->CardID,intval($state['attacker']),$attack['object'],$base,$attack['object'])));
@@ -2283,6 +2306,7 @@ function FaBAttackPower(array $state): int {
     $result+=(in_array('OMN_QUICK_POWER',(array)($attack['object']->TurnEffects??[]),true)&&FaBOMNQuick($attack['object'])?1:0);
     $result+=FaBIARPower(intval($state['attacker']),$attack['object']);
     $result+=FaBSUPPower(intval($state['attacker']),$attack['object'],$result)+FaBPENPower(intval($state['attacker']),$attack['object']);
+    if (!empty($state['roguelikeRun']) && $result > $base) $result += FaBRoguelikePowerCount(intval($state['attacker']), 'rogue705');
     return max(0,FaBOMNFinalPower($attack['object'],FaBPENFinalPower(intval($state['attacker']),$attack['object'],$base,$result)));
 }
 
@@ -2546,6 +2570,7 @@ function DoDamage($player, $sourceMZ, $targetPlayer, $amount, $damageType = 'PHY
     if (function_exists('QueueDamageAnimation')) QueueDamageAnimation('p' . $targetPlayer . 'Hero-0', $amount, 500, true, intval($hero->UniqueID ?? 0));
     FaBMPGDamaged(intval($player),$amount);FaBSEADamaged(intval($player),$targetPlayer,$amount,FaBDamageSourceActivityRef((string)$sourceMZ));FaBHVYDamage(intval($player),$targetPlayer,$amount,(string)$damageType);FaBROSDamaged(intval($player),$targetPlayer,$amount,(string)$damageType);FaBHNTDamageRecord(intval($player),$targetPlayer,$amount,intval($source['object']->UniqueID??0),(string)$damageType,(string)$sourceMZ);FaBHNTBellona($targetPlayer,intval($source['object']->UniqueID??0),$amount,(string)$sourceMZ);
     if (intval(GetHealth($targetPlayer)) <= 0) FaBEliminateSeat($targetPlayer, intval($player));
+    if (!empty(FaBGetState()['roguelikeRun'])) FaBRoguelikeDamage($targetPlayer, $amount);
     FaBMONDamage(intval($player),$targetPlayer,$amount,(string)$damageType,FaBDamageSourceActivityRef((string)$sourceMZ));
     FaBMONLifeLost($targetPlayer,$amount);
     FaBEVRDamaged(intval($player),$targetPlayer,$amount,(string)$damageType);
@@ -2560,6 +2585,11 @@ function FaBEliminateSeat(int $seat, int $sourcePlayer = 0): void {
     $live = array_values(array_filter(FaBLiveSeats(), fn($candidate) => $candidate !== $seat));
     SetLiveSeats(implode('', $live));
     if (count($live) <= 1) SetWinner(intval($live[0] ?? $sourcePlayer));
+}
+
+function TriggerGameOver($loserPlayer): void {
+    $seat = intval($loserPlayer);
+    if (!intval(GetWinner()) && FaBSeatIsLive($seat)) FaBEliminateSeat($seat);
 }
 
 /** Finish elimination after the current effect has finished using its source. */
@@ -3087,6 +3117,12 @@ function DoDrawCard($player, $amount) {
     FaBEVRDrew(intval($player),$drawn);
     FaBSEADrew(intval($player),$drawn);
     FaBDYNDrawn(intval($player),$drawn);FaBDTDAdd(intval($player),'DRAWN',$drawn);
+    if ($drawn && intval(GetTurnPlayer()) === intval($player) && GetCurrentPhase() === 'MAIN' && !empty(FaBGetState()['roguelikeRun'])) {
+        $whetstones = FaBRoguelikePowerCount(intval($player), 'rogue601');
+        if ($whetstones) FaBWTRAddEffect(intval($player), 'ROGUE_WHETSTONE', $drawn * $whetstones);
+        $enemy = FaBDefaultDefender(intval($player));
+        if (FaBRoguelikeHero($enemy) === 'rogue026') FaBARCLoseLife($enemy, 10 * $drawn, intval($player));
+    }
     return true;
 }
 
@@ -3125,6 +3161,13 @@ function StartOfTurnPhase() {
     FaBOUTStart($player);FaBDTDStart($player);FaBEVOStart($player);FaBHVYStart($player);FaBMSTStart($player);FaBROSStart($player);FaBHNTStart($player);FaBSEAStart($player);
     FaBLeviaStart($player);
     FaBPrismStart($player);
+    if (!empty($state['roguelikeRun'])) {
+        FaBRoguelikeStartTurn($player);
+        FaBRoguelikePowersStartTurn($player);
+        DecisionQueueController::SuspendAutoAdvance();
+        try { (new DecisionQueueController())->ExecuteStaticMethods($player); }
+        finally { DecisionQueueController::ResumeAutoAdvance(); }
+    }
     if(FaBHasPendingDecision())DecisionQueueController::AddDecision($player,'CUSTOM','FAB_DTD_ACTION_PHASE',1);else FaBDTDBeginActionPhase();
     SetPriorityPlayer($player); SetConsecutivePasses(0);
 }
@@ -3144,6 +3187,7 @@ function FaBEndTurn(int $player): bool {
     if(!empty(FaBGetState()['endingTurn']))return true;
     SetCurrentPhase('END');
     FaBCloseCombatChain();
+    if (!empty(FaBGetState()['roguelikeRun'])) FaBRoguelikePowersEndTurn($player);
     // Only flat-only pre-repair saves use the historical compatibility cleanup.
     FaBReturnIntimidatedCards(true);
     if (function_exists('FaBWTREndTurn')) FaBWTREndTurn($player);

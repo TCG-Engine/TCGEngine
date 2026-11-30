@@ -35,7 +35,7 @@ function FaBLexiAbilityScore(int $p,object $o): float {
     if($p!==intval(GetTurnPlayer()))return -100;
     $b=FaBWTRBase($o->CardID);
     if($b==='lexi')foreach(FaBChoiceRefs($p,'Arsenal') as $r){$a=FaBIdentityFromMZ($r)['object'];if(intval($a->FaceDown??1)&&FaBELEElement($a,'Lightning|Ice'))return 50;}
-    if($b==='shiver'&&FaBELEArsenalSpace($p))foreach(FaBChoiceRefs($p,'Hand') as $r){$a=FaBIdentityFromMZ($r)['object'];if(FaBHasType($a,'Arrow')&&FaBAvailablePitch($p,intval($a->UniqueID))>=1+FaBCardCost($a,$p))return 25;}
+    if(in_array($b,['shiver','red_liner'],true)&&FaBELEArsenalSpace($p))foreach(FaBChoiceRefs($p,'Hand') as $r){$a=FaBIdentityFromMZ($r)['object'];if(FaBHasType($a,'Arrow')&&FaBAvailablePitch($p,intval($a->UniqueID))>=($b==='shiver'?1:0)+FaBCardCost($a,$p))return 25;}
     if($o->CardID==='deep_blue')return intval(GetResources($p))===0&&FaBHandCount($p)>=2&&FaBELESelect($p,'Hand','','AA')!==''&&FaBLexiFollowup($p)?40:-100;
     if($b==='honing_hood'&&FaBChoiceRefs($p,'Arsenal')&&FaBELESelect($p,'Hand','','Arrow')!==''){
         foreach(FaBChoiceRefs($p,'Arsenal') as $r)if(CanPlayCard($p,$r))return -100;

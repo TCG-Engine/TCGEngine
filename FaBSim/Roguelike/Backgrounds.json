@@ -1,0 +1,29 @@
+{
+  "dorinthea": {
+    "volcai_sellsword": ["The Volcai Sellsword",["cintari_saber","cintari_saber"],["blade_runner_blue","slice_and_dice_yellow","outland_skirmish_red"]],
+    "lowly_solanian": ["The Lowly Solanian",["dawnblade"],["overpower_blue","ironsong_response_yellow","plow_through_red"]],
+    "fierce_warrior": ["The Fierce Warrior",["hatchet_of_body","hatchet_of_mind"],["blade_runner_blue","felling_swing_yellow","outland_skirmish_red"]],
+    "spiders_deserter": ["Spiders Deserter",["merciless_battleaxe"],["overpower_blue","sharpen_steel_yellow","felling_swing_red"]]
+  },
+  "bravo": {
+    "everfest_showman": ["The Everfest Showman",["anothos"],["thunder_quake_red","crush_confidence_blue","debilitate_red","chokeslam_red","pummel_red","zealous_belting_red"]],
+    "reclusive_blacksmith": ["The Reclusive Blacksmith",["titans_fist","seasoned_saviour"],["shield_bash_yellow","shield_wall_blue","crush_confidence_red","crush_confidence_yellow","fate_foreseen_blue","unmovable_red"]],
+    "slumbering_giant": ["The Slumbering Giant",["sledge_of_anvilheim"],["embolden_blue","seismic_stir_red","emerging_power_yellow","emerging_dominance_blue","raging_onslaught_blue","lead_the_charge_blue"]]
+  },
+  "lexi": {
+    "ancient_ollin": ["The Ancient Ollin",["shiver"],["blizzard_bolt_red","blizzard_bolt_yellow","flake_out_yellow","flake_out_blue","ice_quake_blue","weave_ice_red","winters_bite_blue","polar_blast_blue"]],
+    "exuberant_adventurer": ["The Exuberant Adventurer",["voltaire_strike_twice"],["buzz_bolt_yellow","frazzle_red","dazzling_crescendo_yellow","dazzling_crescendo_blue","weave_lightning_red","lightning_press_blue","electrify_yellow","ball_lightning_red"]],
+    "hired_crow": ["The Hired Crow",["death_dealer"],["blizzard_bolt_red","chilling_icevein_yellow","frazzle_yellow","buzz_bolt_red","electrify_blue","lightning_press_red","polar_blast_blue","ice_quake_yellow"]],
+    "roadside_bandit": ["The Roadside Bandit",["red_liner"],["boltn_shot_red","boltn_shot_yellow","searing_shot_red","searing_shot_yellow","take_aim_red","take_aim_yellow","read_the_glide_path_red","read_the_glide_path_yellow"]]
+  },
+  "fai": {
+    "rebel_organizer": ["The Rebel Organizer",["searing_emberblade"],["phoenix_flame_red","phoenix_flame_red","rise_from_the_ashes_red","flamecall_awakening_red","inflame_red"]],
+    "travelling_duo": ["The Travelling Duo",["harmonized_kodachi","harmonized_kodachi"],["lava_burst_red","searing_touch_red","breaking_point_red","brand_with_cinderclaw_blue","lava_vein_loyalty_blue"]],
+    "archaeologist": ["The Archaeologist",["edge_of_autumn"],["engulfing_flamewave_red","engulfing_flamewave_yellow","rebellious_rush_red","rebellious_rush_blue","pummel_blue"]]
+  },
+  "arakni": {
+    "emperor": ["The Emperor",["spiders_bite","scale_peeler"],["cut_to_the_chase_yellow","fleece_the_frail_blue","sack_the_shifty_red","plunder_the_poor_red","rob_the_rich_yellow"]],
+    "doctor": ["The Doctor",["spiders_bite","nerve_scalpel"],["prowl_yellow","infect_red","sedate_red","wither_red","back_stab_blue"]],
+    "warrior": ["The Warrior",["spiders_bite","orbitoclast"],["isolate_red","malign_red","razors_edge_red","razors_edge_blue","spike_with_bloodrot_red"]]
+  }
+}

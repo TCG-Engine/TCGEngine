@@ -14,6 +14,8 @@ include_once __DIR__ . '/../FaBDeck/DeckService.php';
 
 $gameName = GetGameCounter(__DIR__ . '/Games');
 InitializeGamestate();
+$roguelike = ($lobby->format ?? '') === 'roguelike' ? ($lobby->roguelike ?? null) : null;
+if (($lobby->format ?? '') === 'roguelike' && $roguelike === null) throw new RuntimeException('Missing roguelike encounter.');
 if (($lobby->format ?? '') === 'upf' && count($lobby->players) !== 4) throw new RuntimeException('UPF requires four players.');
 if (count($lobby->players) < 2 || count($lobby->players) > 4) throw new RuntimeException('FaBSim requires two to four players.');
 // Identity lookup during opening draws must already know every seat.
@@ -30,7 +32,8 @@ foreach ($lobby->players as $player) {
         && in_array($playerNumber, $lobby->goldfishPlayers, true)
         && trim((string)$player->getDeckLink()) === ''
         && trim((string)$player->getPreconstructedDeck()) === '';
-    if (!in_array($player->getBotProfile(), ['', 'goldfish', 'fai', 'professor', 'ira', 'boltyn', 'levia', 'prism', 'lexi', 'dromai', 'arakni','uzuri','maxx'], true)) throw new RuntimeException('Unsupported FaB bot profile.');
+    $isEncounterBot = $roguelike !== null && $playerNumber === 2;
+    if (!$isEncounterBot && !in_array($player->getBotProfile(), ['', 'goldfish', 'fai', 'professor', 'ira', 'boltyn', 'levia', 'prism', 'lexi', 'dromai', 'arakni','uzuri','maxx'], true)) throw new RuntimeException('Unsupported FaB bot profile.');
     if ($isPassiveGoldfishSeat || $player->getBotProfile() === 'goldfish') {
         $passiveSeats[] = $playerNumber;
         FaBEnsureGoldfishOpponent($playerNumber);
@@ -38,12 +41,22 @@ foreach ($lobby->players as $player) {
         continue;
     }
     if($player->getBotProfile()==='maxx' && count($lobby->players)!==2)throw new RuntimeException('The Maxx Armory Deck bot is duel-only.');
-    $isDeckBot=in_array($player->getBotProfile(),['fai','professor','ira','boltyn','levia','prism','lexi','dromai','arakni','uzuri','maxx'],true);
+    $isDeckBot=$isEncounterBot||in_array($player->getBotProfile(),['fai','professor','ira','boltyn','levia','prism','lexi','dromai','arakni','uzuri','maxx'],true);
     if($isDeckBot)$botProfiles[$playerNumber]=$player->getBotProfile();
-    $resolved = $isDeckBot ? FaBBotDeck($player->getBotProfile()) : FaBResolveDeckInput($player->getDeckLink(), method_exists($player, 'getUserId') ? $player->getUserId() : null);
+    $resolved = $isDeckBot ? ($roguelike['opponentDeck'] ?? FaBBotDeck($player->getBotProfile()))
+        : ($roguelike['deck'] ?? FaBResolveDeckInput($player->getDeckLink(), method_exists($player, 'getUserId') ? $player->getUserId() : null));
     if (empty($resolved['success'])) throw new RuntimeException($resolved['message'] ?? 'Unable to load FaB deck.');
     if (($lobby->format ?? '') === 'upf' && ($errors = FaBUPFDeckErrors($resolved))) throw new RuntimeException(implode(' ', $errors));
+    if ($roguelike !== null && $playerNumber === 1) {
+        $cyphers = count(array_keys($roguelike['powers'] ?? [], 'rogue604', true));
+        $resolved['mainDeck'] = array_merge($resolved['mainDeck'], array_fill(0, 3 * $cyphers, 'gorganian_tome'));
+    }
     FaBLoadPlayer($playerNumber, $resolved, $isDeckBot);
+    if ($roguelike !== null) {
+        $health = &GetHealth($playerNumber);
+        $health = $roguelike['health'][$playerNumber];
+        unset($health);
+    }
     ++$playerNumber;
 }
 if ($playerNumber <= 2) throw new RuntimeException('FaBSim requires at least two seats.');
@@ -61,7 +74,15 @@ $initialState['passiveSeats'] = $passiveSeats;
 $initialState['botProfiles'] = $botProfiles;
 $initialState['gameMode'] = ($lobby->format ?? '') === 'upf' ? 'UPF'
     : (empty($passiveSeats) ? strtoupper((string)($lobby->format ?? '')) : 'GOLDFISH');
+if ($roguelike !== null) {
+    $initialState['roguelikeRun'] = $roguelike['runId'];
+    $initialState['roguelikeSeatKeyHash'] = hash('sha256', $lobby->players[0]->getAuthKey());
+}
 FaBSetState($initialState);
+if ($roguelike !== null) {
+    FaBRoguelikeSetup(2);
+    FaBRoguelikeEquipPowers(1, $roguelike['powers'] ?? []);
+}
 // Run setup continuations only after every seat exists, before normal turn play.
 DecisionQueueController::SuspendAutoAdvance();
 try { foreach(FaBSeatOrder() as $setupSeat) (new DecisionQueueController())->ExecuteStaticMethods($setupSeat); }
@@ -103,7 +124,10 @@ function FaBLoadPlayer($playerID, $resolved, bool $bot = false) {
         }
     }elseif(in_array($resolved['hero'],['dash','dash_inventor_extraordinaire'],true)){
         DecisionQueueController::AddDecision($playerID,'CUSTOM','FAB_ARC_SETUP',1);
-    }else DoDrawCard($playerID, max(1, intval(CardIntelligence($resolved['hero'])) ?: 4));
+    }else {
+        $intellect = intval(CardIntelligence($resolved['hero']));
+        DoDrawCard($playerID, str_starts_with($resolved['hero'], 'rogue') ? max(0, $intellect) : max(1, $intellect ?: 4));
+    }
 }
 
 FaBOMNSetup();

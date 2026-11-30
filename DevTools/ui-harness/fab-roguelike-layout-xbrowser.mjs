@@ -1,0 +1,259 @@
+// Run from the repo root. ENGINES can select a comma-separated subset.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, unlinkSync, readdirSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { chromium, firefox, webkit } from 'playwright';
+
+const root = process.cwd();
+const sessionPath = mkdtempSync(join(tmpdir(), 'fab-roguelike-'));
+let html;
+try {
+    html = execFileSync('php', ['-d', `session.save_path="${sessionPath}"`, '-r',
+        "$_SERVER['DOCUMENT_ROOT'] = dirname(getcwd()); require 'SharedUI/Sites/FaBSim/Roguelike.php';"
+    ], { encoding: 'utf8' });
+} finally {
+    for (const entry of readdirSync(sessionPath)) unlinkSync(join(sessionPath, entry));
+    rmdirSync(sessionPath);
+}
+
+const engines = { chromium, firefox, webkit };
+const origin = 'https://fab-roguelike.test';
+const path = '/TCGEngine/SharedUI/Sites/FaBSim/Roguelike.php';
+const powers = ['rogue604', 'rogue603', 'rogue707'];
+const rewards = ['flying_kick_yellow', 'salt_the_wound_yellow', 'phoenix_flame_red', 'wounding_blow_red'];
+const opponents = ['rogue027', 'rogue014', 'rogue020'];
+const saveKey = 'FaBSim:roguelike:v1';
+const run = {
+    id: 'a'.repeat(32), hero: 'fai', background: 'travelling_duo', health: 20, gold: 20,
+    round: 0, rerolls: 2, majesticChance: 1, deck: ['head_jab_red'], gear: [], inventory: [],
+    powers: [], market: null, route: [opponents], travel: [{
+        kind: 'cards', mode: 'add', stock: powers, mandatory: true, reroll: { slots: ['Power', 'Power', 'Power'] }
+    }]
+};
+
+async function loadRun(page, state) {
+    await page.goto(origin + path);
+    await page.evaluate(({ saveKey, state }) => localStorage.setItem(saveKey, JSON.stringify(state)), { saveKey, state });
+    await page.reload();
+}
+
+async function layoutErrors(cards) {
+    return cards.evaluateAll(buttons => {
+        const panel = document.querySelector('.fab-run .fab-panel').getBoundingClientRect();
+        const fits = (inner, outer) => inner.left >= outer.left - 1 && inner.right <= outer.right + 1
+            && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
+        const errors = [];
+        if (document.documentElement.scrollWidth > innerWidth) errors.push(`page width ${document.documentElement.scrollWidth}`);
+        for (const button of buttons) {
+            const bounds = button.getBoundingClientRect();
+            if (!fits(bounds, panel)) errors.push(`button outside panel: ${button.textContent}`);
+            for (const element of button.querySelectorAll('img, strong, small')) {
+                const range = document.createRange();
+                range.selectNodeContents(element);
+                if (!fits(element.getBoundingClientRect(), bounds) || [...range.getClientRects()].some(rect => !fits(rect, bounds))) {
+                    errors.push(`${element.tagName} outside its button: ${button.textContent}`);
+                }
+            }
+        }
+        return errors;
+    });
+}
+
+for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')) {
+    const executablePath = name === 'chromium' ? process.env.CHROMIUM_EXECUTABLE : undefined;
+    const browser = await engines[name].launch({ executablePath });
+    try {
+        const page = await browser.newPage();
+        await page.route('**/*', async route => {
+            const url = new URL(route.request().url());
+            if (url.origin !== origin) return route.abort();
+            if (url.pathname === path) return route.fulfill({ contentType: 'text/html', body: html });
+            if (url.pathname.endsWith('/Roguelike/api.php')) {
+                return route.fulfill({ json: route.request().postDataJSON().action === 'status'
+                    ? { winner: 1, health: 14 } : { gameName: '123', authKey: 'test' } });
+            }
+            if (url.pathname === '/TCGEngine/NextTurn.php') return route.fulfill({ body: 'Match ready' });
+            return route.fulfill({ path: resolve(root, url.pathname.slice('/TCGEngine/'.length)) });
+        });
+        for (const width of [1280, 768, 390, 320]) {
+            await page.setViewportSize({ width, height: 850 });
+            for (const market of [false, true]) {
+                await loadRun(page, market ? { ...run, round: 3, travel: [], market: { id: 8, stock: [...powers, 'head_jab_red'] } } : run);
+                const cards = page.locator(market ? '.fab-run-card' : '.fab-run-image-choice');
+                await cards.last().waitFor();
+                await cards.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+                assert.equal(await cards.count(), 3);
+                await cards.first().hover();
+                assert.equal(await cards.first().evaluate(button => getComputedStyle(button).transform), 'none');
+                assert.deepEqual(await layoutErrors(cards), [], `${name} at ${width}px (${market ? 'market' : 'reward'})`);
+                if (market) {
+                    await cards.first().click();
+                    assert.equal(await cards.count(), 2);
+                } else {
+                    assert.equal(await page.locator('.fab-run-actions').getByRole('button', { name: 'Reroll (2 left)' }).count(), 1);
+                    await cards.first().click();
+                    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).powers[0], saveKey), powers[0]);
+                }
+            }
+
+            const rewardState = { ...run, travel: [], rewardFrame: { mode: 'add', stock: rewards,
+                reroll: { slots: ['Class', 'Class', 'Talent', 'Generic'] } } };
+            await loadRun(page, rewardState);
+            const rewardCards = page.locator('.fab-run-image-choice');
+            const firstReward = rewardCards.getByRole('img', { name: 'Flying Kick · Yellow', exact: true });
+            const flyingKick = page.getByRole('button', { name: 'Flying Kick · Yellow', exact: true });
+            await firstReward.waitFor();
+            assert.equal(await rewardCards.count(), 4);
+            assert.deepEqual(await rewardCards.allTextContents(), ['', '', '', '']);
+            await rewardCards.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+            await firstReward.hover();
+            assert.equal(await flyingKick.evaluate(button => getComputedStyle(button).backgroundColor), 'rgba(0, 0, 0, 0)');
+            assert.deepEqual(await layoutErrors(rewardCards), [], `${name} card rewards at ${width}px`);
+            const actions = page.locator('.fab-run-actions');
+            const skip = actions.getByRole('button', { name: 'Skip', exact: true });
+            const reroll = actions.getByRole('button', { name: 'Reroll (2 left)', exact: true });
+            assert.equal(await skip.count(), 1);
+            assert.equal(await reroll.count(), 1);
+            if (process.env.SHOTS_DIR && [1280, 390].includes(width)) {
+                await page.locator('.fab-run').screenshot({ path: join(process.env.SHOTS_DIR, `fab-roguelike-${name}-${width}.png`) });
+            }
+            await flyingKick.press('Enter');
+            assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).deck.at(-1), saveKey), rewards[0]);
+
+            if (width === 1280) {
+                await page.route('**/WebpImages/flying_kick_yellow.webp', route => route.abort());
+                await loadRun(page, rewardState);
+                await page.locator('.fab-run-card-choices').getByText('Flying Kick · Yellow', { exact: true }).waitFor();
+                await page.unroute('**/WebpImages/flying_kick_yellow.webp');
+                await reroll.click();
+                assert.equal(await actions.getByRole('button', { name: 'Reroll (1 left)', exact: true }).count(), 1);
+                await skip.click();
+                assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).deck, saveKey), run.deck);
+            }
+
+            await loadRun(page, { ...run, travel: [] });
+            const routes = page.locator('.fab-run-route');
+            const ferry = routes.first();
+            await ferry.waitFor();
+            assert.equal(await routes.count(), opponents.length);
+            const portraits = routes.locator('img');
+            assert.equal(await portraits.count(), opponents.length);
+            await portraits.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+            const portrait = ferry.locator('img');
+            const beforeHover = await portrait.boundingBox();
+            await portrait.hover();
+            assert.deepEqual(await portrait.boundingBox(), beforeHover);
+            assert.doesNotMatch(await ferry.evaluate(button => getComputedStyle(button).backgroundImage), /url\(/);
+            const copy = await ferry.locator('.fab-run-button-copy').boundingBox();
+            assert.ok(copy.x + copy.width <= beforeHover.x);
+            assert.deepEqual(await layoutErrors(routes), [], `${name} encounter hover at ${width}px`);
+            if (process.env.SHOTS_DIR && [1280, 390].includes(width)) {
+                await page.locator('.fab-run').screenshot({ path: join(process.env.SHOTS_DIR, `fab-encounter-${name}-${width}.png`) });
+            }
+
+            const back = page.locator('.fab-run-back');
+            await back.hover();
+            await back.focus();
+            await page.keyboard.press('Tab');
+            assert.ok(await ferry.evaluate(button => button.matches(':focus-visible') && getComputedStyle(button).outlineStyle === 'solid'));
+            assert.deepEqual(await layoutErrors(routes), [], `${name} encounter focus at ${width}px`);
+            await page.keyboard.press('Enter');
+            const introduction = page.getByText(/Partway across the lake, your ferry gets boarded by a feisty pirate/);
+            await introduction.waitFor();
+            if (width === 1280) {
+                await page.getByRole('button', { name: 'Back', exact: true }).click();
+                await ferry.click();
+                await page.reload();
+                await introduction.waitFor();
+            }
+            const start = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/Roguelike/api.php'));
+            await page.getByRole('button', { name: 'Play Encounter', exact: true }).press('Enter');
+            assert.equal((await start).postDataJSON().opponent, opponents[0]);
+            await page.waitForURL('**/NextTurn.php?*');
+            await page.goto(origin + path);
+            const victory = page.getByText('You made sure the ferry made it to the other side safely, and defeated the pirate.', { exact: true });
+            await victory.waitFor();
+            await reroll.click();
+            await page.reload();
+            await victory.waitFor();
+            await skip.click();
+            await victory.waitFor({ state: 'detached' });
+
+            await loadRun(page, null);
+            const setupCards = page.locator('.fab-run-image-choice');
+            const chooseHero = page.getByRole('heading', { name: 'Choose a hero' });
+            const chooseBounty = page.getByRole('heading', { name: 'Choose a bounty' });
+            const chooseBackground = page.getByRole('heading', { name: 'Choose a background to begin' });
+            const chooseFai = page.getByRole('button', { name: 'Fai', exact: true });
+            const chooseIra = page.getByRole('button', { name: 'The bounty for Ira', exact: true });
+            const chooseBack = page.getByRole('button', { name: 'Back', exact: true });
+            await page.getByText(/Blackjack's Tavern is a lively space/).waitFor();
+            assert.equal(await setupCards.count(), 5);
+            await setupCards.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+            assert.deepEqual(await layoutErrors(setupCards), [], `${name} hero choices at ${width}px`);
+            await chooseFai.press('Enter');
+            assert.ok(await chooseBounty.evaluate(heading => heading === document.activeElement));
+            assert.equal(await chooseHero.count(), 0);
+            assert.equal(await setupCards.count(), 1);
+            await setupCards.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+            assert.deepEqual(await layoutErrors(setupCards), [], `${name} bounty choice at ${width}px`);
+            if (process.env.SHOTS_DIR && [1280, 390].includes(width)) {
+                await page.locator('.fab-run').screenshot({ path: join(process.env.SHOTS_DIR, `fab-setup-${name}-${width}.png`) });
+            }
+            await chooseIra.click();
+            assert.ok(await chooseBackground.evaluate(heading => heading === document.activeElement));
+            assert.equal(await chooseBounty.count(), 0);
+            const backgrounds = page.locator('.fab-run-backgrounds > button');
+            assert.equal(await backgrounds.count(), 3);
+            const duo = page.getByRole('button', { name: 'The Travelling Duo', exact: true });
+            assert.equal(await duo.getByText('2× Harmonized Kodachi', { exact: false }).count(), 1);
+            assert.equal(await duo.getByText('Lava Burst · Red', { exact: false }).count(), 1);
+            assert.equal(await backgrounds.getByText('Cards added to your deck', { exact: true }).count(), 3);
+            await backgrounds.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+            assert.deepEqual(await layoutErrors(backgrounds), [], `${name} background choices at ${width}px`);
+            if (process.env.SHOTS_DIR && [1280, 390].includes(width)) {
+                await page.locator('.fab-run').screenshot({ path: join(process.env.SHOTS_DIR, `fab-backgrounds-${name}-${width}.png`) });
+            }
+            if (width === 1280) {
+                await chooseBack.click();
+                await chooseBack.click();
+                await chooseHero.waitFor();
+                await chooseFai.click();
+                await chooseIra.click();
+            }
+            await duo.press('Enter');
+            await page.getByText(/The man smiles and hands you your reward/).waitFor();
+            const newRun = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+            assert.equal(newRun.hero, 'fai');
+            assert.equal(newRun.background, 'travelling_duo');
+            assert.equal(newRun.archiveFight, null);
+            assert.equal(await setupCards.count(), 3);
+        }
+
+        await loadRun(page, null);
+        await page.getByRole('button', { name: 'Arakni', exact: true }).click();
+        await page.getByRole('button', { name: 'The bounty for Ira', exact: true }).click();
+        const weapons = page.locator('.fab-run-backgrounds img');
+        assert.deepEqual(await weapons.evaluateAll(images => images.map(image => image.src.split('/').at(-1))),
+            ['scale_peeler.webp', 'nerve_scalpel.webp', 'orbitoclast.webp']);
+        await page.getByRole('button', { name: 'The Doctor', exact: true }).click();
+        const arakniRun = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        assert.equal(arakniRun.archiveFight, null);
+        assert.deepEqual(arakniRun.gear, ['spiders_bite', 'nerve_scalpel', 'ironrot_plate']);
+
+        await loadRun(page, { ...run, archiveFight: 'rogue001', travel: [] });
+        await page.getByRole('button', { name: /Fight Woottonhog/ }).click();
+        await page.getByText("You're attacked by a Woottonhog.", { exact: true }).waitFor();
+
+        await loadRun(page, { ...run, round: 3, travel: [{ kind: 'cave' }] });
+        await page.getByRole('button', { name: /Explore the cave/ }).click();
+        await page.getByText(/As you enter the cave, you find a great beast/).waitFor();
+        await loadRun(page, { ...run, round: 6, travel: [], battle: { opponent: 'rogue008' } });
+        await page.getByText('You defeated Ira.', { exact: true }).waitFor();
+        console.log(`${name}: setup, dialogue, encounters, rewards, and shop choices passed at 1280, 768, 390, and 320px`);
+    } finally {
+        await browser.close();
+    }
+}

@@ -125,8 +125,8 @@
 }
 .fab-action-points [id$="ActionPoints"] { display: flex !important; align-items: center; flex-wrap: nowrap !important; gap: 8px; }
 .fab-action-points [id$="ActionPoints"] > span {
-  display: grid;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 40px;
   height: 40px;
   padding: 0 !important;

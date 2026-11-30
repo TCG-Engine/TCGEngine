@@ -1,0 +1,134 @@
+<?php
+
+// Run from the repository root with php DevTools/FaB/test-roguelike.php.
+$root = dirname(__DIR__, 2);
+$fab = $root . '/FaBSim/';
+require $fab . 'GeneratedCode/GeneratedCardDictionaries.php';
+require $fab . 'GamestateParser.php';
+require $fab . 'ZoneAccessors.php';
+require $fab . 'ZoneClasses.php';
+require_once $root . '/Core/CoreZoneModifiers.php';
+
+function checkRoguelike(bool $condition, string $message): void {
+    if (!$condition) throw new RuntimeException($message);
+}
+
+FaBRoguelikeRegisterCards();
+$content = FaBRoguelikeContent();
+$runId = str_repeat('1', 32);
+$suite = 0;
+
+foreach ($content['heroes'] as $hero => $heroData) {
+    foreach ($heroData['rewards'] as $card) checkRoguelike(CardName($card) !== null, "Unknown reward $card");
+    foreach ($heroData['backgrounds'] as $background => $backgroundData) {
+        foreach ($content['rounds'] as $round => $opponents) {
+            foreach ($opponents as $opponent => $enemyData) {
+                $plan = FaBRoguelikeEncounter(['runId' => $runId, 'hero' => $hero, 'background' => $background,
+                    'opponent' => $opponent, 'round' => $round, 'rewards' => array_fill(0, $round, 'skip'), 'purchases' => [], 'removed' => [], 'health' => 17]);
+                checkRoguelike($plan['opponentDeck']['hero'] === $opponent, "Wrong encounter hero for $opponent");
+                checkRoguelike($plan['health'] === [1 => 17, 2 => $enemyData['health']], "Wrong encounter health for $opponent");
+                ++$suite;
+            }
+        }
+    }
+}
+
+$marketPlan = FaBRoguelikeEncounter(['runId' => $runId, 'hero' => 'fai', 'background' => 'travelling_duo',
+    'opponent' => 'rogue024', 'round' => 3, 'rewards' => ['blaze_headlong_red', 'skip', 'skip'],
+    'purchases' => ['snatch_red'], 'removed' => ['blaze_headlong_red'], 'health' => 22]);
+checkRoguelike(count(array_keys($marketPlan['deck']['mainDeck'], 'blaze_headlong_red', true)) === 1
+    && in_array('snatch_red', $marketPlan['deck']['mainDeck'], true), 'Market purchases and removals were not carried into the encounter');
+checkRoguelike($marketPlan['health'][1] === 22, 'Carryover lost health gained above the starting total');
+
+$fights = 0;
+$encountersByRound = $content['rounds'];
+$encountersByRound[0] += $content['archive'];
+$encountersByRound[$content['cave']['round']][$content['cave']['id']] = $content['cave']['enemy'];
+foreach ($encountersByRound as $round => $opponents) {
+    foreach ($opponents as $opponent => $enemyData) {
+        InitializeGamestate();
+        SetSeatOrder('12');
+        SetLiveSeats('12');
+        SetTurnPlayer(2);
+        SetTurnNumber(2);
+        AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+        AddHealth(1, 20);
+
+        $plan = FaBRoguelikeEncounter(['runId' => $runId, 'hero' => 'bravo', 'background' => 'everfest_showman',
+            'opponent' => $opponent, 'round' => $round, 'rewards' => array_fill(0, $round, 'skip'), 'purchases' => [], 'removed' => [], 'health' => 20]);
+        $deck = $plan['opponentDeck'];
+        AddHero(2, CardID: $deck['hero'], Owner: 2, Controller: 2);
+        AddHealth(2, $enemyData['health']);
+        foreach ($deck['weapons'] as $weapon) AddWeapons(2, CardID: $weapon, Owner: 2, Controller: 2);
+        foreach ($deck['equipment'] as $piece) AddEquipment(2, CardID: $piece, Owner: 2, Controller: 2);
+        foreach ($deck['mainDeck'] as $card) AddDeck(2, $card);
+        DoDrawCard(2, intval(CardIntelligence($opponent)));
+        FaBSetState(FaBGetState() + ['roguelikeRun' => $runId, 'roguelikeSeatKeyHash' => hash('sha256', 'test')]);
+        $state = FaBGetState();
+        $state['botProfiles'] = [2 => $plan['botProfile']];
+        FaBSetState($state);
+        FaBRoguelikeSetup(2);
+        StartOfTurnPhase();
+        checkRoguelike(FaBGetState()['roguelikeRun'] === $runId, "Turn start dropped the run ID for $opponent");
+        checkRoguelike(CardName($opponent) === $enemyData['name'], "Missing runtime card metadata for $opponent");
+        checkRoguelike(is_file($fab . 'concat/' . $opponent . '.webp') && is_file($fab . 'WebpImages/' . $opponent . '.webp'), "Missing art for $opponent");
+        if ($opponent === 'rogue015') {
+            checkRoguelike(FaBHandCount(2) === 1 && GetHand(2)[0]->CardID === 'crouching_tiger', 'Crane Master cannot open a turn');
+        }
+        if ($opponent === 'rogue016') {
+            checkRoguelike((bool)FaBChoiceRefs(2, 'Hand', ['base' => 'searing_shot']), 'Quickshot Apprentice did not receive its starting arrow');
+        }
+        if ($opponent === 'rogue031') {
+            $claw = FaBChoiceRefs(2, 'Weapons', ['base' => 'rogue032'])[0];
+            checkRoguelike(FaBWTRCanActivate(2, $claw), 'Azvolai cannot attack with its claw');
+        }
+        checkRoguelike(FaBBotAct(2), "Bot did not take its opening step for $opponent");
+        ++$fights;
+    }
+}
+
+echo "Validated $suite starter and encounter combinations, including $fights opening bot steps.\n";
+
+$legacy = FaBRoguelikeLegacyContent();
+foreach (FaBRoguelikeAvailableCards($content) as $card) checkRoguelike(CardName($card) !== null, "Unknown legacy reward $card");
+foreach ($legacy['powers'] as $power => $details) {
+    checkRoguelike(CardName($power) === $details['name'], "Unregistered power $power");
+    checkRoguelike(is_file($fab . 'concat/' . $power . '.webp') && is_file($fab . 'WebpImages/' . $power . '.webp'), "Missing power artwork $power");
+}
+checkRoguelike(FaBRoguelikeShopPrice('rogue601') === 6 && FaBRoguelikeShopPrice('rogue807') === 10, 'Wrong power prices');
+$fullPlan = FaBRoguelikeEncounter(['runId' => $runId, 'hero' => 'fai', 'background' => 'travelling_duo',
+    'opponent' => 'rogue025', 'round' => 3, 'health' => 7, 'deck' => ['head_jab_red', 'sigil_of_solace_red'],
+    'gear' => ['harmonized_kodachi', 'harmonized_kodachi', 'ironrot_plate'], 'powers' => ['rogue603', 'rogue609']]);
+checkRoguelike($fullPlan['opponentDeck']['hero'] === 'rogue025'
+    && $fullPlan['health'][2] === 20 && in_array('rok', $fullPlan['opponentDeck']['weapons'], true), 'The original cave fight did not load');
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(1);
+SetTurnNumber(1);
+AddHero(1, CardID: 'fai', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue025', Owner: 2, Controller: 2);
+AddHealth(1, 7);
+AddHealth(2, 20);
+AddHand(1, 'head_jab_red');
+AddDeck(1, 'leg_tap_red');
+AddDeck(1, 'sink_below_red');
+FaBSetState(FaBGetState() + ['roguelikeRun' => $runId, 'roguelikeSeatKeyHash' => hash('sha256', 'test')]);
+FaBRoguelikeEquipPowers(1, ['rogue601', 'rogue603', 'rogue606', 'rogue609', 'rogue610', 'rogue802', 'rogue803', 'rogue807']);
+checkRoguelike(GetHealth(1) === 12, 'Scales of Sol did not heal at setup');
+StartOfTurnPhase();
+$queue = new DecisionQueueController();
+$knapsack = $queue->PopDecision(1);
+checkRoguelike($knapsack->Type === 'MZMAYCHOOSE', 'Seeker Knapsack did not expose a choice');
+$queue->ExecuteStaticMethods(1, 'p1Hand-0');
+checkRoguelike(FaBChoiceRefs(1, 'Deck', ['base' => 'head_jab']) !== [], 'Seeker Knapsack did not bottom the selected card');
+$copy = $queue->PopDecision(1);
+checkRoguelike($copy->Type === 'MZCHOOSE', 'Deck of Cards did not expose a fresh choice');
+$queue->ExecuteStaticMethods(1, FaBChoiceRefs(1, 'Hand', ['base' => 'crouching_tiger'])[0]);
+checkRoguelike(FaBChoiceRefs(1, 'Deck', ['base' => 'crouching_tiger']) !== [], 'Deck of Cards did not copy the selected card');
+$attack = AddCombatChain(1, CardID: 'head_jab_red', Owner: 1, Controller: 1, Role: 'ATTACK', ChainLink: 1);
+checkRoguelike(FaBRoguelikeAttackPower(1, $attack) === 3 && FaBCurrentDefense($attack, 1) === intval(CardDefense('head_jab_red')) + 1,
+    'Whetstone and Teachings of War did not modify power and defense');
+checkRoguelike(FaBRoguelikeCost(1, 'harmonized_kodachi', true) === -1, 'Mountain Shard did not discount a weapon ability');
+echo "Validated legacy rewards, all power assets, cave setup, and runtime power choices.\n";

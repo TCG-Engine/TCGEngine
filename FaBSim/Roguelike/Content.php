@@ -1,0 +1,213 @@
+<?php
+
+const FAB_ROGUELIKE_START_HEALTH = 20;
+
+function FaBRoguelikeLegacyDecks(): array {
+    static $data;
+    return $data ??= json_decode(file_get_contents(__DIR__ . '/LegacyDecks.json'), true, 64, JSON_THROW_ON_ERROR);
+}
+
+function FaBRoguelikeLegacyContent(): array {
+    static $data;
+    return $data ??= json_decode(file_get_contents(__DIR__ . '/LegacyContent.json'), true, 64, JSON_THROW_ON_ERROR);
+}
+
+function FaBRoguelikeGearSlot(string $card): string {
+    $types = (array)CardTypes($card);
+    if (in_array('Weapon', $types, true)) return in_array('2H', $types, true) ? 'Two hands' : 'Hand';
+    foreach (['Head', 'Chest', 'Arms', 'Legs', 'Off-Hand'] as $slot) {
+        if (in_array($slot, $types, true)) return $slot;
+    }
+    return '';
+}
+
+function FaBRoguelikeAvailableCards(array $campaign): array {
+    $legacy = FaBRoguelikeLegacyContent();
+    $cards = ['ironrot_plate'];
+    foreach ($legacy['pools'] as $pool) $cards = array_merge($cards, array_column($pool, 0));
+    foreach ($legacy['special'] as $pool) foreach ($pool as $entry) {
+        $cards = array_merge($cards, (array)$entry);
+    }
+    foreach ($campaign['heroes'] as $hero) {
+        $cards = array_merge($cards, $hero['core'], $hero['rewards'], ...array_column($hero['backgrounds'], 'cards'));
+        $cards = array_merge($cards, ...array_column($hero['backgrounds'], 'gear'));
+    }
+    return array_values(array_unique($cards));
+}
+
+function FaBRoguelikeClientContent(): array {
+    $campaign = FaBRoguelikeContent();
+    $campaign['legacy'] = FaBRoguelikeLegacyContent();
+    $campaign['dialogue'] = json_decode(file_get_contents(__DIR__ . '/Dialogue.json'), true, 64, JSON_THROW_ON_ERROR);
+    foreach (FaBRoguelikeAvailableCards($campaign) as $card) {
+        if (!CardName($card)) continue;
+        $color = CardColor($card);
+        $campaign['cardNames'][$card] = CardName($card) . ($color ? ' · ' . $color : '');
+        $campaign['prices'][$card] = FaBRoguelikeShopPrice($card);
+        $slot = FaBRoguelikeGearSlot($card);
+        if ($slot !== '') $campaign['gearSlots'][$card] = $slot;
+    }
+    foreach ($campaign['legacy']['powers'] as $card => $power) {
+        $campaign['cardNames'][$card] = $power['name'];
+        $campaign['prices'][$card] = FaBRoguelikeShopPrice($card);
+    }
+    return $campaign;
+}
+
+function FaBRoguelikeContent(): array {
+    $source = FaBRoguelikeLegacyDecks();
+    $backgrounds = json_decode(file_get_contents(__DIR__ . '/Backgrounds.json'), true, 64, JSON_THROW_ON_ERROR);
+    $rewardPools = [
+        'fai' => ['ancestral_empowerment_red', 'blaze_headlong_red', 'lava_vein_loyalty_blue', 'lava_vein_loyalty_red',
+            'phoenix_form_red', 'rise_from_the_ashes_red', 'scar_for_a_scar_red', 'snatch_red'],
+        'arakni' => ['cut_to_the_chase_red', 'infect_blue', 'infiltrate_red', 'leave_no_witnesses_red',
+            'looking_for_a_scrap_red', 'razors_edge_red', 'sink_below_red', 'spike_with_bloodrot_red'],
+        'bravo' => ['cartilage_crush_red', 'chokeslam_blue', 'crippling_crush_red', 'debilitate_blue',
+            'emerging_power_blue', 'pummel_red', 'spinal_crush_red', 'staunch_response_yellow'],
+        'dorinthea' => ['biting_blade_blue', 'blade_runner_red', 'glint_the_quicksilver_blue', 'hit_and_run_blue',
+            'ironsong_response_red', 'out_for_blood_red', 'rout_red', 'slice_and_dice_red'],
+        'lexi' => ['boltn_shot_red', 'buzz_bolt_yellow', 'chilling_icevein_blue', 'dazzling_crescendo_red',
+            'electrify_blue', 'lightning_press_red', 'read_the_glide_path_red', 'searing_shot_red'],
+    ];
+    $heroes = [];
+    foreach ($source['starters'] as $id => [$hero, $cards]) {
+        $heroBackgrounds = [];
+        foreach ($backgrounds[$id] as $key => [$name, $gear, $extra]) {
+            $heroBackgrounds[$key] = ['name' => $name, 'gear' => $gear, 'cards' => $extra];
+        }
+        $heroes[$id] = ['name' => ucfirst($id), 'hero' => $hero, 'core' => $cards,
+            'backgrounds' => $heroBackgrounds, 'rewards' => $rewardPools[$id]];
+    }
+    $routes = [
+        ['rogue020' => 'Go through Metrix', 'rogue014' => 'Take the back streets', 'rogue027' => 'Catch a ferry'],
+        ['rogue016' => 'Take the long way around', 'rogue021' => 'Approach the roadblock', 'rogue003' => 'Slip into the forest'],
+        ['rogue022' => 'Stop for the night', 'rogue018' => 'Leave town immediately'],
+        ['rogue024' => 'Cross the river here', 'rogue029' => 'Look for a bridge downstream', 'rogue028' => 'Head upstream to town'],
+        ['rogue023' => 'Take the mountain pass', 'rogue030' => 'Travel through the ravine', 'rogue031' => 'Enter the cavern'],
+        ['rogue017' => 'Cross under cover of darkness', 'rogue015' => 'Find a different way across', 'rogue019' => 'Brave the bridge'],
+        ['rogue008' => 'Approach your destination'],
+    ];
+    $rounds = [];
+    foreach ($routes as $round => $choices) {
+        foreach ($choices as $id => $label) {
+            [$name, $health] = $source['encounters'][$id];
+            $rounds[$round][$id] = ['name' => $name, 'health' => $health, 'route' => $label];
+        }
+    }
+    $cave = ['name' => $source['encounters']['rogue025'][0], 'health' => $source['encounters']['rogue025'][1],
+        'route' => 'Explore the cave'];
+    $linked = ['rogue025' => true];
+    foreach ($rounds as $row) $linked += $row;
+    $archive = [];
+    foreach (array_diff_key($source['encounters'], $linked) as $id => [$name, $health]) {
+        $archive[$id] = ['name' => $name, 'health' => $health];
+    }
+    return ['startHealth' => FAB_ROGUELIKE_START_HEALTH, 'heroes' => $heroes, 'rounds' => $rounds,
+        'marketRounds' => [3, 6], 'cave' => ['round' => 3, 'id' => 'rogue025', 'enemy' => $cave], 'archive' => $archive];
+}
+
+function FaBRoguelikeDeck(string $hero, array $gear, array $cards): array {
+    $weapons = [];
+    $equipment = [];
+    foreach ($gear as $card) {
+        $types = (array)CardTypes($card);
+        if (in_array('Weapon', $types, true)) $weapons[] = $card;
+        elseif (in_array('Equipment', $types, true)) $equipment[] = $card;
+        else throw new RuntimeException('Unknown encounter equipment ' . $card);
+    }
+    foreach (array_merge([$hero], $cards) as $card) {
+        if (CardName($card) === null) throw new RuntimeException('Unknown encounter card ' . $card);
+    }
+    return ['success' => true, 'hero' => $hero, 'weapons' => $weapons, 'equipment' => $equipment, 'mainDeck' => $cards];
+}
+
+function FaBRoguelikeEncounter(array $input): array {
+    $content = FaBRoguelikeContent();
+    $hero = $content['heroes'][$input['hero']] ?? null;
+    $background = $hero['backgrounds'][$input['background']] ?? null;
+    $cave = $content['cave'];
+    $opponent = $input['round'] === $cave['round'] && $input['opponent'] === $cave['id'] ? $cave['enemy']
+        : ($content['rounds'][$input['round']][$input['opponent']] ?? null);
+    if ($input['round'] === 0 && $opponent === null) $opponent = $content['archive'][$input['opponent']] ?? null;
+    if ($hero === null || $background === null || $opponent === null) {
+        throw new InvalidArgumentException('Invalid encounter setup.');
+    }
+    $gear = array_merge($background['gear'], ['ironrot_plate']);
+    $powers = [];
+    if (isset($input['deck'], $input['gear'])) {
+        $deck = $input['deck'];
+        $gear = $input['gear'];
+        $powers = $input['powers'];
+        $available = array_fill_keys(FaBRoguelikeAvailableCards($content), true);
+        if (count($deck) > 2048 || count($gear) > 6 || count($powers) > 40) throw new InvalidArgumentException('Too many run cards.');
+        foreach ($deck as $card) {
+            if (!isset($available[$card]) || !CardName($card) || array_intersect(['Hero', 'Weapon', 'Equipment'], (array)CardTypes($card))) {
+                throw new InvalidArgumentException('Invalid run deck card.');
+            }
+        }
+        $slots = [];
+        $hands = 0;
+        foreach ($gear as $card) {
+            $slot = FaBRoguelikeGearSlot($card);
+            if (!isset($available[$card]) || $slot === '' || (isset($slots[$slot]) && $slot !== 'Hand')) {
+                throw new InvalidArgumentException('Invalid run equipment.');
+            }
+            $slots[$slot] = true;
+            $hands += match ($slot) {'Two hands' => 2, 'Hand', 'Off-Hand' => 1, default => 0};
+        }
+        if ($hands > 2) throw new InvalidArgumentException('Your weapons and off-hand use more than two hands.');
+        $powerCatalog = FaBRoguelikeLegacyContent()['powers'];
+        foreach ($powers as $power) if (!isset($powerCatalog[$power])) throw new InvalidArgumentException('Invalid run power.');
+    } else {
+        $deck = FaBRoguelikePreviousDeck($input, $hero, $background, $content['marketRounds']);
+    }
+    if ($input['health'] < 1 || $input['health'] > 99) throw new InvalidArgumentException('Invalid starting health.');
+
+    $enemy = $input['opponent'];
+    [, , , , $enemyGear, $enemyCards] = FaBRoguelikeLegacyDecks()['encounters'][$enemy];
+    return [
+        'runId' => $input['runId'],
+        'powers' => $powers,
+        'botProfile' => match ($enemy) {
+            'rogue008', 'rogue015', 'rogue017', 'rogue019' => 'ira',
+            'rogue016', 'rogue024' => 'lexi',
+            'rogue014' => 'arakni',
+            default => 'roguelike',
+        },
+        'opponentDeck' => FaBRoguelikeDeck($enemy, $enemyGear, $enemyCards),
+        'health' => [1 => $input['health'], 2 => $opponent['health']],
+        'deck' => FaBRoguelikeDeck($hero['hero'], $gear, $deck),
+    ];
+}
+
+function FaBRoguelikePreviousDeck(array $input, array $hero, array $background, array $marketRounds): array {
+    $rewards = $input['rewards'];
+    if (count($rewards) !== $input['round']) throw new InvalidArgumentException('Invalid encounter setup.');
+    $deck = array_merge($hero['core'], $background['cards']);
+    $marketVisits = count(array_filter($marketRounds, fn($round) => $round <= $input['round']));
+    if (count($input['removed']) > 6 * $marketVisits || count($input['purchases']) > 4 * $marketVisits) {
+        throw new InvalidArgumentException('Invalid market choices.');
+    }
+    foreach (array_merge($rewards, $input['purchases']) as $reward) {
+        if ($reward === 'skip') continue;
+        if (!in_array($reward, $hero['rewards'], true)) throw new InvalidArgumentException('Invalid card reward.');
+        $deck[] = $reward;
+    }
+    foreach ($input['removed'] as $card) {
+        $index = array_search($card, $deck, true);
+        if ($index === false) throw new InvalidArgumentException('Cannot remove a card that is missing from your deck.');
+        unset($deck[$index]);
+    }
+    return array_values($deck);
+}
+
+function FaBRoguelikeShopPrice(string $card): int {
+    $power = FaBRoguelikeLegacyContent()['powers'][$card] ?? null;
+    if ($power !== null) return ['Common' => 6, 'Rare' => 8, 'Majestic' => 10][$power['rarity']];
+    if (FaBRoguelikeGearSlot($card) !== '') return in_array(strtolower((string)CardRarity($card)), ['l', 'legendary'], true) ? 12 : 4;
+    return match (strtolower((string)CardRarity($card))) {
+        'rare', 'r' => 4,
+        'super rare', 's', 'majestic', 'm' => 6,
+        default => 2,
+    };
+}

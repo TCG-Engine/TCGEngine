@@ -1,16 +1,25 @@
 <?php
-$fabHomeHref = '/TCGEngine/SharedUI/Sites/FaBSim/MainMenu.php';
+$fabIsRoguelike = !empty(FaBGetState()['roguelikeRun']);
+$fabHomeHref = '/TCGEngine/SharedUI/Sites/FaBSim/' . ($fabIsRoguelike ? 'Roguelike.php' : 'MainMenu.php');
 include __DIR__ . '/GameOver.php';
 include __DIR__ . '/CombatPanel.php';
 include __DIR__ . '/Playmats.php';
 ?>
+<?php if ($fabIsRoguelike):
+    $fabRunNames = [];
+    foreach (FaBRoguelikeLegacyDecks()['encounters'] as $id => [$name]) $fabRunNames[$id] = $name;
+    foreach (FaBRoguelikeLegacyContent()['powers'] as $id => $power) $fabRunNames[$id] = $power['name'];
+    $fabRunNames += ['rogue002' => 'Tusk', 'rogue005' => 'Greater Tusk', 'rogue032' => 'Shock and Claw'];
+?>
+<script>Object.assign(window.nameData || (window.nameData = {}), <?= json_encode($fabRunNames, JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?>);</script>
+<?php endif; ?>
 <link rel="stylesheet" href="./FaBSim/Custom/IconTheme.css?v=<?= filemtime(__DIR__ . '/IconTheme.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/Interaction.css?v=<?= filemtime(__DIR__ . '/Interaction.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/Shortcuts.css?v=<?= filemtime(__DIR__ . '/Shortcuts.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/TableControls.css?v=<?= filemtime(__DIR__ . '/TableControls.css') ?>">
 <div id="fab-table">
 <nav id="fab-table-tools" aria-label="Table controls">
-  <a href="<?= $fabHomeHref ?>">Home</a>
+  <a href="<?= $fabHomeHref ?>"><?= $fabIsRoguelike ? 'Return to run' : 'Home' ?></a>
   <div id="fab-events-mount"></div>
   <button type="button" id="fab-upf-home" hidden>All opponents</button>
   <button type="button" id="fabLayersToggle" data-fab-panel="stack" aria-controls="fabLayersWindow" aria-expanded="false">Stack <span id="fabLayersCount">0</span></button>
