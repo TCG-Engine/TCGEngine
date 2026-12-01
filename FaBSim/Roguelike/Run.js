@@ -52,6 +52,22 @@
         if (text) paragraph(text, 'fab-run-dialogue');
     }
 
+    function enableCardPreview(element, image) {
+        image.draggable = false;
+        element.dataset.cardDetailPreview = '';
+        element.addEventListener('mouseenter', event => {
+            if (!element.disabled) window.ShowCardDetail(event, element);
+        });
+        element.addEventListener('mouseleave', () => window.HideCardDetail());
+        element.addEventListener('focus', () => {
+            if (!element.matches(':focus-visible')) return;
+            const {left, top, width, height} = element.getBoundingClientRect();
+            window.ShowCardDetail({target: element, clientX: left + width / 2, clientY: top + height / 2},
+                element, {skipDelay: true});
+        });
+        element.addEventListener('blur', () => window.HideCardDetail());
+    }
+
     function button(label, action, parent = view, description = '', imageSrc = '') {
         const element = document.createElement('button');
         element.type = 'button';
@@ -65,6 +81,7 @@
                 image.src = imageSrc;
                 image.alt = '';
                 layout.append(image);
+                enableCardPreview(element, image);
             }
             const copy = document.createElement('span');
             copy.className = 'fab-run-button-copy';
@@ -84,6 +101,7 @@
         element.disabled = pending;
         element.addEventListener('click', async () => {
             if (pending) return;
+            window.HideCardDetail?.(true);
             status.textContent = '';
             pending = true;
             view.querySelectorAll('button').forEach(item => { item.disabled = true; });
@@ -254,10 +272,12 @@
         image.alt = label;
         image.addEventListener('error', () => {
             element.classList.remove('fab-run-image-choice');
+            delete element.dataset.cardDetailPreview;
             image.replaceWith(document.createTextNode(label));
         }, {once: true});
         element.classList.add('fab-run-image-choice');
         element.replaceChildren(image);
+        enableCardPreview(element, image);
         if (priceText) {
             const price = document.createElement('span');
             price.className = 'fab-run-card-price';
@@ -430,6 +450,7 @@
     }
 
     function render() {
+        window.HideCardDetail?.(true);
         view.replaceChildren();
         if (!run) return showSetup();
         const {hero, health, round, battle, result, rewardFrame, market, gold, travel, encounterPreview} = run;
@@ -499,6 +520,9 @@
         }
     }
 
+    window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') window.HideCardDetail(true);
+    });
     window.addEventListener('pageshow', refresh);
     window.addEventListener('storage', event => {
         if (event.key === saveKey) refresh();

@@ -33,6 +33,13 @@ echo RenderHead($def);
 }
 .fab-run-image-choice img{display:block;width:100%;height:auto;aspect-ratio:450/628;border-radius:6px}
 .fab-run .fab-run-image-choice:hover img{box-shadow:0 0 0 2px var(--gold)}
+.fab-run [data-card-detail-preview] img{-webkit-touch-callout:none;user-select:none}
+.fab-run-preview-hint{display:none;font-size:.875rem}
+#cardDetail{position:fixed;z-index:100000;pointer-events:none}
+#cardDetail > img{display:block;border-radius:8px;box-shadow:0 4px 24px #0009}
+@media(any-pointer:coarse){
+  .fab-panel:has([data-card-detail-preview]) .fab-run-preview-hint{display:block}
+}
 .fab-run .fab-run-card-choices > .fab-run-priced-card{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;text-align:center}
 .fab-run-card-price{padding:8px 4px 4px;color:var(--gold);font-size:.875rem}
 .fab-run-market-stock{display:grid;grid-template-columns:repeat(4,minmax(0,172px))}
@@ -69,13 +76,17 @@ echo RenderHead($def);
     <a class="fab-run-back" href="MainMenu.php">← Game menu</a>
     <section class="fab-panel" aria-labelledby="fab-run-heading">
       <h2 id="fab-run-heading">Blackjack’s Tavern</h2>
+      <p class="fab-run-preview-hint">Press and hold a card to enlarge it.</p>
       <div id="fab-run-view" class="fab-run-form" aria-live="polite"></div>
       <p id="fab-run-status" class="fab-run-status" role="status"></p>
       <noscript>This mode needs JavaScript to save your run in your browser.</noscript>
     </section>
   </div>
 </main>
+<input type="hidden" id="folderPath" value="FaBSim">
+<div id="cardDetail" data-fit-viewport style="display:none"></div>
 <script id="fab-run-content" type="application/json"><?= json_encode($campaign, JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?></script>
+<script defer src="/TCGEngine/Core/jsInclude.js?v=<?= filemtime(__DIR__ . '/../../../Core/jsInclude.js') ?>"></script>
 <script defer src="/TCGEngine/FaBSim/Roguelike/Events.js?v=<?= filemtime(__DIR__ . '/../../../FaBSim/Roguelike/Events.js') ?>"></script>
 <script defer src="/TCGEngine/FaBSim/Roguelike/Run.js?v=<?= filemtime(__DIR__ . '/../../../FaBSim/Roguelike/Run.js') ?>"></script>
 </body>

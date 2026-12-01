@@ -76,6 +76,7 @@ test('converts a browser save from the combat-only port', async () => {
             this.tag = tag;
             this.children = [];
             this.events = {};
+            this.dataset = {};
             this.style = {};
             this.classList = new Set();
         }

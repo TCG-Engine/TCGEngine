@@ -69,7 +69,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
     const browser = await engines[name].launch({ executablePath });
     try {
         const page = await browser.newPage();
-        await page.route('**/*', async route => {
+        const routeRequest = async route => {
             const url = new URL(route.request().url());
             if (url.origin !== origin) return route.abort();
             if (url.pathname === path) return route.fulfill({ contentType: 'text/html', body: html });
@@ -78,8 +78,14 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
                     ? { winner: 1, health: 14 } : { gameName: '123', authKey: 'test' } });
             }
             if (url.pathname === '/TCGEngine/NextTurn.php') return route.fulfill({ body: 'Match ready' });
-            return route.fulfill({ path: resolve(root, url.pathname.slice('/TCGEngine/'.length)) });
-        });
+            try {
+                await route.fulfill({ path: resolve(root, url.pathname.slice('/TCGEngine/'.length)) });
+            } catch (error) {
+                if (error.code !== 'ENOENT') throw error;
+                await route.fulfill({ status: 404 });
+            }
+        };
+        await page.route('**/*', routeRequest);
         for (const width of [1280, 768, 390, 320]) {
             await page.setViewportSize({ width, height: 850 });
             for (const market of [false, true]) {
@@ -136,6 +142,23 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             assert.deepEqual(await rewardCards.allTextContents(), ['', '', '', '']);
             await rewardCards.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
             await firstReward.hover();
+            if (width === 1280) {
+                const preview = page.locator('#cardDetail img');
+                await preview.waitFor();
+                const [card, enlarged] = await Promise.all([firstReward.boundingBox(), preview.boundingBox()]);
+                assert.ok(enlarged.width > card.width * 2);
+                assert.ok(enlarged.x > card.x + card.width);
+                assert.ok(enlarged.y >= 0 && enlarged.y + enlarged.height <= 850);
+                assert.match(await preview.getAttribute('src'), /WebpImages\/flying_kick_yellow\.webp$/);
+                await page.mouse.move(0, 0);
+                await preview.waitFor({state: 'hidden'});
+                await page.locator('.fab-run-back').focus();
+                await page.keyboard.press('Tab');
+                await preview.waitFor();
+                await page.keyboard.press('Escape');
+                await preview.waitFor({state: 'hidden'});
+                assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).deck, saveKey), run.deck);
+            }
             assert.equal(await flyingKick.evaluate(button => getComputedStyle(button).backgroundColor), 'rgba(0, 0, 0, 0)');
             assert.deepEqual(await layoutErrors(rewardCards), [], `${name} card rewards at ${width}px`);
             const actions = page.locator('.fab-run-actions');
@@ -278,6 +301,32 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             }
         }
 
+        const touchPage = await browser.newPage({hasTouch: true, viewport: {width: 390, height: 700}});
+        await touchPage.route('**/*', routeRequest);
+        await loadRun(touchPage, run);
+        const touchCard = touchPage.locator('.fab-run-image-choice img').first();
+        const touchPreview = touchPage.locator('#cardDetail img');
+        await touchCard.evaluate(image => {
+            const {x, y} = image.getBoundingClientRect();
+            const press = new Event('touchstart', {bubbles: true, cancelable: true});
+            Object.defineProperty(press, 'changedTouches', {value: [{clientX: x + 10, clientY: y + 10}]});
+            image.dispatchEvent(press);
+        });
+        await touchPreview.waitFor();
+        await touchCard.evaluate(image => {
+            image.dispatchEvent(new Event('touchend', {bubbles: true, cancelable: true}));
+            image.closest('button').click();
+        });
+        const enlarged = await touchPreview.boundingBox();
+        assert.ok(enlarged.x > 0 && enlarged.x + enlarged.width <= 390);
+        assert.ok(enlarged.y > 0 && enlarged.y + enlarged.height <= 700);
+        assert.deepEqual(await touchPage.evaluate(key => JSON.parse(localStorage.getItem(key)).powers, saveKey), []);
+        await touchPage.getByRole('button', {name: 'Close card preview'}).tap();
+        await touchPreview.waitFor({state: 'hidden'});
+        await touchCard.tap();
+        assert.equal(await touchPage.evaluate(key => JSON.parse(localStorage.getItem(key)).powers[0], saveKey), powers[0]);
+        await touchPage.close();
+
         await loadRun(page, null);
         await page.getByRole('button', { name: 'Arakni', exact: true }).click();
         await page.getByRole('button', { name: 'The bounty for Ira', exact: true }).click();
@@ -310,7 +359,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.getByText(/As you enter the cave, you find a great beast/).waitFor();
         await loadRun(page, { ...run, round: 6, travel: [], battle: { opponent: 'rogue008' } });
         await page.getByText('You defeated Ira.', { exact: true }).waitFor();
-        console.log(`${name}: setup, dialogue, encounters, rewards, and shop choices passed at 1280, 768, 390, and 320px`);
+        console.log(`${name}: hover, keyboard and touch previews passed, along with campaign layout and choices`);
     } finally {
         await browser.close();
     }
