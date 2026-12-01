@@ -12,9 +12,8 @@ echo RenderHead($def);
 .fab-run{--btn-hover-transform:none;max-width:860px;margin:0 auto}
 .fab-run .fab-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .fab-run h2,.fab-run h3,.fab-run p{margin:0}
-.fab-run h3[tabindex="-1"]:focus{outline:none}
+.fab-run :is(h2,h3)[tabindex="-1"]:focus{outline:none}
 .fab-run-dialogue{max-width:70ch;line-height:1.55}
-.fab-run-back{display:inline-block;margin:0 0 12px;color:var(--gold)}
 .fab-run-form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:start}
 .fab-run-form details{max-width:100%;min-width:0;overflow-wrap:anywhere}
 .fab-run-choices{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
@@ -38,7 +37,7 @@ echo RenderHead($def);
 #cardDetail{position:fixed;z-index:100000;pointer-events:none}
 #cardDetail > img{display:block;border-radius:8px;box-shadow:0 4px 24px #0009}
 @media(any-pointer:coarse){
-  .fab-panel:has([data-card-detail-preview]) .fab-run-preview-hint{display:block}
+  .fab-panel:has([data-card-detail-preview]):not(:has(.fab-run-map)) .fab-run-preview-hint{display:block}
 }
 .fab-run .fab-run-card-choices > .fab-run-priced-card{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;text-align:center}
 .fab-run-card-price{padding:8px 4px 4px;color:var(--gold);font-size:.875rem}
@@ -52,14 +51,101 @@ echo RenderHead($def);
 .fab-run-backgrounds .fab-run-button-layout,.fab-run-backgrounds .fab-run-button-copy,.fab-run-background-loadout{gap:10px}
 .fab-run-background-loadout{display:grid}
 .fab-run-background-loadout b{display:block;margin-bottom:2px}
-.fab-run .fab-run-choices > .fab-run-route{min-height:88px;align-items:center}
-.fab-run-route .fab-run-button-layout{display:flex;flex-direction:row-reverse;align-items:center;gap:12px}
-.fab-run-route .fab-run-button-copy{flex:1}
-.fab-run-route img{flex:none;width:48px;aspect-ratio:1;object-fit:contain}
+.fab-run-map{
+  width:100%;overflow:hidden;border-radius:6px;
+  background:#e7ceb3 url("/TCGEngine/FaBSim/Roguelike/SolanaFrontier-v2.webp") center/cover
+}
+.fab-run-map-field{position:relative;height:clamp(390px,54vw,485px)}
+.fab-run-map-field canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fab-run-header,.fab-run-map-header,.fab-run-location{
+  box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:8px
+}
+.fab-run-header,.fab-run-map-header{width:100%}
+.fab-run-map-header{padding:10px 12px 0}
+.fab-run-location{justify-content:flex-end;min-width:0}
+.fab-run-map-header h2{
+  color:#382615;text-align:right;font-size:1.125rem;line-height:1.15;padding:7px 9px;border-radius:5px;background:#faead5e8
+}
+.fab-run-stats{display:flex;align-items:center;gap:5px;color:#fff3db;font:800 16px/1 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.fab-run-stat{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.fab-run-stat-life{
+  width:36px;height:36px;color:#fff;font-size:19px;
+  background:url("/TCGEngine/FaBSim/Assets/Icons/health.png") center/contain no-repeat;
+  text-shadow:0 1px 2px #071014;-webkit-text-stroke:3px #071014;paint-order:stroke fill
+}
+.fab-run-stat-cards,.fab-run-stat-gold{
+  box-sizing:border-box;min-height:28px;padding:0 6px;border:1px solid #a78a5f;border-radius:5px;background:#292117
+}
+.fab-run .fab-run-stats .fab-run-stat-cards,.fab-run .fab-run-door{
+  --btn-chamfer-content:none;--btn-clip:none;--btn-hover-surface:#4b3825;
+  display:inline-flex;align-items:center;justify-content:center;color:#fff3db;background:#292117;
+  border:1px solid #a78a5f;border-radius:5px;margin:0;font:inherit
+}
+.fab-run .fab-run-stats .fab-run-stat-cards{min-height:36px;padding:0 6px}
+.fab-run .fab-run-door{flex:none;width:36px;height:36px;padding:0}
+.fab-run-door img{display:block}
+.fab-run button.fab-run-stat-cards::before{
+  position:static;
+  content:"";width:8px;height:11px;margin-left:3px;border:1px solid #f5e4c4;border-radius:2px;
+  background:#675b4a;box-shadow:-2px -2px 0 -1px #292117,-3px -3px 0 -1px #f5e4c4
+}
+.fab-run-stat-gold::before{
+  content:"";width:12px;height:12px;box-sizing:border-box;border:1px solid #ffdd84;border-radius:50%;
+  background:#e6b24e;box-shadow:inset 0 0 0 2px #9b641e
+}
+.fab-run .fab-run-map .fab-run-map-marker{
+  --btn-chamfer-content:none;--btn-clip:none;
+  cursor:default;-webkit-user-select:none;user-select:none;
+  position:absolute;translate:-50% -50%;display:grid;place-items:center;box-sizing:border-box;
+  width:36px;height:36px;min-width:0;min-height:0;margin:0;padding:0;overflow:hidden;border:2px solid #634726;
+  border-radius:50%;background:#ebd19b;color:#392714;font:700 20px/1 Georgia,serif;box-shadow:0 2px 4px #2d1a1166
+}
+.fab-run .fab-run-map-marker[data-state="ahead"],.fab-run .fab-run-map-marker[data-state="passed"]{opacity:.72}
+.fab-run .fab-run-map-marker[data-state="visited"]{background:#743619;border-color:#4a230e;color:#fff2d5}
+.fab-run .fab-run-map-marker[data-state="available"]{
+  width:46px;height:46px;border-color:#fff2c8;background:#593018;color:#fff2d5;cursor:pointer;
+  box-shadow:0 0 0 3px #743619,0 3px 8px #2d1a11aa
+}
+.fab-run-map-marker img{display:block;width:100%;height:100%;object-fit:cover}
+.fab-run-map-marker img[hidden]{display:none}
+.fab-run .fab-run-map .fab-run-map-marker[data-state="available"]:is(:hover,:focus-visible,:active){
+  transform:none;outline:3px solid #492910;outline-offset:4px
+}
+.fab-run-map-tooltip{
+  display:none;position:absolute;z-index:2;left:clamp(84px,var(--node-x),calc(100% - 84px));
+  translate:-50% calc(-100% - 30px);width:164px;box-sizing:border-box;pointer-events:none;
+  padding:7px 9px;text-align:center;border:1px solid #a78a5f;border-radius:5px;background:#292117;color:#fff3db;
+  font-size:.875rem;line-height:1.25;box-shadow:0 4px 10px #2717085c
+}
+.fab-run-map-tooltip strong{display:block;margin-bottom:2px}
+.fab-run-map-tooltip-below{translate:-50% 30px}
+.fab-run-map-marker:focus-visible + .fab-run-map-tooltip{display:block}
+@media(hover:hover){.fab-run-map-marker:hover + .fab-run-map-tooltip{display:block}}
+.fab-run-map-story{
+  display:grid;justify-items:center;gap:8px;padding:14px 18px;text-align:center;color:#fff0da;
+  background:linear-gradient(#30241bea,#211810)
+}
+.fab-run-map-story .fab-run-dialogue{max-width:68ch;font-family:Georgia,serif;font-style:italic}
+.fab-run-dialog{
+  box-sizing:border-box;width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;
+  padding:18px;border:1px solid #a78a5f;border-radius:8px;background:#241d17;color:#fff3db
+}
+.fab-run-dialog::backdrop{background:#120d09b8}
+.fab-run-dialog-body{display:grid;gap:12px;margin:12px 0}
+.fab-run-dialog button{min-height:40px}
 @media(max-width:700px){
   .fab-run-market-stock{grid-template-columns:repeat(3,minmax(0,172px))}
 }
 @media(max-width:460px){
+  .fab-run-map{background-position:10% center}
+  .fab-run-map-header{padding:8px 8px 0;gap:5px}
+  .fab-run-location{gap:4px}
+  .fab-run-map-header h2{font-size:.875rem;padding:5px 6px}
+  .fab-run-stats{font-size:14px;gap:4px}
+  .fab-run-stat-life{width:32px;height:32px;font-size:17px}
+  .fab-run-stat-cards,.fab-run-stat-gold{min-height:25px;padding-inline:4px}
+  .fab-run .fab-run-stats .fab-run-stat-cards{padding-inline:4px}
+  .fab-run .fab-run-door{width:32px}
   .fab-run-choices{grid-template-columns:minmax(0,1fr)}
   .fab-run-market-stock{grid-template-columns:repeat(2,minmax(0,172px))}
   .fab-run-button-layout-with-art{grid-template-columns:58px minmax(0,1fr);align-items:center;gap:12px}
@@ -67,15 +153,14 @@ echo RenderHead($def);
 }
 .fab-run :is(a,button,summary):focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .fab-run-status{min-height:1.25em;color:#f2bf93}
+.fab-run-status:empty{display:none}
 .fab-run summary{width:max-content;cursor:pointer}
 .fab-run details p{margin:8px 0}
 </style>
 <main class="fab-home">
   <?php require __DIR__ . '/MenuHeader.php'; ?>
   <div class="fab-run">
-    <a class="fab-run-back" href="MainMenu.php">← Game menu</a>
-    <section class="fab-panel" aria-labelledby="fab-run-heading">
-      <h2 id="fab-run-heading">Blackjack’s Tavern</h2>
+    <section class="fab-panel" aria-label="Roguelike">
       <p class="fab-run-preview-hint">Press and hold a card to enlarge it.</p>
       <div id="fab-run-view" class="fab-run-form" aria-live="polite"></div>
       <p id="fab-run-status" class="fab-run-status" role="status"></p>

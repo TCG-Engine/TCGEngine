@@ -27,11 +27,13 @@ const deckChoices = ['head_jab_blue', 'fyendals_fighting_spirit_red', 'brand_wit
 const marketStock = ['engulfing_flamewave_red', 'flex_claws_blue', 'breaking_point_red', 'hope_merchants_hood',
     'arcanite_skullcap', 'whisper_of_the_oracle_yellow', 'fyendals_fighting_spirit_blue', 'rogue603'];
 const opponents = ['rogue027', 'rogue014', 'rogue020'];
+const routeRows = [opponents, ['rogue016', 'rogue003'], ['rogue022', 'rogue018'], ['rogue024', 'rogue029'],
+    ['rogue023', 'rogue030'], ['rogue017', 'rogue019'], ['rogue008']];
 const saveKey = 'FaBSim:roguelike:v1';
 const run = {
     id: 'a'.repeat(32), hero: 'fai', background: 'travelling_duo', health: 20, gold: 20,
     round: 0, rerolls: 2, majesticChance: 1, deck: ['head_jab_red'], gear: [], inventory: [],
-    powers: [], market: null, route: [opponents], travel: [{
+    powers: [], market: null, route: routeRows, travel: [{
         kind: 'cards', mode: 'add', stock: powers, mandatory: true, reroll: { slots: ['Power', 'Power', 'Power'] }
     }]
 };
@@ -153,8 +155,8 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
                 assert.match(await preview.getAttribute('src'), /WebpImages\/flying_kick_yellow\.webp$/);
                 await page.mouse.move(0, 0);
                 await preview.waitFor({state: 'hidden'});
-                await page.locator('.fab-run-back').focus();
                 await page.keyboard.press('Tab');
+                await flyingKick.focus();
                 await preview.waitFor();
                 await page.keyboard.press('Escape');
                 await preview.waitFor({state: 'hidden'});
@@ -185,52 +187,89 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             }
 
             await loadRun(page, { ...run, travel: [] });
-            const routes = page.locator('.fab-run-route');
-            const ferry = routes.first();
+            const map = page.getByRole('group', { name: 'Act I · Solana Frontier' });
+            const markers = map.locator('button.fab-run-map-marker');
+            const story = map.locator('.fab-run-map-story');
+            const mapHeading = map.getByRole('heading', { name: 'Act I · Solana Frontier' });
+            const stats = map.getByRole('group', { name: 'Run stats' });
+            const life = stats.getByRole('img', { name: 'Life: 20' });
+            const deckCounter = stats.getByRole('button', { name: 'Cards in deck: 1' });
+            const door = map.getByRole('button', { name: 'Abandon run' });
+            await door.locator('img').evaluate(icon => icon.decode());
+            assert.equal(await stats.getByRole('img', { name: 'Gold: 20' }).count(), 1);
+            assert.match(await life.evaluate(counter => getComputedStyle(counter).backgroundImage), /FaBSim\/Assets\/Icons\/health\.png/);
+            const [statsBounds, titleBounds, bossBounds, mapBounds, doorBounds] = await Promise.all([
+                stats.boundingBox(), mapHeading.boundingBox(), map.locator('.fab-run-map-marker').last().boundingBox(), map.boundingBox(), door.boundingBox()
+            ]);
+            assert.ok(statsBounds.x >= mapBounds.x && statsBounds.x + statsBounds.width <= titleBounds.x);
+            assert.ok(titleBounds.x + titleBounds.width <= doorBounds.x && doorBounds.x + doorBounds.width <= mapBounds.x + mapBounds.width);
+            assert.ok(Math.max(statsBounds.y + statsBounds.height, titleBounds.y + titleBounds.height) < bossBounds.y);
+            assert.equal(await markers.count(), opponents.length);
+            assert.equal(await map.locator('.fab-run-map-marker').count(), routeRows.flat().length);
+            const inactiveIcon = map.locator('.fab-run-map-marker[data-state="ahead"] > span').first();
+            assert.equal(await inactiveIcon.evaluate(icon => getComputedStyle(icon).cursor), 'default');
+            assert.equal(await markers.first().evaluate(marker => getComputedStyle(marker).cursor), 'pointer');
+            assert.deepEqual(await layoutErrors(markers), [], `${name} map at ${width}px`);
+            assert.ok(await markers.evaluateAll(buttons => buttons.every(button => {
+                const map = button.parentElement.getBoundingClientRect();
+                const marker = button.getBoundingClientRect();
+                const x = map.left + map.width * parseFloat(button.style.left) / 100;
+                const y = map.top + map.height * parseFloat(button.style.top) / 100;
+                return Math.abs(marker.left + marker.width / 2 - x) < 1
+                    && Math.abs(marker.top + marker.height / 2 - y) < 1;
+            })), `${name} map markers align with their paths at ${width}px`);
+            await map.evaluate(async element => {
+                const artwork = new Image();
+                artwork.src = getComputedStyle(element).backgroundImage.match(/url\("(.*)"\)/)[1];
+                await artwork.decode();
+            });
+            const ferry = markers.first();
             await ferry.waitFor();
-            assert.equal(await routes.count(), opponents.length);
-            const portraits = routes.locator('img');
+            const portraits = markers.locator('img');
             assert.equal(await portraits.count(), opponents.length);
             await portraits.evaluateAll(images => Promise.all(images.map(image => image.decode())));
-            const portrait = ferry.locator('img');
-            const beforeHover = await portrait.boundingBox();
-            await portrait.hover();
-            assert.deepEqual(await portrait.boundingBox(), beforeHover);
-            assert.doesNotMatch(await ferry.evaluate(button => getComputedStyle(button).backgroundImage), /url\(/);
-            const copy = await ferry.locator('.fab-run-button-copy').boundingBox();
-            assert.ok(copy.x + copy.width <= beforeHover.x);
-            assert.deepEqual(await layoutErrors(routes), [], `${name} encounter hover at ${width}px`);
+            await ferry.scrollIntoViewIfNeeded();
+            const beforeHover = await ferry.boundingBox();
+            await ferry.hover();
+            await map.getByText('Catch a ferry', { exact: true }).waitFor();
+            assert.deepEqual(await ferry.boundingBox(), beforeHover);
+            assert.deepEqual(await layoutErrors(markers), [], `${name} encounter hover at ${width}px`);
+            await story.getByText(/Your search for Ira/).waitFor();
+            await deckCounter.click();
+            const inventory = page.getByRole('dialog', { name: 'Your deck, equipment, and powers' });
+            await inventory.getByText(/Head Jab/).waitFor();
+            await page.keyboard.press('Escape');
+            await inventory.waitFor({ state: 'hidden' });
+            await door.click();
+            const abandon = page.getByRole('dialog', { name: 'Abandon run?' });
+            await abandon.getByText(/clears the run/).waitFor();
+            await abandon.getByRole('button', { name: 'Close' }).click();
+            await page.locator('.fab-run-dialog').waitFor({ state: 'detached' });
+            assert.ok(await page.evaluate(key => localStorage.getItem(key), saveKey));
             if (process.env.SHOTS_DIR && [1280, 390].includes(width)) {
                 await page.locator('.fab-run').screenshot({ path: join(process.env.SHOTS_DIR, `fab-encounter-${name}-${width}.png`) });
             }
 
-            const back = page.locator('.fab-run-back');
-            await back.hover();
-            await back.focus();
+            await door.focus();
             await page.keyboard.press('Tab');
-            assert.ok(await ferry.evaluate(button => button.matches(':focus-visible') && getComputedStyle(button).outlineStyle === 'solid'));
-            assert.deepEqual(await layoutErrors(routes), [], `${name} encounter focus at ${width}px`);
-            await page.keyboard.press('Enter');
-            const introduction = page.getByText(/Partway across the lake, your ferry gets boarded by a feisty pirate/);
-            await introduction.waitFor();
-            if (width === 1280) {
-                await page.getByRole('button', { name: 'Back', exact: true }).click();
-                await ferry.click();
-                await page.reload();
-                await introduction.waitFor();
-            }
+            assert.ok(await markers.first().evaluate(button => button.matches(':focus-visible') && getComputedStyle(button).outlineStyle === 'solid'));
+            await map.getByText('Catch a ferry', { exact: true }).waitFor();
             const start = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/Roguelike/api.php'));
-            await page.getByRole('button', { name: 'Play Encounter', exact: true }).press('Enter');
+            await page.keyboard.press('Enter');
             assert.equal((await start).postDataJSON().opponent, opponents[0]);
             await page.waitForURL('**/NextTurn.php?*');
             await page.goto(origin + path);
             const victory = page.getByText('You made sure the ferry made it to the other side safely, and defeated the pirate.', { exact: true });
             await victory.waitFor();
+            assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).routeHistory[0], saveKey), opponents[0]);
             await reroll.click();
             await page.reload();
             await victory.waitFor();
             await skip.click();
             await victory.waitFor({ state: 'detached' });
+            await loadRun(page, { ...run, round: 1, travel: [], routeHistory: {0: opponents[0]} });
+            assert.equal(await map.getByRole('img', { name: /Encounter 1: .*defeated/ }).count(), 1);
+            assert.equal(await markers.count(), routeRows[1].length);
 
             await loadRun(page, null);
             const setupCards = page.locator('.fab-run-image-choice');
@@ -326,7 +365,25 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await touchPreview.waitFor({state: 'hidden'});
         await touchCard.tap();
         assert.equal(await touchPage.evaluate(key => JSON.parse(localStorage.getItem(key)).powers[0], saveKey), powers[0]);
+        // An older save can still contain a selection from the former preview screen.
+        await touchPage.evaluate(({ saveKey, opponent }) => {
+            const savedRun = JSON.parse(localStorage.getItem(saveKey));
+            localStorage.setItem(saveKey, JSON.stringify({...savedRun, encounterPreview: opponent}));
+        }, { saveKey, opponent: opponents[0] });
+        await touchPage.reload();
+        await touchPage.locator('.fab-run-map-story').getByText(/Your search for Ira/).waitFor();
+        assert.equal(await touchPage.locator('.fab-run-map-story').getByRole('button').count(), 0);
+        const touchEncounter = touchPage.waitForRequest(request => request.url().endsWith('/Roguelike/api.php'));
+        await touchPage.locator('button.fab-run-map-marker').first().tap();
+        assert.equal((await touchEncounter).postDataJSON().opponent, opponents[0]);
+        await touchPage.waitForURL('**/NextTurn.php?*');
         await touchPage.close();
+
+        await loadRun(page, { ...run, travel: [] });
+        await page.getByRole('button', { name: 'Abandon run', exact: true }).click();
+        await page.getByRole('button', { name: 'Abandon this run' }).click();
+        await page.getByRole('heading', { name: 'Choose a hero' }).waitFor();
+        assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), null);
 
         await loadRun(page, null);
         await page.getByRole('button', { name: 'Arakni', exact: true }).click();
@@ -340,9 +397,14 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.equal(arakniRun.health, 19);
         assert.deepEqual(arakniRun.gear, ['spiders_bite', 'nerve_scalpel', 'ironrot_plate']);
         await page.locator('.fab-run-image-choice').first().click();
-        await page.locator('.fab-run-route').first().click();
+        await page.getByRole('button', { name: /Cards in deck:/ }).click();
+        const loadout = page.getByRole('dialog', { name: 'Your deck, equipment, and powers' });
+        await loadout.getByRole('button', { name: /Ironrot Plate.*Unequip/ }).click();
+        await loadout.getByRole('button', { name: /Ironrot Plate.*Equip/ }).click();
+        assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).gear, saveKey), arakniRun.gear);
+        await loadout.getByRole('button', { name: 'Close' }).click();
         const arakniEncounter = page.waitForRequest(request => request.url().endsWith('/Roguelike/api.php'));
-        await page.getByRole('button', { name: 'Play Encounter', exact: true }).click();
+        await page.locator('button.fab-run-map-marker').first().click();
         assert.equal((await arakniEncounter).postDataJSON().health, 19);
         await page.waitForURL('**/NextTurn.php?*');
 

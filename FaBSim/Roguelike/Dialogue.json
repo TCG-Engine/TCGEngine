@@ -9,13 +9,13 @@
     "ending": "Thank you for playing Blackjack's Tavern! We have a lot more in the works that we can't wait to show off. If you're interested in helping with future updates, join the Talishar Discord!"
   },
   "route": [
-    "Your destination lies beyond the Pits.",
+    "Your search for Ira takes you to the wooded frontier between the Savage Lands and Solana. A village road and a ferry landing lie ahead.",
     "Ahead of you lies a fallen tree. It likely did not fall naturally.",
     "You find yourself in a small town. Something about this town feels unnatural. It unsettles you.",
     "You come upon a great river. It's too wide to cross on your own.",
-    "Before you lies the mountains of Misteria, and within them your goal.",
-    "As you travel through the mountains, you come upon a rope bridge connecting the mountains. You can sense the end of your journey is approaching. A hooded figure stands on the bridge, waiting.",
-    "It seems your journey has come to an end."
+    "Beyond the river, the plains give way to low ridges cut by ravines. Ira's trail leads into the hills.",
+    "A rope bridge spans a deep cut in the hills. A hooded figure stands on the bridge, waiting.",
+    "The trail ends at the edge of the woods."
   ],
   "travel": {
     "crossroads": "During your journey, something quite interesting happens.",
@@ -76,8 +76,8 @@
       "victory": "You defeated the Master of the Arts."
     },
     "rogue020": {
-      "intro": "You emerge in the noticeably cleaner streets of Metrix. Just as you're emerging, a mailman sees you and panics, attempting to attack you.",
-      "victory": "You killed a poor mailman. You heartless monster! Oh well, no use dwelling on the past, now that you're out of the city it's time to move towards your objective."
+      "intro": "You follow the road through a frontier village. A mailman rounds a corner, sees you, and panics, attempting to attack you.",
+      "victory": "You killed a poor mailman. You heartless monster! With the village behind you, you return to Ira's trail."
     },
     "rogue021": {
       "intro": "You hear a loud bellow from the other side of the fallen tree. The tree rises, revealing a brute picking it up. He seems incredibly angry at the block in the road.",

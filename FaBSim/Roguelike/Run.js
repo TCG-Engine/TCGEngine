@@ -41,11 +41,11 @@
         run = next;
     }
 
-    function paragraph(message, className = '') {
+    function paragraph(message, className = '', parent = view) {
         const element = document.createElement('p');
         element.className = className;
         element.textContent = message;
-        view.append(element);
+        parent.append(element);
     }
 
     function narrate(text) {
@@ -166,15 +166,18 @@
                 const rank = Number(id.slice(5));
                 return rank >= 611 && rank < 616 ? 'rogue' + (rank + 1) : id;
             }) : run.powers};
+        if (won && !cave && !run.archiveFight) {
+            next.routeHistory = {...run.routeHistory, [run.round]: opponent};
+        }
         next.rewardFrame = won && !finalRound ? {...events.offer(next, {slots: events.rewardSlots}), cave, opponent} : null;
         update(next);
     }
 
-    function setupHeading(text) {
-        const heading = document.createElement('h3');
+    function setupHeading(text, parent = view, tag = 'h3') {
+        const heading = document.createElement(tag);
         heading.textContent = text;
         heading.tabIndex = -1;
-        view.append(heading);
+        parent.append(heading);
         return heading;
     }
 
@@ -405,25 +408,42 @@
         }).join(', ');
     }
 
-    function showRunCards() {
-        const details = document.createElement('details');
-        const summary = document.createElement('summary');
-        summary.textContent = 'Your deck, equipment, and powers';
-        details.append(summary);
+    function openRunDialog(opener, title) {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'fab-run-dialog';
+        dialog.setAttribute('aria-labelledby', 'fab-run-dialog-title');
+        setupHeading(title, dialog, 'h2').id = 'fab-run-dialog-title';
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = 'Close';
+        close.autofocus = true;
+        close.addEventListener('click', () => dialog.close());
+        const body = document.createElement('div');
+        body.className = 'fab-run-dialog-body';
+        dialog.append(body, close);
+        dialog.addEventListener('close', () => dialog.remove());
+        view.append(dialog);
+        opener.focus();
+        dialog.showModal();
+        return body;
+    }
+
+    function showRunCards(body) {
+        body.replaceChildren();
         const deck = document.createElement('p');
         deck.textContent = formatCardList(run.deck, true) || 'Empty deck';
-        details.append(deck);
+        body.append(deck);
         if (run.powers.length) {
             const powers = document.createElement('p');
             powers.textContent = run.powers.map(id => content.cardNames[id]).join(', ');
-            details.append(powers);
+            body.append(powers);
         }
         if (!run.battle && run.inventory.length) {
             const outfit = document.createElement('div');
             outfit.className = 'fab-run-choices';
             const hands = ['Hand', 'Off-Hand', 'Two hands'];
             const equipped = [...run.gear];
-            for (const card of run.inventory) {
+            for (const [position, card] of run.inventory.entries()) {
                 const slot = content.gearSlots[card];
                 const index = equipped.indexOf(card);
                 if (index >= 0) equipped.splice(index, 1);
@@ -439,22 +459,208 @@
                         } else gear = gear.filter(id => content.gearSlots[id] !== slot);
                         gear.push(card);
                     }
-                    update({...run, gear});
-                    document.getElementById('fab-run-inventory').open = true;
+                    saveRun({...run, gear});
+                    showRunCards(body);
+                    // The action wrapper enables the rebuilt buttons when it settles.
+                    const replacement = body.querySelectorAll('button')[position];
+                    replacement.disabled = false;
+                    replacement.focus();
                 }, outfit, index >= 0 ? `Unequip · ${slot}` : `Equip · ${slot}`);
             }
-            details.append(outfit);
+            body.append(outfit);
         }
-        details.id = 'fab-run-inventory';
-        view.append(details);
+    }
+
+    function previewEncounter(id) {
+        update({...run, encounterPreview: id});
+        document.getElementById('fab-encounter-heading')?.focus();
+    }
+
+    function showRunStats(parent) {
+        const stats = document.createElement('div');
+        stats.className = 'fab-run-stats';
+        stats.setAttribute('role', 'group');
+        stats.setAttribute('aria-label', 'Run stats');
+        for (const [type, label, total] of [
+            ['life', 'Life', run.health],
+            ['cards', 'Cards in deck', run.deck.length],
+            ['gold', 'Gold', run.gold]
+        ]) {
+            const counter = document.createElement(type === 'cards' ? 'button' : 'span');
+            counter.className = `fab-run-stat fab-run-stat-${type}`;
+            if (type === 'cards') {
+                counter.type = 'button';
+                counter.setAttribute('aria-haspopup', 'dialog');
+                counter.addEventListener('click', () => {
+                    if (!pending) showRunCards(openRunDialog(counter, 'Your deck, equipment, and powers'));
+                });
+            } else {
+                counter.setAttribute('role', 'img');
+            }
+            counter.setAttribute('aria-label', `${label}: ${total}`);
+            counter.title = label;
+            counter.textContent = total;
+            stats.append(counter);
+        }
+        parent.append(stats);
+    }
+
+    function showAbandonButton(parent) {
+        const door = document.createElement('button');
+        door.type = 'button';
+        door.className = 'fab-run-door';
+        door.setAttribute('aria-label', 'Abandon run');
+        door.setAttribute('aria-haspopup', 'dialog');
+        door.title = 'Abandon run';
+        const icon = document.createElement('img');
+        icon.src = '/TCGEngine/Assets/Images/icons/zendo-logout.svg';
+        icon.alt = '';
+        icon.width = 24;
+        icon.height = 24;
+        door.append(icon);
+        door.addEventListener('click', () => {
+            if (pending) return;
+            const body = openRunDialog(door, 'Abandon run?');
+            paragraph('This clears the run saved in this browser.', '', body);
+            button('Abandon this run', showNewRun, body);
+        });
+        parent.append(door);
+    }
+
+    function showRouteMap() {
+        const map = document.createElement('div');
+        map.className = 'fab-run-map';
+        map.setAttribute('role', 'group');
+        map.setAttribute('aria-labelledby', 'fab-route-heading');
+        view.append(map);
+
+        const header = document.createElement('div');
+        header.className = 'fab-run-map-header';
+        showRunStats(header);
+        const location = document.createElement('div');
+        location.className = 'fab-run-location';
+        const heading = setupHeading('Act I · Solana Frontier', location, 'h2');
+        heading.id = 'fab-route-heading';
+        showAbandonButton(location);
+        header.append(location);
+        map.append(header);
+
+        const field = document.createElement('div');
+        field.className = 'fab-run-map-field';
+        map.append(field);
+        const canvas = document.createElement('canvas');
+        canvas.width = 1000;
+        canvas.height = 700;
+        canvas.setAttribute('aria-hidden', 'true');
+        field.append(canvas);
+        const rows = run.route.map((ids, round) => ids.map((id, index) => ({
+            id,
+            x: ids.length === 1 ? 50 : 30 + 40 * index / (ids.length - 1) + (round % 2 ? 4 : -4),
+            y: run.route.length === 1 ? 50 : 91 - 82 * round / (run.route.length - 1),
+            visited: run.routeHistory?.[round] === id
+        })));
+
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            ctx.setLineDash([3, 8]);
+            ctx.lineCap = 'round';
+            function branch(node, junction, reached) {
+                ctx.strokeStyle = reached ? '#743619' : '#47341c99';
+                ctx.lineWidth = reached ? 4 : 3;
+                ctx.beginPath();
+                ctx.moveTo(node.x * 10, node.y * 7);
+                ctx.quadraticCurveTo(node.x * 10, junction * 7, canvas.width / 2, junction * 7);
+                ctx.stroke();
+            }
+            for (let index = 1; index < rows.length; index++) {
+                const previous = rows[index - 1];
+                const next = rows[index];
+                const junction = (previous[0].y + next[0].y) / 2;
+                for (const node of previous) branch(node, junction, node.visited);
+                for (const node of next) branch(node, junction, node.visited);
+            }
+        }
+
+        for (const [round, nodes] of rows.entries()) {
+            for (const {id, x, y, visited} of nodes) {
+                const opponent = content.rounds[round][id];
+                const active = round === run.round;
+                const marker = active
+                    ? button('', () => startEncounter(id), field)
+                    : field.appendChild(document.createElement('span'));
+                marker.className = 'fab-run-map-marker';
+                marker.dataset.state = active ? 'available' : visited ? 'visited' : round < run.round ? 'passed' : 'ahead';
+                marker.style.left = x + '%';
+                marker.style.top = y + '%';
+                if (active) {
+                    marker.setAttribute('aria-label', `${opponent.route}: ${opponent.name}, ${opponent.health} life`);
+                } else {
+                    marker.title = opponent.name + (visited ? ' · Defeated' : '');
+                    marker.setAttribute('aria-label', `Encounter ${round + 1}: ${opponent.name}${visited ? ', defeated' : ''}`);
+                    marker.setAttribute('role', 'img');
+                }
+                const icon = document.createElement('span');
+                icon.setAttribute('aria-hidden', 'true');
+                icon.textContent = visited ? '✓' : round === rows.length - 1 ? '♛' : '⚔';
+                marker.append(icon);
+                if (active) {
+                    const portrait = document.createElement('img');
+                    portrait.alt = '';
+                    portrait.hidden = true;
+                    portrait.addEventListener('load', () => {
+                        icon.hidden = true;
+                        portrait.hidden = false;
+                    }, {once: true});
+                    portrait.src = `/TCGEngine/FaBSim/concat/${id}.webp`;
+                    marker.append(portrait);
+                    const tooltip = document.createElement('div');
+                    tooltip.className = 'fab-run-map-tooltip';
+                    tooltip.setAttribute('aria-hidden', 'true');
+                    if (y < 28) tooltip.classList.add('fab-run-map-tooltip-below');
+                    tooltip.style.setProperty('--node-x', x + '%');
+                    tooltip.style.top = y + '%';
+                    const title = document.createElement('strong');
+                    title.textContent = opponent.route;
+                    tooltip.append(title, `${opponent.name} · ${opponent.health} life`);
+                    field.append(tooltip);
+                }
+            }
+        }
+        const story = document.createElement('div');
+        story.className = 'fab-run-map-story';
+        map.append(story);
+        paragraph(dialogue.route[run.round], 'fab-run-dialogue', story);
+    }
+
+    function showEncounterPreview() {
+        const id = run.encounterPreview;
+        const opponent = id === content.cave.id ? content.cave.enemy
+            : content.archive[id] || content.rounds[run.round][id];
+        setupHeading(opponent.name).id = 'fab-encounter-heading';
+        narrate(dialogue.combat[id]?.intro);
+        const actions = actionRow();
+        button('Play Encounter', () => startEncounter(id), actions);
+        button('Back', () => {
+            update({...run, encounterPreview: null});
+            document.getElementById('fab-route-heading')?.focus();
+        }, actions);
     }
 
     function render() {
         window.HideCardDetail?.(true);
         view.replaceChildren();
         if (!run) return showSetup();
-        const {hero, health, round, battle, result, rewardFrame, market, gold, travel, encounterPreview} = run;
-        paragraph(`${content.heroes[hero].name} · ${health} health · ${run.deck.length} cards · ${gold} gold`);
+        const {round, battle, result, rewardFrame, market, travel, encounterPreview} = run;
+        const showingMap = !run.archiveFight && !result && !battle && !rewardFrame && !market && !travel.length;
+        if (showingMap) {
+            showRouteMap();
+            return;
+        }
+        const header = document.createElement('div');
+        header.className = 'fab-run-header';
+        showRunStats(header);
+        if (!result) showAbandonButton(header);
+        view.append(header);
         if (result) {
             if (result === 'won') narrate(dialogue.combat[run.finalOpponent]?.victory);
             paragraph(result === 'won' ? 'Run complete. You won the final encounter.' : 'Run ended in defeat.');
@@ -462,7 +668,7 @@
             button('New run', showNewRun);
             return;
         }
-        paragraph(run.archiveFight ? 'Legacy encounter' : `Encounter ${round + 1} of ${content.rounds.length}`);
+        if (run.archiveFight) paragraph('Legacy encounter');
         if (battle) {
             const opponent = battle.opponent === content.cave.id ? content.cave.enemy
                 : (content.archive[battle.opponent] || content.rounds[round][battle.opponent]);
@@ -485,10 +691,7 @@
             }, retry);
             view.append(retry);
         } else if (encounterPreview) {
-            narrate(dialogue.combat[encounterPreview]?.intro);
-            const parent = choices();
-            button('Play Encounter', () => startEncounter(encounterPreview), parent);
-            button('Back', () => update({...run, encounterPreview: null}), parent);
+            showEncounterPreview();
         } else if (rewardFrame) {
             showRewards();
         } else if (market) {
@@ -496,24 +699,12 @@
         } else if (travel.length) {
             showTravel(travel[0]);
         } else {
-            if (!run.archiveFight) narrate(dialogue.route[round]);
             const parent = choices();
-            for (const id of run.archiveFight ? [run.archiveFight] : run.route[round]) {
-                const opponent = content.archive[id] || content.rounds[round][id];
-                const card = button(opponent.route || `Fight ${opponent.name}`, () => update({...run, encounterPreview: id}), parent,
-                    `${opponent.name} · ${opponent.health} health`, `/TCGEngine/FaBSim/concat/${id}.webp`);
-                card.classList.add('fab-run-route');
-            }
+            const id = run.archiveFight;
+            const opponent = content.archive[id];
+            button(`Fight ${opponent.name}`, () => previewEncounter(id), parent,
+                `${opponent.health} life`, `/TCGEngine/FaBSim/concat/${id}.webp`);
         }
-        showRunCards();
-        const restart = document.createElement('details');
-        const summary = document.createElement('summary');
-        summary.textContent = 'Abandon run';
-        const warning = document.createElement('p');
-        warning.textContent = 'This clears the run saved in this browser.';
-        restart.append(summary, warning);
-        button('Abandon this run', showNewRun, restart);
-        view.append(restart);
     }
 
     function showNewRun() {

@@ -77,11 +77,11 @@ function FaBRoguelikeContent(): array {
             'backgrounds' => $heroBackgrounds, 'rewards' => $rewardPools[$id]];
     }
     $routes = [
-        ['rogue020' => 'Go through Metrix', 'rogue014' => 'Take the back streets', 'rogue027' => 'Catch a ferry'],
+        ['rogue020' => 'Take the village road', 'rogue014' => 'Slip through the back lanes', 'rogue027' => 'Catch a ferry'],
         ['rogue016' => 'Take the long way around', 'rogue021' => 'Approach the roadblock', 'rogue003' => 'Slip into the forest'],
         ['rogue022' => 'Stop for the night', 'rogue018' => 'Leave town immediately'],
         ['rogue024' => 'Cross the river here', 'rogue029' => 'Look for a bridge downstream', 'rogue028' => 'Head upstream to town'],
-        ['rogue023' => 'Take the mountain pass', 'rogue030' => 'Travel through the ravine', 'rogue031' => 'Enter the cavern'],
+        ['rogue023' => 'Take the high pass', 'rogue030' => 'Travel through the ravine', 'rogue031' => 'Enter the cavern'],
         ['rogue017' => 'Cross under cover of darkness', 'rogue015' => 'Find a different way across', 'rogue019' => 'Brave the bridge'],
         ['rogue008' => 'Approach your destination'],
     ];

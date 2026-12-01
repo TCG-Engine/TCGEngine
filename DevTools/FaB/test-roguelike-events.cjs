@@ -76,11 +76,13 @@ test('converts a browser save from the combat-only port', async () => {
             this.tag = tag;
             this.children = [];
             this.events = {};
+            this.attributes = new Map();
             this.dataset = {};
             this.style = {};
             this.classList = new Set();
         }
         append(...children) { this.children.push(...children); }
+        setAttribute(name, value) { this.attributes.set(name, value); }
         replaceChildren(...children) { this.textContent = ''; this.children = children; }
         addEventListener(type, listener) { this.events[type] = listener; }
         querySelectorAll(tag) {
