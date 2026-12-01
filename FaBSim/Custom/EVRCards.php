@@ -259,8 +259,21 @@ function FaBEVRStart(int $p): void {
         if(in_array($b,['signal_jammer','dissolution_sphere','runeblood_incantation'],true)){$key=$b==='runeblood_incantation'?'VERSE':'STEAM';$n=intval(FaBObjectCounters($o)[$key]??0);if($n>0){FaBSetObjectCounter($o,$key,$n-1);if($key==='VERSE')FaBARCCreateRunes($p,1);}else FaBMONDestroy(intval($o->UniqueID));}
     }
 }
+function FaBEVRQueueHeave(int $p): bool {
+    $state = FaBGetState();
+    $turn = intval(GetTurnNumber());
+    if (($state['evrHeaveTurn'] ?? null) === $turn) return false;
+    $state['evrHeaveTurn'] = $turn;
+    FaBSetState($state);
+    $refs = FaBMPGHeaveChoices($p);
+    if ($refs === '') return false;
+    FaBRunSourceMacro('ResolveAbility', $p, 'rubble_raiser_blue', ['mzID'=>explode('&', $refs, 2)[0]]);
+    return FaBHasPendingDecision();
+}
+
 function FaBEVREnd(int $p): void {
-    if(FaBELEArsenalSpace($p))foreach(FaBChoiceRefs($p,'Hand') as $r){$o=FaBIdentityFromMZ($r)['object'];if(FaBHasKeyword($o,'Heave')){FaBRunSourceMacro('ResolveAbility',$p,'rubble_raiser_blue',['mzID'=>$r]);break;}}
+    // A saved end phase from before beginning-End Heave can still offer it.
+    FaBEVRQueueHeave($p);
     foreach(FaBMONArena($p,'talisman_of_balance') as $r){$more=false;foreach(FaBOpponents($p) as $seat)if(count(FaBChoiceRefs($seat,'Arsenal'))>count(FaBChoiceRefs($p,'Arsenal')))$more=true;if($more){FaBMONDestroy(intval(FaBIdentityFromMZ($r)['object']->UniqueID));if(FaBELEArsenalSpace($p)){ $top=FaBChoiceRefs($p,'Deck')[0]??'';if($top!==''){$o=FaBMoveChoice($p,$top,'Deck','Arsenal');if($o)$o->FaceDown=1;}}}}
     if(FaBEVRCount($p,'REVEL'))foreach(FaBMONArena($p,'runechant') as $r)FaBMONDestroy(intval(FaBIdentityFromMZ($r)['object']->UniqueID));
     if(FaBEVRCount($p,'OATH'))foreach(FaBChoiceRefs($p,'Weapons') as $r)FaBSetObjectCounter(FaBIdentityFromMZ($r)['object'],'POWER',0);

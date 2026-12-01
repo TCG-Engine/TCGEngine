@@ -125,14 +125,12 @@ function FaBUPRStart(int $p): void {
  foreach(FaBChoiceRefs($p,'Arena') as $r){$o=FaBIdentityFromMZ($r)['object'];if(in_array(FaBWTRBase($o->CardID),['fog_down','sigil_of_protection'],true))FaBMONDestroy(intval($o->UniqueID));elseif($o->CardID==='ouvia')FaBRunSourceMacro('StartTurn',$p,'ouvia',['mzID'=>$r]);}
  foreach(FaBChoiceRefs($p,'Graveyard',['base'=>'thaw']) as $r)FaBRunSourceMacro('StartTurn',$p,'thaw_red',['mzID'=>$r]);
 }
-/** Currently only Read's identified beginning-End cohort opts into this driver. */
 function FaBUPRBeginReadEnd(int $p): bool {
  $refs=FaBChoiceRefs($p,'Arena',['base'=>'read_the_ripples']);
  if(!$refs)return false;
  $s=FaBGetState();$turn=intval(GetTurnNumber());
  $s['uprReadBeginningTurn']=$turn;
- $s['automaticBeginningEnd']=['controller'=>$p,'turn'=>$turn,'stage'=>'RESOLVING'];
- FaBSetState($s);SetCurrentPhase('END');
+ FaBSetState($s);FaBBeginAutomaticEnd($p);
  // Existing earned return layers share automatic End-Phase processing here.
  FaBQueueIntimidateReturns();
  foreach($refs as $ref){

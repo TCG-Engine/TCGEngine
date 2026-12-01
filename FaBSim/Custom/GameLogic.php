@@ -494,6 +494,8 @@ function FaBCurrentAttackHasKeyword(array $state, string $keyword): bool {
     if(strtolower($keyword)==='overpower'&&FaBPENConditionalOverpower(intval($state['attacker']),$attack['object']))return true;
     if(strtolower($keyword)==='overpower'&&FaBWTRBase($attack['object']->CardID)==='wall_breaker'&&FaBMONCount(intval($state['attacker']),'BANISHED_SIX'))return true;
     if(strtolower($keyword)==='dominate'&&FaBEVRCount(intval($state['attacker']),'TIMID'))return false;
+    if (strcasecmp($keyword, 'Dominate') === 0 && FaBWTRIsWeapon($attack['object'])
+        && FaBHasType($attack['object'], 'Axe') && FaBMONCount(intval($state['attacker']), 'SPILL')) return true;
     $effects = is_array($attack['object']->TurnEffects ?? null) ? $attack['object']->TurnEffects : [];
     if (in_array(strtoupper($keyword), array_map('strtoupper', $effects), true)) return true;
     $base = FaBPrintedKeywordIsActive($attack['object']->CardID, $keyword) ? 1 : 0;
@@ -621,6 +623,7 @@ function FaBRememberIntimidateReturn(int $controller, int $sourceUID, string $so
         $cards[]=['uid'=>$uid,'owner'=>$owner,'holder'=>intval($f['player'])];
         $state['arcCards'][(string)$uid]['intimidateReturnGroup']=$group;
     }
+    if (!$cards) return;
     // Empty-source metadata is an honest legacy caller, never an invented caster/card.
     $state['intimidateReturns']['pending'][(string)$group]=[
         'controller'=>$controller,'sourceUID'=>$sourceUID,'cardID'=>$sourceCardID,
@@ -637,7 +640,7 @@ function FaBQueueIntimidateReturns(): void {
         if(!isset($state['intimidateReturns']['pending'][(string)$group]))continue;
         $state['intimidateReturns']['pending'][(string)$group]['queued']=true;
         FaBSetState($state);
-        FaBROSQueue(intval($record['controller']),(string)$record['cardID'],intval($record['sourceUID']),
+        FaBROSQueue(intval($record['controller']),$record['cardID'] ?: 'CardBack',intval($record['sourceUID']),
             ['rosEvent'=>'wtrIntimidateReturn','intimidateGroup'=>intval($group)]);
     }
 }
@@ -647,7 +650,7 @@ function FaBResolveIntimidateReturn(int $controller, object $trigger): void {
     $record=$state['intimidateReturns']['pending'][(string)$group]??null;
     if(!is_array($record)||empty($record['queued'])||intval($record['controller'])!==$controller
         ||intval($trigger->SourceUniqueID)!==intval($record['sourceUID'])
-        ||(string)$trigger->CardID!==(string)$record['cardID'])return;
+        ||(string)$trigger->CardID!==($record['cardID'] ?: 'CardBack'))return;
     // Consume before callbacks; source departure and later ability loss do not cancel it.
     unset($state['intimidateReturns']['pending'][(string)$group]);FaBSetState($state);
     $finished=[];
@@ -2051,6 +2054,23 @@ function FaBFinishPlainSpellGoAgain(array $pending, object $source): void {
 function DoResolveCard($player, $mzID) {
     if (FaBReactionResolutionIsPending()) return false;
     $found = FaBIdentityFromMZ((string)$mzID);
+    // Empty CardIDs in old saves shifted the serialized Intimidate layer fields.
+    if ($found === null && ($legacy = FaBStackTop()) !== null
+        && $mzID === 'Stack-' . $legacy->mzIndex && $legacy->CardID === '0'
+        && $legacy->UniqueID === 0 && $legacy->Controller === 0 && $legacy->SourceZone === '0'
+        && FaBGetState()['window'] === 'PRIORITY') {
+        $groups = FaBGetState()['intimidateReturns']['pending'] ?? [];
+        foreach (array_reverse($groups, true) as $group => $record) {
+            if (empty($record['queued']) || $record['cardID'] !== '' || intval($record['sourceUID']) !== 0
+                || intval($record['controller']) !== $legacy->Owner) continue;
+            $legacy->CardID = 'CardBack';
+            $legacy->Controller = $legacy->Owner;
+            $legacy->Kind = 'ABILITY';
+            $legacy->Params = ['rosTrigger'=>true, 'rosEvent'=>'wtrIntimidateReturn', 'intimidateGroup'=>intval($group)];
+            $found = ['zone'=>'Stack', 'object'=>$legacy];
+            break;
+        }
+    }
     if ($found === null || $found['zone'] !== 'Stack') return false;
     $obj = $found['object']; $controller = intval($obj->Controller ?? $player); $uid = intval($obj->UniqueID);
     $kind = (string)($obj->Kind ?? 'ACTION'); $state = FaBGetState();
@@ -2824,6 +2844,12 @@ function FaBPassPriority(int $player, bool $automatic = false): bool {
         $state['window'] = 'END_PHASE'; FaBSetState($state); SetPriorityPlayer($turnPlayer);
         FaBDTDEndActionPermissions($turnPlayer);
         if (FaBUPRBeginReadEnd($turnPlayer)) return true;
+        if (FaBMPGHeaveChoices($turnPlayer) !== '') {
+            FaBBeginAutomaticEnd($turnPlayer);
+            FaBQueueIntimidateReturns();
+            FaBDrainAutomaticBeginningEnd();
+            return true;
+        }
         FaBQueueIntimidateReturns(); return true;
     }
     if ($state['window'] === 'END_PHASE') { FaBEndTurn(intval(GetTurnPlayer())); return true; }
@@ -2890,7 +2916,14 @@ function FaBShortcutWindow(int $player, array $state): string {
     };
 }
 
-/** No card/ability priority while a Read beginning-End cohort is being processed. */
+function FaBBeginAutomaticEnd(int $player): void {
+    $state = FaBGetState();
+    $state['automaticBeginningEnd'] = ['controller'=>$player, 'turn'=>intval(GetTurnNumber()), 'stage'=>'RESOLVING'];
+    FaBSetState($state);
+    SetCurrentPhase('END');
+}
+
+/** No card/ability priority while beginning-of-end effects are being processed. */
 function FaBAutomaticBeginningEndActive(): bool {
  $m=FaBGetState()['automaticBeginningEnd']??null;
  return is_array($m)&&intval($m['turn']??0)===intval(GetTurnNumber())
@@ -2910,6 +2943,7 @@ function FaBDrainAutomaticBeginningEnd(): bool {
    if(FaBHasPendingDecision()||FaBReactionResolutionIsPending())return true;
    $top=FaBStackTop();
    if(!$top){
+    if (FaBEVRQueueHeave(intval(GetTurnPlayer()))) return true;
     $s=FaBGetState();$s['automaticBeginningEnd']['stage']='ARSENAL_READY';$s['window']='END_PHASE';FaBSetState($s);
     SetPriorityPlayer(intval(GetTurnPlayer()));SetConsecutivePasses(0);return true;
    }
@@ -3081,6 +3115,7 @@ $customDQHandlers['FAB_INTIMIDATE'] = function($player, $parts, $lastDecision) {
 
 function FaBCanArsenal(int $player, string $mzID): bool {
     if (FaBAutomaticBeginningEndActive() && (FaBGetState()['automaticBeginningEnd']['stage'] ?? '') !== 'ARSENAL_READY') return false;
+    if (FaBHasPendingDecision()) return false;
     if ($player !== intval(GetTurnPlayer()) || intval(GetPriorityPlayer()) !== $player) return false;
     $state = FaBGetState(); if ($state['window'] !== 'END_PHASE' || $state['pendingPayment'] !== null) return false;
     $found = FaBIdentityFromMZ($mzID);

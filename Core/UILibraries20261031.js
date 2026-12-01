@@ -6221,6 +6221,7 @@ function CheckAndShowDecisionQueue(decisionQueue, phase = 'all') {
         const singleSpec = parsedSpecs.length === 1 ? parsedSpecs[0] : null;
         if (singleSpec?.isSpecificCard && singleSpec.filters.length === 0
             && !singleSpec.actionPayload && !window.SelectionMode._twOffView?.length
+            && (!window.SelectionMode.mayPass || window.SelectionMessageSettings?.autoChooseOptionalTargets !== false)
             && window.TCGSettings?.get('AutoChooseSingleOption', { type: 'boolean', defaultValue: false })) {
           if (!entry._autoChooseSubmitted) {
             entry._autoChooseSubmitted = true;

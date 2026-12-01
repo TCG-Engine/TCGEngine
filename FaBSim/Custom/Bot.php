@@ -54,6 +54,9 @@ function FaBBotChoice(int $p,object $d): ?string {
     }
     if(in_array($d->Type,['MZCHOOSE','MZMAYCHOOSE'],true)){
         $resume = GetDecisionQueue($p)[1] ?? null;
+        if (FaBOUTIsEndTriggerChoice($d, $resume)) {
+            return explode('&', FaBOUTEndTargets($p))[0] ?: null;
+        }
         $strokeChoice = $d->Type === 'MZCHOOSE' && $d->Tooltip === 'Choose_a_card_to_put_back'
             && ($resume->Type ?? '') === 'CUSTOM'
             && preg_match('/^stroke_of_foresight_(red|yellow|blue):0:ResolveCard-await\|/', $resume->Param) === 1;

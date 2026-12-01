@@ -417,6 +417,7 @@ function EngineRemapZoneForSave(array $zone, string $zoneName, int $seat): array
     $zone = FaBDTDPreventionChoicesForSave($zone, $seat);
     $zone = FaBPreparedHandChoicesForSave($zone, $seat);
     $zone = FaBRemapPendingCardChoiceForSave($zone, $seat);
+    $zone = FaBOUTEndTriggerChoiceForSave($zone, $seat);
     $zone = FaBELEFusionChoicesForSave($zone, $seat);
     $zone = FaBHVYBeatChoicesForSave($zone, $seat);
     $pending = FaBGetState()['pendingPayment'];
@@ -500,6 +501,7 @@ function FaBWTRCanPlay(int $player, array $found, array $state): bool {
         if ($base === 'ancestral_empowerment') return FaBWTRIsAttackAction($obj) && FaBHasType($obj, 'Ninja');
         if ($base === 'pummel') return (FaBWTRIsWeapon($obj) && (FaBHasType($obj,'Club') || FaBHasType($obj,'Hammer'))) || (FaBWTRIsAttackAction($obj) && intval(CardCost($obj->CardID)) >= 2);
         if ($base === 'razor_reflex') return (FaBWTRIsWeapon($obj) && (FaBHasType($obj,'Dagger') || FaBHasType($obj,'Sword'))) || (FaBWTRIsAttackAction($obj) && intval(CardCost($obj->CardID)) <= 1);
+        if ($base === 'rapid_reflex') return HasNoAbilities($found['object']) || FaBUPRAttackChoices($player, 'ZERO') !== '';
         if ($base === 'ironsong_response' && !FaBWTRDefendedFromHand($state)) return false;
         return FaBWTRIsWeapon($obj);
     }
@@ -1046,13 +1048,14 @@ function FaBRemapPendingCardChoiceForSave(array $queue, int $seat): array {
             $param = FaBChoiceParamForSave($seat, $choice->Param, FaBChoiceRefs($seat, 'Temp', ['base'=>'phoenix_flame']),
                 'Temp', GetTemp($seat));
         } else {
-            if ($choice->Type === 'MZMULTICHOOSE' && $choice->Tooltip === 'Reload' && str_starts_with($choice->Param, '0|1|')) {
+            if ($choice->Type === 'MZMULTICHOOSE' && in_array($choice->Tooltip, ['Reload', 'Heave_a_card'], true)
+                && str_starts_with($choice->Param, '0|1|')) {
                 $prefix = '0|1|';
             } elseif (!match ($choice->Type) {
                 'MZMAYCHOOSE' => in_array($choice->Tooltip,
                     ['Reload', 'Reload_a_card_face_down', 'Load_an_arrow_face_up', 'Load_arrow', 'Seeker_Knapsack_bottom_a_card'], true),
                 'MZCHOOSE' => in_array($choice->Tooltip,
-                    ['Load_arrow', 'Load_arrow_face_up', 'Choose_a_card_to_put_back', 'Deck_of_Cards_copy_a_card'], true),
+                    ['Load_arrow', 'Load_arrow_face_up', 'Choose_a_card_to_put_back', 'Deck_of_Cards_copy_a_card', 'Pitch_for_heave'], true),
                 default => false,
             }) break;
             $param = FaBPreparedHandParamForSave($seat, substr($choice->Param, strlen($prefix)), FaBChoiceRefs($seat, 'Hand'));
@@ -1073,6 +1076,7 @@ function FaBPreparedHandChoicesForSave(array $zone,int $seat): array {
         'light_the_way_red'=>['ATTACK','MZMAYCHOOSE','Charge_your_soul','4','targets','CHARGE'],
         'spirit_of_war_red'=>['ATTACK','MZMAYCHOOSE','Charge_your_soul','7','refs','CHARGE'],
         'submerge_red'=>['ATTACK','MZCHOOSE','Put_card_fifth_from_top','1','refs','HAND'],
+        'enlightened_strike_red'=>['ATTACK','MZCHOOSE','Put_a_card_on_the_bottom_of_your_deck','3','targets','HAND'],
         'emerging_avalanche_red'=>['ACTION','MZMAYCHOOSE','Reveal_Ice_to_fuse','1','targets','Ice'],
         'force_of_nature_blue'=>['ACTION','MZMAYCHOOSE','Reveal_Earth_to_fuse','1','targets','Earth'],
     ];

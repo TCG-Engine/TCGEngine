@@ -115,6 +115,24 @@ function FaBOUTInfiltrate(int $p,int $victim): void {
 function FaBOUTCanPlayStolen(int $p,array $f): bool {if(FaBPENCanPlayBanished($p,$f)||FaBMSTStolen($p,$f))return true;return $f['zone']==='Banish'&&empty($f['object']->FaceDown)&&intval(FaBGetState()['outInfiltrate'][intval($f['object']->UniqueID)]['player']??0)===$p;}
 function FaBOUTEndPermissions(int $p): void {$s=FaBGetState();$s['outInfiltrate']=array_filter($s['outInfiltrate']??[],fn($e)=>intval($e['player'])!==$p||intval($e['turn'])>=intval(GetTurnNumber()));FaBSetState($s);}
 function FaBOUTEndTargets(int $p): string {return implode('&',array_filter(FaBChoiceRefs($p,'Arena'),fn($r)=>in_array(FaBIdentityFromMZ($r)['object']->CardID,['bloodrot_pox','frailty','inertia','ponder'],true)));}
+function FaBOUTIsEndTriggerChoice(object $choice, ?object $resume): bool {
+    return $choice->Type === 'MZCHOOSE' && $choice->Tooltip === 'Choose_end_phase_trigger'
+        && ($resume->Type ?? '') === 'CUSTOM'
+        && str_starts_with($resume->Param, 'bloodrot_pox:0:EndTurn-await|');
+}
+
+function FaBOUTEndTriggerChoiceForSave(array $queue, int $seat): array {
+    $live = array_filter($queue, fn($entry) => $entry !== null && !$entry->Removed());
+    [$first, $second] = array_pad(array_keys($live), 2, null);
+    if ($first === null || !FaBOUTIsEndTriggerChoice($live[$first], $live[$second] ?? null)) return $queue;
+    $choice = $live[$first];
+    $param = FaBChoiceParamForSave($seat, $choice->Param, explode('&', FaBOUTEndTargets($seat)), 'Arena', GetArena($seat));
+    if ($param !== null && $param !== $choice->Param) {
+        $queue[$first] = clone $choice;
+        $queue[$first]->Param = $param;
+    }
+    return $queue;
+}
 function FaBOUTHasDiseases(int $p): bool {foreach(['bloodrot_pox','frailty','inertia'] as $id)if(FaBMONArena($p,$id))return true;return false;}
 function FaBOUTPrevent(int $p,int $amount,string $type): int {
  $left=[];foreach(FaBWTREffects($p) as $e){$kind=$e['type']??'';if($amount>0&&(($kind==='OUT_BRUSH'&&$amount<=intval($e['amount']))||($kind==='OUT_PEACE'&&$type==='PHYSICAL'))){$amount=$kind==='OUT_BRUSH'?0:max(0,$amount-intval($e['amount']));}else $left[]=$e;}FaBWTRSetEffects($p,$left);return $amount;

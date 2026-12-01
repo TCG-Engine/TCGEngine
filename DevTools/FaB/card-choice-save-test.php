@@ -24,6 +24,68 @@ $gameName = 'choices';
 $saveDir = $saveRoot . 'Games/' . $gameName;
 mkdir($saveDir, 0700, true);
 try {
+    $resetDuel(2);
+    AddHand(2, CardID:'enlightened_strike_red', Owner:2, Controller:2);
+    $bottomed = AddHand(2, CardID:'chokeslam_blue', Owner:2, Controller:2);
+    AddDeck(2, CardID:'zap_blue', Owner:2, Controller:2);
+    $check(DoPlayCard(2, 'p2Hand-0'), 'Could not announce Enlightened Strike.');
+    WriteGamestate($saveRoot);
+    ParseGamestate($saveRoot);
+    $check((GetDecisionQueue(2)[0]->Param ?? '') === 'p2Hand-0', 'Enlightened Strike kept a stale hand position.');
+    $answer(2, 'p2Hand-0');
+    $answer(2, '0');
+    $check((FaBFindUID(intval($bottomed->UniqueID))['zone'] ?? '') === 'Deck' && !FaBHasPendingDecision(),
+        'Enlightened Strike did not complete its bottom-deck cost and mode.');
+
+    foreach ([true, false] as $useHeave) {
+        $resetDuel(2);
+        AddHand(2, CardID:'zap_blue', Owner:2, Controller:2)->Remove();
+        AddHand(2, CardID:'thunder_quake_red', Owner:2, Controller:2);
+        AddHand(2, CardID:'crush_confidence_blue', Owner:2, Controller:2);
+        SetConsecutivePasses(1);
+        $check(FaBPassPriority(2, true) && (GetDecisionQueue(2)[0]->Param ?? '') === '0|1|p2Hand-1'
+            && !FaBCanArsenal(2, 'p2Hand-1'), 'Heave should be offered before normal arsenal placement.');
+        WriteGamestate($saveRoot);
+        ParseGamestate($saveRoot);
+        $check((GetDecisionQueue(2)[0]->Param ?? '') === '0|1|p2Hand-0', 'Heave kept a stale hand position.');
+        $answer(2, $useHeave ? 'p2Hand-0' : '-');
+        GameAfterEngineAction('DECISION', true);
+        if ($useHeave) {
+            $check((GetDecisionQueue(2)[0]->Tooltip ?? '') === 'Pitch_for_heave', 'Heave did not ask for pitch.');
+            $answer(2, 'p2Hand-1');
+            GameAfterEngineAction('DECISION', true);
+            $arsenal = GetArsenal(2)[0] ?? null;
+            $check($arsenal?->CardID === 'thunder_quake_red' && intval($arsenal->FaceDown) === 0
+                && count(FaBMONArena(2, 'seismic_surge')) === 3, 'Heave should load face up and create three Seismic Surges.');
+        } else {
+            $check(FaBCanArsenal(2, 'p2Hand-0') && !FaBHasPendingDecision(),
+                'Declining Heave should open the normal arsenal step.');
+        }
+    }
+
+    $resetDuel(2);
+    $intimidated = AddHand(1, CardID:'zap_blue', Owner:1, Controller:1);
+    FaBIntimidate(2, 1);
+    FaBIntimidate(2, 1); // The empty hand must not add a second return layer.
+    FaBQueueIntimidateReturns();
+    WriteGamestate($saveRoot);
+    ParseGamestate($saveRoot);
+    $check(FaBStackCount() === 1 && FaBStackTop()?->CardID === 'CardBack', 'Intimidate lost its return layer on save.');
+    $check(DoResolveCard(2, 'Stack-0') && (FaBFindUID(intval($intimidated->UniqueID))['zone'] ?? '') === 'Hand',
+        'Intimidate did not return the card from a source-less layer.');
+
+    $resetDuel(2);
+    AddArena(2, CardID:'runechant', Owner:2, Controller:2)->Remove();
+    FaBWTRCreateArena(2, 'bloodrot_pox');
+    FaBWTRCreateArena(2, 'inertia');
+    FaBRunSourceMacro('EndTurn', 2, 'bloodrot_pox', []);
+    $check((GetDecisionQueue(2)[0]->Param ?? '') === 'p2Arena-1&p2Arena-2', 'Expected both disease choices before compaction.');
+    WriteGamestate($saveRoot);
+    ParseGamestate($saveRoot);
+    $check((GetDecisionQueue(2)[0]->Param ?? '') === 'p2Arena-0&p2Arena-1', 'Disease choices kept stale arena positions.');
+    GetDecisionQueue(2)[0]->Param = 'p2Arena-1&p2Arena-2'; // Simulate a saved choice from before the fix.
+    $check(FaBBotAct(2) && !FaBMONArena(2, 'bloodrot_pox'), 'The bot failed to recover the live Bloodrot Pox target.');
+
     foreach ([['over_flex_red', 'boltn_shot_red'], ['take_aim_red', 'winters_grasp_blue']] as $index => [$source, $chosenCard]) {
         $resetDuel(2);
         AddResources(2, 3);

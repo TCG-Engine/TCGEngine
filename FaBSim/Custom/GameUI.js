@@ -105,7 +105,7 @@
     const autoRow = document.createElement('label');
     autoRow.className = 'fab-shortcut-row';
     autoRow.innerHTML = '<span>Auto-choose single option</span><input class="fab-shortcut-switch" type="checkbox" role="switch" aria-describedby="fab-shortcut-auto-note">';
-    autoRow.title = 'Automatically select a lone card target, including optional choices. Saved for this browser.';
+    autoRow.title = 'Automatically select a lone target when a choice is required. Saved for this browser.';
     const autoInput = autoRow.querySelector('input');
     autoInput.checked = !!window.TCGSettings?.get('AutoChooseSingleOption', { rootName: ROOT, type: 'boolean', defaultValue: false });
     autoInput.onchange = () => window.TCGSettings?.set('AutoChooseSingleOption', autoInput.checked, { rootName: ROOT, type: 'boolean' });
@@ -176,6 +176,9 @@
   function initialize() {
     installTableMenu();
     install();
+    document.getElementById('fab-undo')?.addEventListener('click', () => {
+      if (typeof SubmitInput === 'function') SubmitInput(10004, '');
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize);
   else initialize();

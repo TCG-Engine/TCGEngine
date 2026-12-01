@@ -27,6 +27,7 @@ include __DIR__ . '/Playmats.php';
     <button type="button" id="fabLayersToggle" data-fab-panel="stack" aria-controls="fabLayersWindow" aria-expanded="false">Stack <span id="fabLayersCount">0</span></button>
     <button type="button" id="fabCombatToggle" data-fab-panel="chain" aria-controls="fab-upf-chain-panel" aria-expanded="false">Combat chain <span id="fabCombatCount">0</span></button>
     <button type="button" data-fab-playmat-open aria-haspopup="dialog">Playmats</button>
+    <button type="button" id="fab-undo">Undo last action</button>
     <button type="button" id="bug-report-button" onclick="openBugReportModal()">Report Bug</button>
   </div>
 </nav>
@@ -87,6 +88,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #myEquipment>[data-mzid],#theirEquipment>[data-mzid]{position:absolute!important;margin:0!important}
 #myEquipment>[data-mzid],#theirEquipment>[data-mzid]{color:#f3eee5;font-size:initial}
 #myEquipment>[data-equipment-slot="head"]{top:0;left:0}
+#myEquipment>[data-equipment-slot="off-hand"]{top:0;left:calc(var(--fab-card-size) + 12px)}
 #myEquipment>[data-equipment-slot="chest"]{top:calc(var(--fab-card-size) + 8px);left:0}
 #myEquipment>[data-equipment-slot="arms"]{top:calc(var(--fab-card-size) + 8px);left:calc(var(--fab-card-size) + 12px)}
 #myEquipment>[data-equipment-slot="legs"]{top:calc(var(--fab-card-size)*2 + 16px);left:0}
@@ -94,6 +96,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #theirEquipment>[data-equipment-slot="chest"]{top:calc(var(--fab-card-size) + 8px);left:0}
 #theirEquipment>[data-equipment-slot="arms"]{top:calc(var(--fab-card-size) + 8px);left:calc(var(--fab-card-size) + 12px)}
 #theirEquipment>[data-equipment-slot="head"]{top:calc(var(--fab-card-size)*2 + 16px);left:0}
+#theirEquipment>[data-equipment-slot="off-hand"]{top:calc(var(--fab-card-size)*2 + 16px);left:calc(var(--fab-card-size) + 12px)}
 
 /* Hero in the middle, weapons flanking it, arsenal immediately beneath/above. */
 #myHeroSlot,#theirHeroSlot{left:calc(50% - (var(--fab-card-size) + 10px)/2);z-index:23}
@@ -321,8 +324,8 @@ $fabEquipmentSlotByCardID = [];
 if (function_exists('GetAllCardIds') && function_exists('CardTypes')) {
   foreach (GetAllCardIds() as $cardID) {
     $types = CardTypes($cardID);
-    if (!is_array($types)) continue;
-    foreach (['Head', 'Chest', 'Arms', 'Legs'] as $slotName) {
+    if (!is_array($types) || !in_array('Equipment', $types, true)) continue;
+    foreach (['Head', 'Chest', 'Arms', 'Legs', 'Off-Hand'] as $slotName) {
       if (in_array($slotName, $types, true)) {
         $fabEquipmentSlotByCardID[strtolower((string)$cardID)] = strtolower($slotName);
         if (function_exists('CardPrinting_id')) {
@@ -410,6 +413,7 @@ function FaBRefreshLungeVisibility() {
 
 window.SelectionMessageSettings = {
   embedTargetId: 'fab-selection-prompt',
+  autoChooseOptionalTargets: false,
   shouldEmbed: function() {
     return window.SelectionMode?.inlineSpecs?.some(spec => /(?:Hand|Arsenal)$/.test(spec.zone));
   }

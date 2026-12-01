@@ -143,6 +143,21 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             await popup.getByRole('img', {name: card}).click();
             assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'p2' + zone + '-0']);
         }
+        await page.evaluate(() => {
+            window.TCGSettings = {get: () => true};
+            window.myTempData = 'phoenix_flame_red 0 -';
+            window.choice = null;
+            window.CheckAndShowDecisionQueue([{Type: 'MZMAYCHOOSE', Param: 'p2Temp-0', Tooltip: 'Find_Phoenix_Flame'}]);
+        });
+        await popup.getByRole('button', {name: 'Pass', exact: true}).click();
+        assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'PASS']);
+        await page.evaluate(() => {
+            window.myHandData = 'sink_below_red 0 -';
+            window.choice = null;
+            window.CheckAndShowDecisionQueue([{Type: 'MZMAYCHOOSE', Param: 'p2Hand-0', Tooltip: 'Put_a_card_on_the_bottom_of_your_deck'}]);
+        });
+        await page.locator('#fab-selection-prompt').getByRole('button', {name: 'Pass', exact: true}).click();
+        assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'PASS']);
 
         const phone = await browser.newPage({viewport: {width: 375, height: 665}, hasTouch: true});
         await phone.route(`${origin}/**`, respond);
@@ -175,6 +190,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             document.getElementById('fab-upf-chain-panel').hidden = true;
             document.getElementById('fabCombatToggle').setAttribute('aria-expanded', 'false');
             window.tappedZones = [];
+            window.SubmitInput = (mode, value) => { window.undo = [mode, value]; };
             document.getElementById('fab-duel-layout').addEventListener('click', event => {
                 const card = event.target.closest('[data-mzid]');
                 if (card) window.tappedZones.push(card.dataset.mzid);
@@ -189,6 +205,10 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             await menu.tap();
             assert.equal(await phone.getByRole('button', {name: 'Report Bug'}).isVisible(), true);
             assert.deepEqual(await box(phone, '#fab-duel-layout'), boardBefore, 'opening the menu should not resize the board');
+            await phone.getByRole('button', {name: 'Undo last action'}).tap();
+            assert.deepEqual(await phone.evaluate(() => window.undo), [10004, '']);
+            assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+            await menu.tap();
             await phone.getByRole('button', {name: /Combat chain/}).tap();
             await phone.locator('#fab-upf-chain-panel').waitFor();
             assert.equal(await menu.getAttribute('aria-expanded'), 'false');
@@ -235,6 +255,25 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.ok(await enlargedHand.evaluate(el => el.scrollWidth > el.clientWidth), 'a large hand should still scroll');
         await enlargedHand.locator('img').last().tap();
         assert.equal(await phone.evaluate(() => window.tappedZones.at(-1)), 'myHand-9');
+        for (const [testPage, widths] of [[phone, [320, 430]], [page, [1024, 2560]]]) {
+            await testPage.evaluate(() => {
+                const cardHTML = (zone, card, index) =>
+                    `<span data-mzid="${zone}-${index}"><img src="/FaBSim/concat/${card}.webp" width="64" height="64" alt=""></span>`;
+                document.getElementById('myWeapons').innerHTML = cardHTML('myWeapons', 'titans_fist', 0);
+                document.getElementById('myEquipment').innerHTML =
+                    ['seasoned_saviour', 'ironrot_plate', 'crown_of_dominion', 'ironrot_legs'].map((card, index) =>
+                        cardHTML('myEquipment', card, index)).join('');
+                window.FaBArrangeEquipment('myEquipment');
+            });
+            for (const width of widths) {
+                await testPage.setViewportSize({width, height: width < 500 ? 760 : 900});
+                const helm = await box(testPage, '#myEquipment [data-equipment-slot="head"] img');
+                const shield = await box(testPage, '#myEquipment [data-equipment-slot="off-hand"] img');
+                assert.ok(helm.x + helm.width <= shield.x, `${name} ${width}: helm overlaps shield`);
+                const target = testPage.locator('#myEquipment [data-equipment-slot="off-hand"] img');
+                await target.click({trial: true});
+            }
+        }
         await phone.close();
         console.log(`${name}: mobile toolbar and weapon taps, board scaling, and card pickers passed`);
     } finally {
