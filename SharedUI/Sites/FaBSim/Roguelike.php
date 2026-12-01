@@ -106,7 +106,11 @@ echo RenderHead($def);
   width:46px;height:46px;border-color:#fff2c8;background:#593018;color:#fff2d5;cursor:pointer;
   box-shadow:0 0 0 3px #743619,0 3px 8px #2d1a11aa
 }
-.fab-run-map-marker img{display:block;width:100%;height:100%;object-fit:cover}
+/* Encounter thumbnails are 450px squares with the illustration centered between the title and footer. */
+.fab-run-map-marker img{
+  position:absolute;top:50%;left:50%;translate:-50% -50%;
+  display:block;width:160%;height:160%;max-width:none;object-fit:cover
+}
 .fab-run-map-marker img[hidden]{display:none}
 .fab-run .fab-run-map .fab-run-map-marker[data-state="available"]:is(:hover,:focus-visible,:active){
   transform:none;outline:3px solid #492910;outline-offset:4px

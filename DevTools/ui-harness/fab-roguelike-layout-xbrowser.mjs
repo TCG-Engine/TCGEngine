@@ -55,6 +55,7 @@ async function layoutErrors(cards) {
             const bounds = button.getBoundingClientRect();
             if (!fits(bounds, panel)) errors.push(`button outside panel: ${button.textContent}`);
             for (const element of button.querySelectorAll('img, strong, small, .fab-run-card-price')) {
+                if (element.matches('.fab-run-map-marker > img') && getComputedStyle(button).overflow === 'hidden') continue;
                 const range = document.createRange();
                 range.selectNodeContents(element);
                 if (!fits(element.getBoundingClientRect(), bounds) || [...range.getClientRects()].some(rect => !fits(rect, bounds))) {
@@ -228,6 +229,9 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             const portraits = markers.locator('img');
             assert.equal(await portraits.count(), opponents.length);
             await portraits.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+            assert.ok(await portraits.evaluateAll(images => images.every(image =>
+                image.getBoundingClientRect().width > image.parentElement.getBoundingClientRect().width * 1.4
+                && getComputedStyle(image.parentElement).overflow === 'hidden')));
             await ferry.scrollIntoViewIfNeeded();
             const beforeHover = await ferry.boundingBox();
             await ferry.hover();
