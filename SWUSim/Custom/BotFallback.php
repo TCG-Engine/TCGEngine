@@ -792,7 +792,10 @@ function _SWUBotSoakIntoReach(int $seat, array $v, int $amt): bool {
 // The target PICKER was never blind: its classifier (below, ~:257) falls back to _SWUBotTooltipEffect(),
 // which reads "Deal_1_damage_to_a_unit" as hostile. Only the ACTIVATION guard had no such fallback.
 const SWU_BOT_HOSTILE_CONTINUATIONS    = ['DEFEAT_UNIT', 'DEAL_TARGET', 'BOUNCE_UNIT', 'GIVE_WEAKNESS', 'EXHAUST_UNIT', 'DEAL_UNIT_DAMAGE'];
-const SWU_BOT_BENEFICIAL_CONTINUATIONS = ['GIVE_EXPERIENCE', 'GIVE_SHIELD', 'GIVE_ADVANTAGE', 'HEAL_TARGET', 'READY_UNIT'];
+// ⚠ 'LAW_006#0' (Vel Sartha's "give an Experience token to a unit") is a card-OWN continuation, so the verb list never
+// matched it: with every candidate an enemy unit the activation guard didn't fire and the bot handed the human an
+// Experience AND a Credit (Petranaki P-39, 2026-11-27). It helps its target exactly like GIVE_EXPERIENCE.
+const SWU_BOT_BENEFICIAL_CONTINUATIONS = ['GIVE_EXPERIENCE', 'GIVE_SHIELD', 'GIVE_ADVANTAGE', 'HEAL_TARGET', 'READY_UNIT', 'LAW_006#0'];
 
 function _SWUBotContinuationHead(array $ctx): string {
     return explode('|', strval(($ctx['following'] ?? [])[0] ?? ''))[0];

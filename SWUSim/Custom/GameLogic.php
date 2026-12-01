@@ -5216,7 +5216,8 @@ function SWUDiscardCards(int $player, int $numCards, ?int $target = null): bool 
         for ($n = 0; $n < $numCards; $n++) {
             DecisionQueueController::AddDecision($opponent, "MZCHOOSE", "myHand", 1,
                 tooltip:"Choose_card_to_discard");
-            DecisionQueueController::AddDecision($opponent, "CUSTOM", "DISCARD_FROM_OWN_HAND|{$opponent}", 1);
+            // |BATCH: the per-card handler must NOT fire Padmé itself — the one collective reaction is queued below.
+            DecisionQueueController::AddDecision($opponent, "CUSTOM", "DISCARD_FROM_OWN_HAND|{$opponent}|BATCH", 1);
         }
         // Fire the SEC_016 Padmé reaction ONCE after all chosen cards are discarded (collective trigger).
         DecisionQueueController::AddDecision($opponent, "CUSTOM", "SEC016_BATCH_REACT|{$opponent}", 1);

@@ -446,17 +446,28 @@ $customDQHandlers["SHOOT_FIRST_ATTACK"] = function ($player, $parts, $lastDecisi
 // their OWN hand to their discard (From=HAND). Queued per choice by SWUDiscardCards. Used by any
 // "discard N cards" effect (SHD_181 Pillage, SOR_175 Forced Surrender, …). The optional $parts[0]
 // is the discarding player (it equals the decision player, so it's redundant but kept explicit).
+//
+// SEC_016 Padmé "when you discard 1+ cards from your hand": a single-card discard through here IS a discard from
+// hand, so it fires her reaction itself — P-42 (2026-11-29): J-Type Nubian Starship's When Defeated discard never
+// offered Padmé's 1 damage, and the same hole covered every SWUOfferDiscard(own) card, SHD_203 Zorii, and the
+// three cards that queue this continuation directly. $parts[1] === 'BATCH' marks SWUDiscardCards' per-card
+// decisions: N chosen cards are ONE collective event, so that path queues a single SEC016_BATCH_REACT after the
+// last of them instead — firing per card here would trigger Padmé N times.
 $customDQHandlers["DISCARD_FROM_OWN_HAND"] = function ($player, $parts, $lastDecision) {
   global $playerID;
   $targetPlayer = intval($parts[0] ?? $player);
+  $isBatchPart  = (($parts[1] ?? '') === 'BATCH');
   $savedPID = $playerID;
   $playerID = $targetPlayer;
 
+  $discarded = false;
   $obj = GetZoneObject($lastDecision);
   if ($obj !== null && !($obj->removed ?? false)) {
     $obj->Remove();
     SWUAddToDiscard($targetPlayer, $obj->CardID, 'HAND'); // sets the LAW_179/LAW_076 counters
+    $discarded = true;
   }
+  if ($discarded && !$isBatchPart && function_exists('_SWUSec016React')) _SWUSec016React($targetPlayer);
   $playerID = $savedPID;
 };
 
