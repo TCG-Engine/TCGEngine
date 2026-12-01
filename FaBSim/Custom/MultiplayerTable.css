@@ -24,6 +24,7 @@
 .fab-upf-seat:not(.is-summary) [id$=Equipment] { display:block!important; position:relative; height:calc(var(--fab-table-card)*3 + 18px); }
 .fab-upf-seat:not(.is-summary) [id$=Equipment]>[data-mzid] { position:absolute!important; margin:0!important; }
 .fab-upf-seat:not(.is-summary) [data-equipment-slot=head] { left:0; top:0; }
+.fab-upf-seat:not(.is-summary) [data-equipment-slot=off-hand] { left:calc(var(--fab-table-card) + 9px); top:0; }
 .fab-upf-seat:not(.is-summary) [data-equipment-slot=chest] { left:0; top:calc(var(--fab-table-card) + 9px); }
 .fab-upf-seat:not(.is-summary) [data-equipment-slot=arms] { left:calc(var(--fab-table-card) + 9px); top:calc(var(--fab-table-card) + 9px); }
 .fab-upf-seat:not(.is-summary) [data-equipment-slot=legs] { left:0; top:calc(var(--fab-table-card)*2 + 18px); }
@@ -83,6 +84,7 @@
   .fab-upf-seat.is-summary [id$=Equipment] { display:block!important; position:relative; }
   .fab-upf-seat.is-summary [id$=Equipment]>[data-mzid] { position:absolute!important; margin:0!important; }
   .fab-upf-seat.is-summary [data-equipment-slot=head] { left:0; top:0; }
+  .fab-upf-seat.is-summary [data-equipment-slot=off-hand] { left:calc(var(--fab-table-card) + 4px); top:0; }
   .fab-upf-seat.is-summary [data-equipment-slot=chest] { left:0; top:calc(var(--fab-table-card) + 4px); }
   .fab-upf-seat.is-summary [data-equipment-slot=arms] { left:calc(var(--fab-table-card) + 4px); top:calc(var(--fab-table-card) + 4px); }
   .fab-upf-seat.is-summary [data-equipment-slot=legs] { left:0; top:calc(var(--fab-table-card)*2 + 8px); }

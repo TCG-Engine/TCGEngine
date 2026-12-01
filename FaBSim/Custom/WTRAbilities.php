@@ -32,6 +32,7 @@ function FaBWTRAbilityCost(int $player, array $spec): int {
     if (($spec['cardID']??'')==='aphrodias') $spec['cost']=max(0,intval($spec['cost'])-FaBARCEffect($player,'OMN_STARFIELD'));
     if(FaBMSTChiCost($spec['cardID']??''))return FaBMSTChiCost($spec['cardID'])+max(0,FaBELETax($player)-FaBEVRCount($player,'IGNITION'));
     $cost=$spec['cost']+FaBHNTAbilityCost($player,$spec)-(($spec['cardID']??'')==='volzar_the_lightning_rod'&&FaBROSSigils($player)!==''?1:0)+FaBHVYAbilityCost($player,$spec)+FaBEVOAbilityCost($player,$spec)+FaBDTDAbilityCost($player,$spec)+FaBELETax($player)-FaBEVRCount($player,'IGNITION');
+    if (!empty(FaBGetState()['roguelikeRun'])) $cost += FaBRoguelikeCost($player, (string)($spec['cardID'] ?? ''), true);
     if(FaBHasType($spec['cardID']??'','Staff'))$cost-=FaBUPRCount($player,'STAFF_DISCOUNT');
     if(in_array($spec['cardID']??'',['fai','fai_rising_rebellion'],true))$cost-=FaBFaiChainCount($player);
     if($spec['timing']==='ACTION')foreach(FaBWTREffects($player)as$effect)if(($effect['type']??'')==='FIRST_ACTION_COST')$cost+=intval($effect['amount']);

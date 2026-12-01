@@ -4,6 +4,31 @@
   const ROOT = 'FaBSim';
   const SETTING = 'ShortcutPreferences';
 
+  function installTableMenu() {
+    const toggle = document.getElementById('fab-table-menu');
+    const options = document.getElementById('fab-table-options');
+    if (!toggle || !options) return;
+    const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+    const close = (restoreFocus = false) => {
+      toggle.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) toggle.focus();
+    };
+    toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(!isOpen())));
+    options.addEventListener('click', event => {
+      if (isOpen() && event.target.closest('button')) close(options.contains(document.activeElement));
+    });
+    document.addEventListener('pointerdown', event => {
+      if (isOpen() && !options.contains(event.target) && !toggle.contains(event.target)) close();
+    });
+    document.addEventListener('keydown', event => {
+      if (isOpen() && event.key === 'Escape') {
+        event.preventDefault();
+        close(true);
+      }
+    });
+    window.matchMedia('(max-width: 799px)').addEventListener('change', () => close());
+  }
+
   function registry() {
     try {
       const raw = typeof GetModuleConfig === 'function' ? GetModuleConfig('ShortcutWindows') : '{}';
@@ -12,7 +37,7 @@
   }
 
   function install() {
-    const toolbar = document.getElementById('fab-table-tools');
+    const toolbar = document.getElementById('fab-table-options');
     if (!toolbar || document.getElementById('fab-shortcut-dock')) return;
     const entries = Object.entries(registry()).sort((a, b) => Number(a[1].order || 0) - Number(b[1].order || 0));
     if (!entries.length) return;
@@ -80,7 +105,7 @@
     const autoRow = document.createElement('label');
     autoRow.className = 'fab-shortcut-row';
     autoRow.innerHTML = '<span>Auto-choose single option</span><input class="fab-shortcut-switch" type="checkbox" role="switch" aria-describedby="fab-shortcut-auto-note">';
-    autoRow.title = 'Automatically select a lone card target, including optional choices. Saved for this browser.';
+    autoRow.title = 'Automatically select a lone target when a choice is required. Saved for this browser.';
     const autoInput = autoRow.querySelector('input');
     autoInput.checked = !!window.TCGSettings?.get('AutoChooseSingleOption', { rootName: ROOT, type: 'boolean', defaultValue: false });
     autoInput.onchange = () => window.TCGSettings?.set('AutoChooseSingleOption', autoInput.checked, { rootName: ROOT, type: 'boolean' });
@@ -108,11 +133,13 @@
       if (typeof SubmitInput === 'function') SubmitInput('10015', '&inputText=' + encodeURIComponent(JSON.stringify(payload)));
     };
     const toggle = dock.querySelector('#fab-shortcut-toggle');
+    const tableMenu = document.getElementById('fab-table-menu');
+    const shortcutAnchor = () => tableMenu?.getClientRects().length ? tableMenu : toggle;
     function positionPanel() {
       if (panel.hidden) return;
-      const anchor = toggle.getBoundingClientRect();
+      const anchor = shortcutAnchor().getBoundingClientRect();
       const width = panel.getBoundingClientRect().width;
-      const top = Math.max(8, Math.min(dock.getBoundingClientRect().bottom + 8, innerHeight - 160));
+      const top = Math.max(8, Math.min(anchor.bottom + 8, innerHeight - 160));
       panel.style.left = Math.max(8, Math.min(anchor.right - width, innerWidth - width - 8)) + 'px';
       panel.style.top = top + 'px';
       panel.style.maxHeight = Math.max(120, innerHeight - top - 8) + 'px';
@@ -126,7 +153,7 @@
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
       if (open) { positionPanel(); panel.querySelector('.fab-shortcut-close').focus(); }
-      else if (restoreFocus) toggle.focus();
+      else if (restoreFocus) shortcutAnchor().focus();
     };
     toggle.onclick = () => setOpen(panel.hidden);
     panel.querySelector('.fab-shortcut-close').onclick = () => setOpen(false, true);
@@ -146,8 +173,15 @@
     render(); sync();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
-  else install();
+  function initialize() {
+    installTableMenu();
+    install();
+    document.getElementById('fab-undo')?.addEventListener('click', () => {
+      if (typeof SubmitInput === 'function') SubmitInput(10004, '');
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize);
+  else initialize();
 
   document.addEventListener('keydown', function (event) {
     const target = event.target;

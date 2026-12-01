@@ -1,0 +1,127 @@
+{
+  "source": "https://github.com/Talishar/Talishar/tree/0d53dd4d73ae8250ca44ec1c428ef65f8f698b1a/Roguelike",
+  "tavern": {
+    "welcome": "Blackjack's Tavern is a lively space. You have been here many times before, and you come today with a purpose. What will you do?",
+    "hero": "A woman at a nearby table calls you over and asks you your name. You are in high spirits today, and give it freely.",
+    "bounty": "You walk over to the bounty board. You see the bounty you are about to turn in, but you also see a few new ones. Which one catches your eye?",
+    "background": "You approach the man in the corner. He greets you pleasantly. You have just finished a contract, which bounty are you removing from the board?",
+    "reward": "The man smiles and hands you your reward. You take it before making your way back out in search of your next bounty.",
+    "ending": "Thank you for playing Blackjack's Tavern! We have a lot more in the works that we can't wait to show off. If you're interested in helping with future updates, join the Talishar Discord!"
+  },
+  "route": [
+    "Your destination lies beyond the Pits.",
+    "Ahead of you lies a fallen tree. It likely did not fall naturally.",
+    "You find yourself in a small town. Something about this town feels unnatural. It unsettles you.",
+    "You come upon a great river. It's too wide to cross on your own.",
+    "Before you lies the mountains of Misteria, and within them your goal.",
+    "As you travel through the mountains, you come upon a rope bridge connecting the mountains. You can sense the end of your journey is approaching. A hooded figure stands on the bridge, waiting.",
+    "It seems your journey has come to an end."
+  ],
+  "travel": {
+    "crossroads": "During your journey, something quite interesting happens.",
+    "cave": "Off to the side of the road is a small cave. You hear a roar echo from inside. In your experience, caves like this typically hold hidden treasures, so it's certainly worth checking out.",
+    "marketReflection": "Thank you, traveller. Please, honor me by sitting and enjoying the scenery with me. I find this spot to be perfect for attuning to oneself."
+  },
+  "combat": {
+    "rogue001": {
+      "intro": "You're attacked by a Woottonhog.",
+      "victory": "You defeated the Woottonhog."
+    },
+    "rogue003": {
+      "intro": "While wandering through the woods, you're attacked by a mysterious and deadly looking creature.",
+      "victory": "You defeated the Ravenous Rabble. There don't seem to be any other threats in these woods... at least not right now. You continue your trek."
+    },
+    "rogue004": {
+      "intro": "You're attacked by a Barraging Brawnhide.",
+      "victory": "You defeated the Barraging Brawnhide."
+    },
+    "rogue006": {
+      "intro": "You're attacked by a Shock Striker.",
+      "victory": "You defeated the Shock Striker."
+    },
+    "rogue008": {
+      "intro": "You come upon Ira. Prepare to fight.",
+      "victory": "You defeated Ira."
+    },
+    "rogue010": {
+      "intro": "You're attacked by a Cursed Scholar.",
+      "victory": "You defeated the Rune Scholar."
+    },
+    "rogue013": {
+      "intro": "You're attacked by a Cloaked Figure wielding two daggers.",
+      "victory": "You defeated the Cloaked Figure."
+    },
+    "rogue014": {
+      "intro": "You barely notice as a stranger raises a dagger behind your back.",
+      "victory": "You defended yourself, and defeated the assassin."
+    },
+    "rogue015": {
+      "intro": "A graceful figure stands atop a spire some distance away. He remains there, as if asking you to make the first move.",
+      "victory": "You defeated the Master of the Arts."
+    },
+    "rogue016": {
+      "intro": "You turn to find another way, only to see someone has been following. They knock an arrow, ready to fight.",
+      "victory": "You defeated the Quickshot Apprentice. His bow lies in pieces on the ground. "
+    },
+    "rogue017": {
+      "intro": "As night falls around you, you realize you aren't alone. A figure approaches, but does not draw their blade. Yet.",
+      "victory": "You defeated the Master of the Arts."
+    },
+    "rogue018": {
+      "intro": "As you travel, you encounter a boisterous traveler wearing leather armor with a green glimmer. \"Hail, bounty hunter. Would you like to spar?\"",
+      "victory": "\"Wow stranger, that was an exciting match. Thank you for the lessons learned!\""
+    },
+    "rogue019": {
+      "intro": "As you cross the bridge, thunder cracks. A storm begins, and the winds nearly knock you into the chasm below. A figure runs towards you, as though dancing on the rain itself.",
+      "victory": "You defeated the Master of the Arts."
+    },
+    "rogue020": {
+      "intro": "You emerge in the noticeably cleaner streets of Metrix. Just as you're emerging, a mailman sees you and panics, attempting to attack you.",
+      "victory": "You killed a poor mailman. You heartless monster! Oh well, no use dwelling on the past, now that you're out of the city it's time to move towards your objective."
+    },
+    "rogue021": {
+      "intro": "You hear a loud bellow from the other side of the fallen tree. The tree rises, revealing a brute picking it up. He seems incredibly angry at the block in the road.",
+      "victory": "After you deliver a humbling smackdown, the brute calms down and continues on his way. He gives no apology for his outburst before."
+    },
+    "rogue022": {
+      "intro": "As you drift off to sleep, a scream pierces through your skull. You have a visitor.",
+      "victory": "You banished the spirit."
+    },
+    "rogue023": {
+      "intro": "As you come upon the mountain pass, a great voice booms, \"Stop, stranger! You are not welcome here!\"",
+      "victory": "You bested the great Guardian."
+    },
+    "rogue024": {
+      "intro": "An arrow hits that water near you. As you look up, you see what looks to be an Arian Fisherman.",
+      "victory": "\"Whoah there friend! You should watch where you wade! I almost hit you there!\""
+    },
+    "rogue025": {
+      "intro": "As you enter the cave, you find a great beast standing in front of a pile of treasures. You are not welcome here.",
+      "victory": "The beast lets out one last roar before toppling over. You've vanquished the greedy monster."
+    },
+    "rogue026": {
+      "intro": "As you walk into a nearby shop, the door closes behind you. The shopkeeper flashes you a crooked grin",
+      "victory": "The shopkeeper turns into a pile of ash on the floor. You blink, and you find yourself standing in the burnt out husk of what was once a shop."
+    },
+    "rogue027": {
+      "intro": "Partway across the lake, your ferry gets boarded by a feisty pirate. \"Empty yer wallets! Gimme yer gold!\"",
+      "victory": "You made sure the ferry made it to the other side safely, and defeated the pirate."
+    },
+    "rogue028": {
+      "intro": "In the town, you see posters for a celebration tonight. You decide it would be fun to stay for the celebration.",
+      "victory": "As fireworks light up the sky, you can't help but feel at peace."
+    },
+    "rogue029": {
+      "intro": "As you cross the bridge, a man bigger than a mountain yells a battlecry.",
+      "victory": "The defeated man falls. His eyes do not change, for nothing was ever behind his eyes."
+    },
+    "rogue030": {
+      "intro": "As you travel, a wandering thug carrying a spiked club jumps out from behind a large boulder and ambushes you. His size is impressive, yet he seems limber... keep your guard up against him.",
+      "victory": "The man runs away, with the pieces of his club on the ground. You were too clever for him!"
+    },
+    "rogue031": {
+      "intro": "Despite keeping an eye on your surroundings, you're caught by surprise when a giant winged creature made of crackling lightning suddenly attacks you.",
+      "victory": "As you slay the creature, it falls to the ground, but leaves no trace of blood. Just before leaving, you turn back and see no body or evidence of your fight at all."
+    }
+  }
+}

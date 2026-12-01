@@ -22,17 +22,18 @@ echo RenderHead($def);
 .fab-default-deck[inert]{opacity:0}
 .fab-game-panel{display:flex;flex-direction:column}
 .fab-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1}
-.fab-home .fab-panel button.fab-mode{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;text-align:left;white-space:normal;margin:0;padding:10px 12px;min-height:66px;background-color:#192426;background-image:linear-gradient(90deg,#11191bf5 0%,#11191bde 53%,#11191b4d 100%),var(--fab-mode-art);background-position:center,right var(--fab-mode-position);background-size:cover,max(65%,152px) auto;background-repeat:no-repeat;border:1px solid #687470;border-radius:8px;color:#f1eade;cursor:pointer;font-family:inherit;transition:border-color .15s}
+.fab-home .fab-panel .fab-mode{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;text-align:left;white-space:normal;margin:0;padding:10px 12px;min-height:66px;background-color:#192426;background-image:linear-gradient(90deg,#11191bf5 0%,#11191bde 53%,#11191b4d 100%),var(--fab-mode-art,none);background-position:center,right var(--fab-mode-position,center);background-size:cover,max(65%,152px) auto;background-repeat:no-repeat;border:1px solid #687470;border-radius:8px;color:#f1eade;cursor:pointer;font-family:inherit;transition:border-color .15s;text-decoration:none}
 .fab-home .fab-panel button.fab-mode-bot{--fab-mode-art:url('/TCGEngine/SharedUI/Sites/FaBSim/assets/data-doll.webp');--fab-mode-position:32%;border-color:#8d7549}
 .fab-home .fab-panel button.fab-mode-upf{--fab-mode-art:url('/TCGEngine/SharedUI/Sites/FaBSim/assets/deathmatch-arena.webp');--fab-mode-position:53%}
-.fab-home .fab-panel button.fab-mode:hover{border-color:var(--gold);transform:none}
+.fab-home .fab-panel .fab-mode-roguelike{--fab-mode-art:url('/TCGEngine/FaBSim/concat/rogue008.webp');--fab-mode-position:39%}
+.fab-home .fab-panel .fab-mode:hover{border-color:var(--gold);transform:none}
 .fab-mode strong{min-width:0;font-size:16px;font-weight:650}
 .fab-mode strong,.fab-mode-arrow{text-shadow:0 1px 3px #11191b}
 .fab-mode-arrow{flex-shrink:0;margin-left:auto;color:var(--gold);font-size:20px}
 @media(min-width:761px) and (max-width:1000px){.fab-menu-grid{grid-template-columns:minmax(260px,.85fr) minmax(0,1.15fr)}}
 @media(max-width:760px){.fab-menu-grid{grid-template-columns:1fr}}
 @media(max-width:480px){.fab-modes{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.fab-home .fab-panel button.fab-mode,.fab-default-deck{transition:none}}
+@media(prefers-reduced-motion:reduce){.fab-home .fab-panel .fab-mode,.fab-default-deck{transition:none}}
 </style>
 <main class="fab-home">
   <?php require __DIR__ . '/MenuHeader.php'; ?>
@@ -60,6 +61,7 @@ echo RenderHead($def);
       <div class="fab-modes">
         <button class="fab-mode fab-mode-bot" onclick="fabJoin()"><strong>Challenge a bot</strong><span class="fab-mode-arrow" aria-hidden="true">→</span></button>
         <button class="fab-mode fab-mode-upf" onclick="fabJoin(true)"><strong>Ultimate Pit Fight</strong><span class="fab-mode-arrow" aria-hidden="true">→</span></button>
+        <a class="fab-mode fab-mode-roguelike" href="Roguelike.php"><strong>Roguelike</strong><span class="fab-mode-arrow" aria-hidden="true">→</span></a>
       </div>
     </section>
   </div>

@@ -414,7 +414,10 @@ function EngineRemapZoneForSave(array $zone, string $zoneName, int $seat): array
     $zone = FaBPreparedRouseChoicesForSave($zone, $seat);
     $zone = FaBPreparedDarkestChoicesForSave($zone, $seat);
     $zone = FaBDTDPreparePitchChoicesForSave($zone, $seat);
+    $zone = FaBDTDPreventionChoicesForSave($zone, $seat);
     $zone = FaBPreparedHandChoicesForSave($zone, $seat);
+    $zone = FaBRemapPendingCardChoiceForSave($zone, $seat);
+    $zone = FaBOUTEndTriggerChoiceForSave($zone, $seat);
     $zone = FaBELEFusionChoicesForSave($zone, $seat);
     $zone = FaBHVYBeatChoicesForSave($zone, $seat);
     $pending = FaBGetState()['pendingPayment'];
@@ -498,6 +501,7 @@ function FaBWTRCanPlay(int $player, array $found, array $state): bool {
         if ($base === 'ancestral_empowerment') return FaBWTRIsAttackAction($obj) && FaBHasType($obj, 'Ninja');
         if ($base === 'pummel') return (FaBWTRIsWeapon($obj) && (FaBHasType($obj,'Club') || FaBHasType($obj,'Hammer'))) || (FaBWTRIsAttackAction($obj) && intval(CardCost($obj->CardID)) >= 2);
         if ($base === 'razor_reflex') return (FaBWTRIsWeapon($obj) && (FaBHasType($obj,'Dagger') || FaBHasType($obj,'Sword'))) || (FaBWTRIsAttackAction($obj) && intval(CardCost($obj->CardID)) <= 1);
+        if ($base === 'rapid_reflex') return HasNoAbilities($found['object']) || FaBUPRAttackChoices($player, 'ZERO') !== '';
         if ($base === 'ironsong_response' && !FaBWTRDefendedFromHand($state)) return false;
         return FaBWTRIsWeapon($obj);
     }
@@ -1009,25 +1013,61 @@ function FaBWTRFinishLessons(int $player,string $choice,array $eligible): bool {
 }
 
 
-/** Map only originally offered own-Hand identities to the writer's survivor coordinates. */
+/** Map only originally offered own-zone identities to the writer's survivor coordinates. */
 function FaBPreparedHandParamForSave(int $seat,string $param,array $eligible): ?string {
+    return FaBChoiceParamForSave($seat, $param, $eligible, 'Hand', GetHand($seat));
+}
+
+function FaBChoiceParamForSave(int $seat, string $param, array $eligible, string $zone, array $cards): ?string {
     $offered=explode('&',$param);
     if ($offered===[''] || count(array_unique($offered))!==count($offered)) return null;
     $map=[];$removed=[];$next=0;
-    foreach (GetHand($seat) as $old=>$card) {
-        $ref='p'.$seat.'Hand-'.$old;
+    $prefix = 'p'.$seat.$zone.'-';
+    foreach ($cards as $old=>$card) {
+        $ref=$prefix.$old;
         if ($card===null || $card->Removed()) { $removed[$ref]=true;continue; }
         if (intval($card->UniqueID??0)<1) return null;
-        $map[$ref]='p'.$seat.'Hand-'.$next++;
+        $map[$ref]=$prefix.$next++;
     }
     $refs=[];
     foreach ($offered as $ref) {
-        if (preg_match('/^p'.$seat.'Hand-(0|[1-9][0-9]*)$/D',$ref)!==1) return null;
+        if (preg_match('/^'.$prefix.'(0|[1-9][0-9]*)$/D',$ref)!==1) return null;
         if (isset($removed[$ref])) continue;
         if (!isset($map[$ref]) || !in_array($ref,$eligible,true)) return null;
         $refs[]=$map[$ref];
     }
-    return $refs?implode('&',$refs):'p'.$seat.'Hand-999999';
+    return $refs?implode('&',$refs):$prefix.'999999';
+}
+
+/** These continuations consume the new answer and keep no prior card positions. */
+function FaBRemapPendingCardChoiceForSave(array $queue, int $seat): array {
+    foreach ($queue as $index => $choice) {
+        if ($choice === null || $choice->Removed()) continue;
+        $prefix = '';
+        if ($choice->Type === 'MZMAYCHOOSE' && $choice->Tooltip === 'Find_Phoenix_Flame') {
+            $param = FaBChoiceParamForSave($seat, $choice->Param, FaBChoiceRefs($seat, 'Temp', ['base'=>'phoenix_flame']),
+                'Temp', GetTemp($seat));
+        } else {
+            if ($choice->Type === 'MZMULTICHOOSE' && in_array($choice->Tooltip, ['Reload', 'Heave_a_card'], true)
+                && str_starts_with($choice->Param, '0|1|')) {
+                $prefix = '0|1|';
+            } elseif (!match ($choice->Type) {
+                'MZMAYCHOOSE' => in_array($choice->Tooltip,
+                    ['Reload', 'Reload_a_card_face_down', 'Load_an_arrow_face_up', 'Load_arrow', 'Seeker_Knapsack_bottom_a_card'], true),
+                'MZCHOOSE' => in_array($choice->Tooltip,
+                    ['Load_arrow', 'Load_arrow_face_up', 'Choose_a_card_to_put_back', 'Deck_of_Cards_copy_a_card', 'Pitch_for_heave'], true),
+                default => false,
+            }) break;
+            $param = FaBPreparedHandParamForSave($seat, substr($choice->Param, strlen($prefix)), FaBChoiceRefs($seat, 'Hand'));
+        }
+        if ($param !== null && $prefix . $param !== $choice->Param) {
+            $copy = clone $choice;
+            $copy->Param = $prefix . $param;
+            $queue[$index] = $copy;
+        }
+        break;
+    }
+    return $queue;
 }
 
 /** Known generated Prepare continuations overwrite chosen and never reuse their old refs afterward. */
@@ -1036,6 +1076,7 @@ function FaBPreparedHandChoicesForSave(array $zone,int $seat): array {
         'light_the_way_red'=>['ATTACK','MZMAYCHOOSE','Charge_your_soul','4','targets','CHARGE'],
         'spirit_of_war_red'=>['ATTACK','MZMAYCHOOSE','Charge_your_soul','7','refs','CHARGE'],
         'submerge_red'=>['ATTACK','MZCHOOSE','Put_card_fifth_from_top','1','refs','HAND'],
+        'enlightened_strike_red'=>['ATTACK','MZCHOOSE','Put_a_card_on_the_bottom_of_your_deck','3','targets','HAND'],
         'emerging_avalanche_red'=>['ACTION','MZMAYCHOOSE','Reveal_Ice_to_fuse','1','targets','Ice'],
         'force_of_nature_blue'=>['ACTION','MZMAYCHOOSE','Reveal_Earth_to_fuse','1','targets','Earth'],
     ];

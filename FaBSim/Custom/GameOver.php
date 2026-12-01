@@ -11,7 +11,8 @@
 <script>
 (function() {
   var shownWinner = 0;
-  var menu = './SharedUI/Sites/FaBSim/MainMenu.php';
+  var roguelike = <?= $fabIsRoguelike ? 'true' : 'false' ?>;
+  var menu = './SharedUI/Sites/FaBSim/' + (roguelike ? 'Roguelike.php' : 'MainMenu.php');
   function showResult() {
     var winner = Number(window.WinnerData);
     if (!(winner > 0) || typeof ShowGameOver !== 'function') return;
@@ -19,9 +20,9 @@
     var viewer = Number(input && input.value);
     var seats = String(window.SeatOrderData || '12').match(/[1-4]/g) || [];
     var spectator = !seats.includes(String(viewer));
-    var subtitle = 'Player ' + winner + ' wins · ' + (seats.length > 2 ? 'Ultimate Pit Fight' : '1v1');
+    var subtitle = 'Player ' + winner + ' wins · ' + (roguelike ? 'Roguelike' : seats.length > 2 ? 'Ultimate Pit Fight' : '1v1');
     ShowGameOver(viewer === winner, menu, '', [
-      {label: 'Return to menu', onClick: function() { window.location.href = menu; }},
+      {label: roguelike ? 'Return to run' : 'Return to menu', onClick: function() { window.location.href = menu; }},
       {label: 'Review final board', onClick: function() {
         var overlay = document.getElementById('game-over-overlay');
         if (overlay) overlay.remove();

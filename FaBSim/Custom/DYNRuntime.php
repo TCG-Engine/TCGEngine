@@ -22,7 +22,10 @@ function FaBDYNAbilityLegal(int $p,array $f,array $spec): bool {
  if($spec['timing']==='ACTION'&&FaBDYNCount($p,'IMMOBILE')&&count(FaBARCPlayed($p,true))>=1)return false;
  return true;
 }
-function FaBDYNWeaponCost(string $id): ?int {return ['lionclaw_maul'=>2,'pile_driver'=>4,'scorpio_comet_tail'=>0,'hunters_klaive'=>2,'mark_of_the_huntsman'=>2,'graphene_chelicera'=>1,'kunai_of_retribution'=>1,'obsidian_fire_vein'=>1,'star_fall'=>1,'rotwood_reaper'=>2,'beckoning_mistblade'=>2,'tiger_taming_khakkara'=>2,'ball_breaker'=>2,'high_riser'=>3,'hot_streak'=>1,'millers_grindstone'=>3,'mini_meataxe'=>2,'parry_blade'=>1,'graven_call'=>2,'bank_breaker'=>1,'banksy'=>1,'symbiosis_shot'=>0,'teklo_leveler'=>3,'teklovossen_the_mechropotent'=>3,'beaming_blade'=>2,'hell_hammer'=>2,'flail_of_agony'=>0,'decimator_great_axe'=>3,'rugged_roller'=>1,'jubeel_spellbane'=>1,'merciless_battleaxe'=>3,'quicksilver_dagger'=>1,'spiders_bite'=>2,'nerve_scalpel'=>2,'orbitoclast'=>2,'scale_peeler'=>2,'rok'=>3,'hanabi_blaster'=>0,'nitro_mechanoid'=>0][$id]??null;}
+function FaBDYNWeaponCost(string $id): ?int {
+ if(in_array($id,['rogue002','rogue005','rogue032'],true))return 0;
+ return ['lionclaw_maul'=>2,'pile_driver'=>4,'scorpio_comet_tail'=>0,'hunters_klaive'=>2,'mark_of_the_huntsman'=>2,'graphene_chelicera'=>1,'kunai_of_retribution'=>1,'obsidian_fire_vein'=>1,'star_fall'=>1,'rotwood_reaper'=>2,'beckoning_mistblade'=>2,'tiger_taming_khakkara'=>2,'ball_breaker'=>2,'high_riser'=>3,'hot_streak'=>1,'millers_grindstone'=>3,'mini_meataxe'=>2,'parry_blade'=>1,'graven_call'=>2,'bank_breaker'=>1,'banksy'=>1,'symbiosis_shot'=>0,'teklo_leveler'=>3,'teklovossen_the_mechropotent'=>3,'beaming_blade'=>2,'hell_hammer'=>2,'flail_of_agony'=>0,'decimator_great_axe'=>3,'rugged_roller'=>1,'jubeel_spellbane'=>1,'merciless_battleaxe'=>3,'quicksilver_dagger'=>1,'spiders_bite'=>2,'nerve_scalpel'=>2,'orbitoclast'=>2,'scale_peeler'=>2,'rok'=>3,'hanabi_blaster'=>0,'nitro_mechanoid'=>0][$id]??null;
+}
 function FaBDYNWeaponCanAttack(int $p,array $f): bool {
  $o=$f['object'];$cost=FaBDYNWeaponCost($o->CardID);$s=FaBGetState();if($cost===null||$f['player']!==$p||!in_array($f['zone'],['Weapons','Equipment','Hero'],true)||HasNoAbilities($o)||FaBUPRFrozen($o)||FaBUPRLocked($p))return false;
  if(!FaBHNTWeaponLegal($p)||!FaBEVOWeaponLegal($p,$o)||!FaBDTDRestrictions($p,$o,true,true))return false;

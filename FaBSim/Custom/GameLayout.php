@@ -1,22 +1,35 @@
 <?php
-$fabHomeHref = '/TCGEngine/SharedUI/Sites/FaBSim/MainMenu.php';
+$fabIsRoguelike = !empty(FaBGetState()['roguelikeRun']);
+$fabHomeHref = '/TCGEngine/SharedUI/Sites/FaBSim/' . ($fabIsRoguelike ? 'Roguelike.php' : 'MainMenu.php');
 include __DIR__ . '/GameOver.php';
 include __DIR__ . '/CombatPanel.php';
 include __DIR__ . '/Playmats.php';
 ?>
+<?php if ($fabIsRoguelike):
+    $fabRunNames = [];
+    foreach (FaBRoguelikeLegacyDecks()['encounters'] as $id => [$name]) $fabRunNames[$id] = $name;
+    foreach (FaBRoguelikeLegacyContent()['powers'] as $id => $power) $fabRunNames[$id] = $power['name'];
+    $fabRunNames += ['rogue002' => 'Tusk', 'rogue005' => 'Greater Tusk', 'rogue032' => 'Shock and Claw'];
+?>
+<script>Object.assign(window.nameData || (window.nameData = {}), <?= json_encode($fabRunNames, JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?>);</script>
+<?php endif; ?>
 <link rel="stylesheet" href="./FaBSim/Custom/IconTheme.css?v=<?= filemtime(__DIR__ . '/IconTheme.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/Interaction.css?v=<?= filemtime(__DIR__ . '/Interaction.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/Shortcuts.css?v=<?= filemtime(__DIR__ . '/Shortcuts.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/TableControls.css?v=<?= filemtime(__DIR__ . '/TableControls.css') ?>">
-<div id="fab-table">
+<div id="fab-table"<?= $fabIsRoguelike ? ' class="fab-roguelike-table"' : '' ?>>
 <nav id="fab-table-tools" aria-label="Table controls">
-  <a href="<?= $fabHomeHref ?>">Home</a>
+  <a href="<?= $fabHomeHref ?>"><?= $fabIsRoguelike ? 'Return to run' : 'Home' ?></a>
   <div id="fab-events-mount"></div>
   <button type="button" id="fab-upf-home" hidden>All opponents</button>
-  <button type="button" id="fabLayersToggle" data-fab-panel="stack" aria-controls="fabLayersWindow" aria-expanded="false">Stack <span id="fabLayersCount">0</span></button>
-  <button type="button" id="fabCombatToggle" data-fab-panel="chain" aria-controls="fab-upf-chain-panel" aria-expanded="false">Combat chain <span id="fabCombatCount">0</span></button>
-  <button type="button" data-fab-playmat-open aria-haspopup="dialog">Playmats</button>
-  <button type="button" id="bug-report-button" onclick="openBugReportModal()">Report Bug</button>
+  <button type="button" id="fab-table-menu" aria-label="Table menu" aria-controls="fab-table-options" aria-expanded="false"><span aria-hidden="true">☰</span></button>
+  <div id="fab-table-options">
+    <button type="button" id="fabLayersToggle" data-fab-panel="stack" aria-controls="fabLayersWindow" aria-expanded="false">Stack <span id="fabLayersCount">0</span></button>
+    <button type="button" id="fabCombatToggle" data-fab-panel="chain" aria-controls="fab-upf-chain-panel" aria-expanded="false">Combat chain <span id="fabCombatCount">0</span></button>
+    <button type="button" data-fab-playmat-open aria-haspopup="dialog">Playmats</button>
+    <button type="button" id="fab-undo">Undo last action</button>
+    <button type="button" id="bug-report-button" onclick="openBugReportModal()">Report Bug</button>
+  </div>
 </nav>
 <div id="fab-selection-prompt"></div>
 <p id="fab-priority-announcement" role="status"></p>
@@ -54,15 +67,15 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 /* The slot already supplies its small uppercase title. Hide the renderer's plain label. */
 .fab-zone:not(.fab-stat)>div>span>span:not([data-mzid]):not([id]){display:none}
 
-/* Hands anchor the composition; cards fan across the center without large zone boxes. */
-#myHandSlot,#theirHandSlot{left:31%;right:31%;width:auto;height:126px;padding-top:8px;border-color:transparent;background:transparent;box-shadow:none;z-index:24;pointer-events:none}
+/* Center ordinary hands and let larger hands scroll from the first card to the last. */
+#myHandSlot,#theirHandSlot{left:31%;right:31%;width:auto;height:var(--fab-hand-inset);padding:4px 4px 0;border-color:transparent;background:transparent;box-shadow:none;z-index:24;pointer-events:none}
 #myHandSlot [data-mzid],#theirHandSlot [data-mzid]{pointer-events:auto}
-#myHandSlot{bottom:-50px}#theirHandSlot{top:8px}
+#myHandSlot{bottom:0}#theirHandSlot{top:8px}
 #myHandSlot:before,#theirHandSlot:before{display:none}
 #myHandWrapper,#theirHandWrapper{width:100%;height:100%;overflow:visible!important}
 #myHand,#theirHand{color:transparent;font-size:0}
-#myHand,#theirHand{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;justify-content:center!important;gap:clamp(3px,.45vw,8px);width:100%;height:100%;overflow:visible!important}
-#myHand>[data-mzid],#theirHand>[data-mzid]{color:#f3eee5;font-size:initial}
+#myHand,#theirHand{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;justify-content:safe center!important;gap:clamp(3px,.45vw,8px);width:100%;height:100%;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin;overscroll-behavior-inline:contain;pointer-events:auto}
+#myHand>[data-mzid],#theirHand>[data-mzid]{flex:none;color:#f3eee5;font-size:initial}
 #myHandSlot img,#theirHandSlot img{width:var(--fab-hand-card)!important;height:var(--fab-hand-card)!important}
 #theirHandSlot img{filter:brightness(.72)}
 
@@ -75,6 +88,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #myEquipment>[data-mzid],#theirEquipment>[data-mzid]{position:absolute!important;margin:0!important}
 #myEquipment>[data-mzid],#theirEquipment>[data-mzid]{color:#f3eee5;font-size:initial}
 #myEquipment>[data-equipment-slot="head"]{top:0;left:0}
+#myEquipment>[data-equipment-slot="off-hand"]{top:0;left:calc(var(--fab-card-size) + 12px)}
 #myEquipment>[data-equipment-slot="chest"]{top:calc(var(--fab-card-size) + 8px);left:0}
 #myEquipment>[data-equipment-slot="arms"]{top:calc(var(--fab-card-size) + 8px);left:calc(var(--fab-card-size) + 12px)}
 #myEquipment>[data-equipment-slot="legs"]{top:calc(var(--fab-card-size)*2 + 16px);left:0}
@@ -82,6 +96,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #theirEquipment>[data-equipment-slot="chest"]{top:calc(var(--fab-card-size) + 8px);left:0}
 #theirEquipment>[data-equipment-slot="arms"]{top:calc(var(--fab-card-size) + 8px);left:calc(var(--fab-card-size) + 12px)}
 #theirEquipment>[data-equipment-slot="head"]{top:calc(var(--fab-card-size)*2 + 16px);left:0}
+#theirEquipment>[data-equipment-slot="off-hand"]{top:calc(var(--fab-card-size)*2 + 16px);left:calc(var(--fab-card-size) + 12px)}
 
 /* Hero in the middle, weapons flanking it, arsenal immediately beneath/above. */
 #myHeroSlot,#theirHeroSlot{left:calc(50% - (var(--fab-card-size) + 10px)/2);z-index:23}
@@ -161,7 +176,69 @@ body.fab-lunge-active .fab-floating-window:not([hidden]){opacity:0;visibility:hi
 }
 
 @media (max-width:599px){
-  #myActionPointsSlot{top:calc(50% + 8px);right:12px;bottom:auto}
+  :root{
+    --fab-mobile-hand-card:clamp(60px,calc((100vw - 46px) / 4),108px);
+    --fab-mobile-hand-inset:calc(var(--fab-mobile-hand-card) + 15px)
+  }
+  #fab-duel-layout{
+    --fab-pile-size:clamp(29px,min(12vw,calc((100dvh - 300px) / 8)),44px);
+    --fab-pile-step:calc(var(--fab-pile-size) + 8px);
+    --fab-side-inset:calc(var(--fab-pile-size) + 18px);
+    --fab-rail-bottom:calc(var(--fab-mobile-hand-inset) + 2px)
+  }
+  #myWeaponsSlot,#theirWeaponsSlot{
+    left:50%;transform:translateX(-50%);
+    width:min(calc(100% - 2 * var(--fab-side-inset)),calc(3 * var(--fab-card-size) + 24px));
+    z-index:23;pointer-events:none
+  }
+  :is(#myWeapons,#theirWeapons) > [data-mzid]{pointer-events:auto}
+  :is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,
+      #myBanishSlot,#theirBanishSlot,#myPitchSlot,#theirPitchSlot){
+    right:8px;width:calc(var(--fab-pile-size) + 6px);height:calc(var(--fab-pile-size) + 6px);padding:2px
+  }
+  :is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,
+      #myBanishSlot,#theirBanishSlot,#myPitchSlot,#theirPitchSlot)::before{
+    inset-inline:2px;text-align:center;font-size:7px;letter-spacing:0
+  }
+  :is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,
+      #myBanishSlot,#theirBanishSlot,#myPitchSlot,#theirPitchSlot) img{
+    width:var(--fab-pile-size)!important;height:var(--fab-pile-size)!important
+  }
+  #myBanishSlot{bottom:var(--fab-rail-bottom)}
+  #myDeckSlot{bottom:calc(var(--fab-rail-bottom) + var(--fab-pile-step))}
+  #myGraveyardSlot{bottom:calc(var(--fab-rail-bottom) + 2 * var(--fab-pile-step))}
+  #myPitchSlot{bottom:calc(var(--fab-rail-bottom) + 3 * var(--fab-pile-step))}
+  #theirGraveyardSlot{top:8px}
+  #theirDeckSlot{top:calc(8px + var(--fab-pile-step))}
+  #theirBanishSlot{top:calc(8px + 2 * var(--fab-pile-step))}
+  #theirPitchSlot{top:calc(8px + 3 * var(--fab-pile-step))}
+  #myResourcesSlot,#theirResourcesSlot{
+    right:calc(11px + (var(--fab-pile-size) - 36px) / 2);pointer-events:none
+  }
+  #myResourcesSlot{bottom:calc(var(--fab-rail-bottom) + 3 * var(--fab-pile-step) + (var(--fab-pile-size) - 30px) / 2)}
+  #theirResourcesSlot{top:calc(8px + 3 * var(--fab-pile-step) + (var(--fab-pile-size) - 30px) / 2)}
+  #theirHandSlot{left:8px;right:var(--fab-side-inset)}
+  #myHandSlot{
+    --fab-hand-card:var(--fab-mobile-hand-card);
+    left:8px;right:8px;height:var(--fab-mobile-hand-inset)
+  }
+  #myHand{--fab-mobile-hand-gap:4px;gap:var(--fab-mobile-hand-gap)}
+  /* Hidden card widgets can extend the scroll area even when the cards fit. */
+  #myHand:not(:has(> :nth-child(5 of [data-mzid]))){overflow:clip!important}
+  #myHand > [data-mzid]{
+    flex-basis:min(var(--fab-hand-card),calc((100% - 3 * var(--fab-mobile-hand-gap)) / 4));
+    min-width:0;margin:0!important
+  }
+  #myHand > [data-mzid] > a{display:block;width:100%}
+  #myHand > [data-mzid] > img,
+  #myHand > [data-mzid] > a > img:first-child{
+    display:block;box-sizing:border-box;width:100%!important;height:auto!important;aspect-ratio:1
+  }
+  :is(#myHeroSlot,#myWeaponsSlot,#myHealthSlot,#fab-my-arsenal){
+    --fab-hero-inset:max(20%,calc(var(--fab-mobile-hand-inset) + var(--fab-arsenal-size) + var(--fab-arsenal-gap)))
+  }
+  #myEquipmentSlot,#mySoulSlot{bottom:var(--fab-rail-bottom)}
+  #myActionPointsSlot{top:calc(50% + 8px);right:var(--fab-side-inset);bottom:auto}
   .fab-duel-arena{right:55%}
 }
 
@@ -170,7 +247,26 @@ body.fab-lunge-active .fab-floating-window:not([hidden]){opacity:0;visibility:hi
     --fab-card-size:clamp(34px,11vh,68px);
     --fab-hand-card:clamp(36px,12vh,76px);
   }
-  #myHandSlot{height:calc(var(--fab-hand-card) + 12px);bottom:0}
+}
+
+@media (min-width:1200px) and (min-height:820px){
+  #fab-table.fab-roguelike-table #fab-duel-layout{
+    --fab-card-size:clamp(94px,min(6.1vw,12vh),144px);
+    --fab-hand-card:calc(var(--fab-card-size) + 8px);
+    --fab-hand-inset:calc(var(--fab-hand-card) + 16px);
+    width:min(100%,clamp(1280px,150vh,1920px));margin-inline:auto
+  }
+  .fab-roguelike-table .fab-board{left:50%;right:auto;width:100vw;transform:translateX(-50%)}
+  .fab-roguelike-table #myWeaponsSlot,.fab-roguelike-table #theirWeaponsSlot{
+    left:calc(50% - var(--fab-card-size)*1.9);width:calc(var(--fab-card-size)*3.8)
+  }
+  .fab-roguelike-table .fab-duel-arena{right:max(55%,calc(50% + var(--fab-card-size)*1.9 + 8px))}
+  #fab-table.fab-roguelike-table #fab-upf-chain-panel{
+    --fab-chain-card-size:clamp(96px,min(5.8vw,11vh),132px);
+    left:50%;top:calc(50% + 20px);transform:translate(-50%,-50%)
+  }
+  .fab-roguelike-table #fab-my-arena{top:calc(50% + 100px)}
+  .fab-roguelike-table #fab-their-arena{bottom:calc(50% + 100px)}
 }
 
 @media (prefers-reduced-motion:reduce){
@@ -228,8 +324,8 @@ $fabEquipmentSlotByCardID = [];
 if (function_exists('GetAllCardIds') && function_exists('CardTypes')) {
   foreach (GetAllCardIds() as $cardID) {
     $types = CardTypes($cardID);
-    if (!is_array($types)) continue;
-    foreach (['Head', 'Chest', 'Arms', 'Legs'] as $slotName) {
+    if (!is_array($types) || !in_array('Equipment', $types, true)) continue;
+    foreach (['Head', 'Chest', 'Arms', 'Legs', 'Off-Hand'] as $slotName) {
       if (in_array($slotName, $types, true)) {
         $fabEquipmentSlotByCardID[strtolower((string)$cardID)] = strtolower($slotName);
         if (function_exists('CardPrinting_id')) {
@@ -317,6 +413,7 @@ function FaBRefreshLungeVisibility() {
 
 window.SelectionMessageSettings = {
   embedTargetId: 'fab-selection-prompt',
+  autoChooseOptionalTargets: false,
   shouldEmbed: function() {
     return window.SelectionMode?.inlineSpecs?.some(spec => /(?:Hand|Arsenal)$/.test(spec.zone));
   }
@@ -331,7 +428,10 @@ window.swuTwNormalizeSelection = function(specs) {
   return {inlineNormalized: specs.map(function(spec) {
     var match = spec.zone && spec.zone.match(/^p([1-4])(.+)$/);
     if (!match || !seats.includes(match[1])) return spec;
-    return Object.assign({}, spec, {zone: (match[1] === viewer ? 'my' : 'their') + match[2]});
+    const zone = (match[1] === viewer ? 'my' : 'their') + match[2];
+    // Temp has no board slot. The floating panels can cover weapons or hide older chain links.
+    const forcePopup = zone === 'myTemp' || /(?:Weapons|CombatChain)$/.test(zone);
+    return {...spec, zone, forcePopup};
   }), offViewSpecs: []};
 };
 window.swuTwRemapCardId = function(cardId) {

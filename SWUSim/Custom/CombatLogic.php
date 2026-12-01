@@ -4014,6 +4014,12 @@ function SWUGetValidAttackTargets(int $opponent, $attackerObj, string $arenaName
     // offered the protected seat's base and units (Discord report 2026-10-07). Ahead of the Sentinel
     // early-return, which would otherwise offer the protected seat's Sentinels.
     if ($attackerObj !== null && in_array($targetSeat ?? $opponent, _SWUCantAttackSeats($attackerObj), true)) return [];
+    // "Can't attack this phase" marker (TWI_039 Malevolence) → no valid attacks at all. Ahead of the Sentinel
+    // early-return for the same reason as the line above: left below it, an enemy Sentinel made the marked unit
+    // look like it still had a legal target, so the attackers list (client glow AND bot) offered an attack that
+    // BeginSWUAttack then refused as a no-op — the Twin Suns bot repeated it forever (P-40, 2026-11-27).
+    if ($attackerObj !== null && is_array($attackerObj->TurnEffects ?? null)
+        && in_array('CANT_ATTACK', $attackerObj->TurnEffects, true)) return [];
 
     $oppArena = GetZone($opArenaZone);
     for ($i = 0; $i < count($oppArena); $i++) {
@@ -4096,10 +4102,8 @@ function SWUGetValidAttackTargets(int $opponent, $attackerObj, string $arenaName
     // JTL_092 Scramble Fighters: tokens marked "can't attack bases for this phase".
     if ($attackerObj !== null && is_array($attackerObj->TurnEffects ?? null)
         && in_array('CANT_ATTACK_BASES', $attackerObj->TurnEffects)) $noBases = true;
-    // "Can't attack this phase" marker → no valid attacks at all (glow off). The directional
-    // CANT_ATTACK_VS variant does the same only while it names this unit's sole opponent.
-    if ($attackerObj !== null && is_array($attackerObj->TurnEffects ?? null)
-        && in_array('CANT_ATTACK', $attackerObj->TurnEffects, true)) return [];
+    // The plain CANT_ATTACK marker returns [] at the top of this function (ahead of the Sentinel early-return).
+    // The directional CANT_ATTACK_VS variant does the same only while it names this unit's sole opponent.
     if (_SWUDirectionalCantAttackBlocksAll($attackerObj)) return [];
     if (!$noBases) {
         $oppBase = GetZone("{$tp}Base");

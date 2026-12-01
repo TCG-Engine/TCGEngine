@@ -216,6 +216,57 @@ function FaBDTDPreventionChoices(int $p,int $n,array $used=[],string $type='PHYS
  if($n>=intval(GetHealth($p))&&FaBDTDCount($p,'MORLOCK'))foreach(['Hand','Arsenal'] as $z)$out=array_merge($out,FaBChoiceRefs($p,$z,['base'=>'minerva_themis']));
  return implode('&',array_unique(array_merge($out,FaBPENPreventionChoices($p,$type,$used),FaBIARShadowResistRefs($p,$source,$sourceRef))));
 }
+
+/** A previous prevention choice can destroy a card before this prompt is saved. */
+function FaBDTDPreventionChoicesForSave(array $queue, int $seat): array {
+    foreach ($queue as $index => $choice) {
+        if ($choice === null || $choice->Removed()) continue;
+        if ($choice->Tooltip !== 'Choose_damage_prevention') break;
+        if ($choice->Type === 'MZCHOOSE') {
+            $prefix = '';
+        } elseif ($choice->Type === 'MZMULTICHOOSE' && str_starts_with($choice->Param, '0|1|')) {
+            $prefix = '0|1|';
+        } else {
+            break;
+        }
+
+        $indices = [];
+        $refs = [];
+        foreach (explode('&', substr($choice->Param, strlen($prefix))) as $ref) {
+            if (!preg_match('/^p' . $seat . '(Arena|Equipment|Soul|Hand|Arsenal|CombatChain)-\d+$/D', $ref, $match)) return $queue;
+            $zone = $match[1];
+            $indices[$zone] ??= array_flip(FaBChoiceRefs($seat, $zone));
+            if (!isset($indices[$zone][$ref])) return $queue;
+            $refs[] = 'p' . $seat . $zone . '-' . $indices[$zone][$ref];
+        }
+        $param = $prefix . implode('&', $refs);
+        if ($param !== $choice->Param) {
+            $copy = clone $choice;
+            $copy->Param = $param;
+            $queue[$index] = $copy;
+        }
+        break;
+    }
+    return $queue;
+}
+
+/** Resume a bot's combat-prevention prompt saved with an obsolete slot index. */
+function FaBDTDRecoverBotCombatPrevention(int $seat, object $choice): ?string {
+    if ($choice->Type !== 'MZCHOOSE' || $choice->Tooltip !== 'Choose_damage_prevention') return null;
+    $resume = GetDecisionQueue($seat)[1] ?? null;
+    if ($resume === null) return null;
+    $parts = explode('|', $resume->Param);
+    $frameKey = FaBReactionQueuedAwaitFrame($resume);
+    if ($frameKey === null || $parts[0] !== 'radiant_forcefield_yellow:0:ResolveAbility-await'
+        || ($parts[3] ?? '') !== 'dtdChosen') return null;
+    $locals = DecisionQueueController::GetAwaitFrame($frameKey)['locals'] ?? [];
+    $source = intval($locals['dtdSource'] ?? 0);
+    if (($locals['dtdChoices'] ?? '') !== $choice->Param || intval($locals['dtdVictim'] ?? 0) !== $seat
+        || ($locals['dtdType'] ?? '') !== 'PHYSICAL' || $source < 1 || $source !== intval(FaBGetState()['attackUID'])) return null;
+    $choices = FaBDTDPreventionChoices($seat, intval($locals['dtdLeft'] ?? 0), (array)($locals['dtdUsed'] ?? []), 'PHYSICAL', $source);
+    return $choices === '' ? null : explode('&', $choices)[0];
+}
+
 function FaBDTDPreventionPay(int $p,string $r,int $n,array &$used=[],int $source=0,string $sourceRef=''): int {
  $iar=FaBIARShadowResistPay($p,$r,$source,$sourceRef);if($iar)return $iar;
  $pen=FaBPENPreventionPay($p,$r,$used);if($pen)return $pen;

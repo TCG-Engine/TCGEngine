@@ -24,10 +24,9 @@ var CARD_DETAIL_LONG_PRESS_MS = 430;
 var CARD_DETAIL_TOUCH_MOVE_TOLERANCE = 12;
 var SWUDECK_CARD_DETAIL_HOVER_MS = 240;
 var AZUKISIM_CARD_DETAIL_HOVER_MS = 400;
-// Touch preview: fraction of the viewport the full card may occupy. Desktop hover keeps its own
-// fixed 400px ceiling (see ShowDetail) — these apply only to the touch branch.
-var CARD_DETAIL_TOUCH_VIEWPORT_W = 0.92;
-var CARD_DETAIL_TOUCH_VIEWPORT_H = 0.90;
+// Fraction of the viewport a full-size preview may occupy.
+var CARD_DETAIL_VIEWPORT_W = 0.92;
+var CARD_DETAIL_VIEWPORT_H = 0.90;
 var cardDetailPersistent = false;
 // A DESKTOP preview opened by a click (the deck top-card eye, PinTopCardPeek). cardDetailPersistent is the
 // touch twin and is dismissed by touchstart, which a mouse never fires, so a click needs its own flag:
@@ -122,7 +121,10 @@ function ShowCardDetail(e, that, options) {
       var assetFolder = (typeof AssetReflectionPath === 'function' && AssetReflectionPath()) ? AssetReflectionPath() : folderPath;
       ShowDetail(e, `${window.location.origin}/TCGEngine/${assetFolder}/${subCardID}.png`, folderPath == "SWUDeck" || folderPath == "AzukiDeck" ? that : null, requestToken);
     } else {
-      ShowDetail(e, that.getElementsByTagName("IMG")[0].src, folderPath == "SWUDeck" || folderPath == "AzukiDeck" ? that : null, requestToken);
+      var image = that.querySelector("img");
+      if (!image) return;
+      var avoid = folderPath == "SWUDeck" || folderPath == "AzukiDeck" || that.hasAttribute("data-card-detail-preview");
+      ShowDetail(e, image.src, avoid ? that : null, requestToken);
     }
   }, timeOut); //(hover delay)
 }
@@ -165,8 +167,8 @@ function IsTouchPreviewEvent(e) {
 // Desktop keeps the historical fixed 400px box. Touch fits the card to the viewport instead:
 // on a 390px-wide phone the 400px ceiling renders a clipped, unreadable card. Never upscale past
 // natural size — a 449x628 asset blown up reads blurry, and there is no detail to gain.
-function ComputeCardDetailSize(naturalW, naturalH, touch) {
-  if (!touch) {
+function ComputeCardDetailSize(naturalW, naturalH, fitViewport) {
+  if (!fitViewport) {
     var maxWidth = 400;
     var maxHeight = 400;
     var width = naturalW;
@@ -185,8 +187,8 @@ function ComputeCardDetailSize(naturalW, naturalH, touch) {
     return { width: width, height: height };
   }
 
-  var availW = window.innerWidth * CARD_DETAIL_TOUCH_VIEWPORT_W;
-  var availH = window.innerHeight * CARD_DETAIL_TOUCH_VIEWPORT_H;
+  var availW = window.innerWidth * CARD_DETAIL_VIEWPORT_W;
+  var availH = window.innerHeight * CARD_DETAIL_VIEWPORT_H;
   var scale = Math.min(availW / naturalW, availH / naturalH, 1);
   return { width: Math.round(naturalW * scale), height: Math.round(naturalH * scale) };
 }
@@ -408,8 +410,8 @@ function CardDetailPairFaceSizes(imgs, s, exact) {
 // 400px ceiling — ~286.6px for SWU's 628x450 art — shrunk only for a narrow window).
 function CardDetailPairLayout(imgs, touch) {
   var stack = touch && window.innerHeight > window.innerWidth;
-  var availW = touch ? window.innerWidth * CARD_DETAIL_TOUCH_VIEWPORT_W : window.innerWidth - 10;
-  var availH = touch ? window.innerHeight * CARD_DETAIL_TOUCH_VIEWPORT_H : window.innerHeight - 10;
+  var availW = touch ? window.innerWidth * CARD_DETAIL_VIEWPORT_W : window.innerWidth - 10;
+  var availH = touch ? window.innerHeight * CARD_DETAIL_VIEWPORT_H : window.innerHeight - 10;
   var unit = CardDetailPairFaceSizes(imgs, 1, true);   // sizes per 1px of short edge, unrounded
   var w1 = stack ? Math.max(unit[0].width, unit[1].width) : unit[0].width + unit[1].width;
   var h1 = stack ? unit[0].height + unit[1].height : Math.max(unit[0].height, unit[1].height);
@@ -501,7 +503,7 @@ function ShowDetail(e, imgSource, avoidEl, requestToken, singleFace) {
     // Ignore an image load that completed after another card was entered or the pointer left.
     if (requestToken !== cardDetailRequestToken) return;
     //Original dimension: height:523px; width:375px;
-    var size = ComputeCardDetailSize(img.width, img.height, touch);
+    var size = ComputeCardDetailSize(img.width, img.height, touch || el.hasAttribute("data-fit-viewport"));
     var width = size.width;
     var height = size.height;
 
@@ -533,6 +535,7 @@ function ShowDetail(e, imgSource, avoidEl, requestToken, singleFace) {
   img.onerror = function() {
     if (requestToken !== cardDetailRequestToken) return;
     if (img.src === originalSource) return;   // already the fallback; give up
+    imgSource = originalSource;
     img.src = originalSource;
   };
   img.src = imgSource;
@@ -718,7 +721,7 @@ function FindLongPressCardDetailTarget(e) {
     return { type: "subcard", element: subcardEl };
   }
 
-  var cardEl = target.closest("a[onmouseover*='ShowCardDetail']");
+  var cardEl = target.closest("a[onmouseover*='ShowCardDetail'], [data-card-detail-preview]");
   if (cardEl) {
     return { type: "card", element: cardEl };
   }

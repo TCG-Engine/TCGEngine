@@ -196,3 +196,12 @@ GrandArchiveSim/concat/*
 !GrandArchiveSim/WebpImages/
 GrandArchiveSim/WebpImages/*
 !GrandArchiveSim/WebpImages/CardBack.webp
+# Legacy encounter cards have no generated FaBSim image entries.
+!FaBSim/concat/
+FaBSim/concat/*
+!FaBSim/concat/rogue0[0-3][0-9].webp
+!FaBSim/concat/rogue[678][01][0-9].webp
+!FaBSim/WebpImages/
+FaBSim/WebpImages/*
+!FaBSim/WebpImages/rogue0[0-3][0-9].webp
+!FaBSim/WebpImages/rogue[678][01][0-9].webp

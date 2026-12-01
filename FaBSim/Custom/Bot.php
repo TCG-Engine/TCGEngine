@@ -53,9 +53,16 @@ function FaBBotChoice(int $p,object $d): ?string {
         return implode(',',range(0,max(0,$n-1)));
     }
     if(in_array($d->Type,['MZCHOOSE','MZMAYCHOOSE'],true)){
-        $refs=[];
-        foreach(explode('&',$d->Param) as $ref){$f=FaBIdentityFromMZ($ref);if($f!==null)$refs[]=$ref;}
-        if(!$refs)return $d->Type==='MZMAYCHOOSE'?'PASS':null;
+        $resume = GetDecisionQueue($p)[1] ?? null;
+        if (FaBOUTIsEndTriggerChoice($d, $resume)) {
+            return explode('&', FaBOUTEndTargets($p))[0] ?: null;
+        }
+        $strokeChoice = $d->Type === 'MZCHOOSE' && $d->Tooltip === 'Choose_a_card_to_put_back'
+            && ($resume->Type ?? '') === 'CUSTOM'
+            && preg_match('/^stroke_of_foresight_(red|yellow|blue):0:ResolveCard-await\|/', $resume->Param) === 1;
+        $refs = FaBIsDiscardRequestDecision($p) || $strokeChoice ? FaBChoiceRefs($p, 'Hand')
+            : array_values(array_filter(explode('&', $d->Param), fn($ref) => FaBIdentityFromMZ($ref) !== null));
+        if(!$refs)return $d->Type==='MZMAYCHOOSE'?'PASS':FaBDTDRecoverBotCombatPrevention($p,$d);
         usort($refs,function($a,$b)use($p){
             $fa=FaBIdentityFromMZ($a);$fb=FaBIdentityFromMZ($b);
             $score=function($f)use($p){if($f['zone']==='Hero')return $f['player']===$p?-1000:100-intval(GetHealth($f['player']));return -FaBBotKeepValue($f['object'],$p);};
@@ -64,6 +71,17 @@ function FaBBotChoice(int $p,object $d): ?string {
     }
     return null;
 }
+
+function FaBBotSwashbucklerCanBuff(int $player, object $card, string $zone): bool {
+    $weapon = GetWeapons($player)[0] ?? null;
+    if ($weapon === null || $weapon->CardID !== 'quicksilver_dagger'
+        || !FaBWTRCanActivate($player, 'p'.$player.'Weapons-0')) return false;
+    $cost = FaBWTRAbilityCost($player, ['timing'=>'ACTION', 'cost'=>FaBDYNWeaponCost($weapon->CardID),
+        'cardID'=>$weapon->CardID, 'sourceUID'=>intval($weapon->UniqueID)]);
+    $excluded = $zone === 'Hand' ? intval($card->UniqueID) : 0;
+    return FaBAvailablePitch($player, $excluded) >= FaBCardCost($card, $player) + $cost;
+}
+
 function FaBBotAct(int $p): bool {
     $dq=new DecisionQueueController();$d=$dq->NextDecision($p);
     if($d){
@@ -73,6 +91,7 @@ function FaBBotAct(int $p): bool {
         $dq->PopDecision($p);$dq->ExecuteStaticMethods($p,$answer);return true;
     }
     $s=FaBGetState();$candidates=[];
+    $swashbuckler = !empty($s['roguelikeRun']) && (GetHero($p)[0]->CardID ?? '') === 'rogue027';
     foreach(array_merge(['Hand','Arsenal','Banish','Weapons','Equipment','Hero'],FaBSEAHero($p)?['Arena','Graveyard','CombatChain']:(FaBIsLeviaBot($p)?['CombatChain']:((FaBIsPrismBot($p)||FaBIsLexiBot($p)||FaBIsDromaiBot($p))?['Arena']:[]))) as $z)foreach(FaBChoiceRefs($p,$z) as $ref){
         $o=FaBIdentityFromMZ($ref)['object'];$keep=FaBBotKeepValue($o,$p);
         if(CanPitchCard($p,$ref))$candidates[]=[FaBIsDromaiBot($p)?FaBDromaiPitchScore($p,$o):100+intval(CardPitch($o->CardID))*5-$keep,'PITCH',$ref];
@@ -90,7 +109,12 @@ function FaBBotAct(int $p): bool {
             if(!FaBIsMaxxBot($p)&&!FaBIsUzuriBot($p)&&!FaBIsArakniBot($p)&&!FaBIsDromaiBot($p)&&!$preserveEquipment&&$remaining>0&&$defense>0&&(intval(GetHealth($p))<9||$remaining>=4||$z==='Equipment'))$candidates[]=[min($remaining,$defense)*3-$keep-($z==='Equipment'?2:0),'BLOCK',$ref];
         }
         // A chain can remain open through resolution after its defender is eliminated.
-        if(CanPlayCard($p,$ref)&&(!FaBHasType($o,'Attack')||FaBProfessorAttackTargets($p,intval($o->UniqueID)))){
+        $canPlay = CanPlayCard($p,$ref);
+        if ($canPlay && $swashbuckler && in_array(FaBWTRBase($o->CardID),
+            ['dauntless', 'ironsong_determination', 'plow_through', 'push_forward'], true)) {
+            $canPlay = FaBBotSwashbucklerCanBuff($p, $o, $z);
+        }
+        if($canPlay&&(!FaBHasType($o,'Attack')||FaBProfessorAttackTargets($p,intval($o->UniqueID)))){
             $v=$keep+2;
             if(FaBWTRIsAttackAction($o)){
                 $go=FaBAttackHasGoAgain(array_replace($s,['attacker'=>$p]),$o);
