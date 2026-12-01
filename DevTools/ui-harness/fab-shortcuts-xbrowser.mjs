@@ -48,6 +48,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit }).filte
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('http://fab-shortcuts.test/');
     const toggle = page.locator('#fab-shortcut-toggle');
+    const menu = page.getByRole('button', {name: 'Table menu'});
     const panel = page.locator('#fab-shortcut-panel');
     const hold = page.locator('#fab-shortcut-hold');
     assert.equal(await panel.isVisible(), false);
@@ -86,7 +87,10 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit }).filte
     for (const [view, width, height] of [['desktop', 1440, 1000], ['phone', 390, 844], ['landscape', 844, 390]]) {
       await page.setViewportSize({ width, height });
       await page.evaluate(() => document.body.classList.toggle('fab-upf-active', innerWidth < 900));
-      if (!(await panel.isVisible())) await toggle.click();
+      if (!(await panel.isVisible())) {
+        if (await menu.isVisible()) await menu.click();
+        await toggle.click();
+      }
       assert.equal(await toggle.evaluate(el => el.closest('#fab-table-tools') !== null), true);
       await page.waitForFunction(() => {
         const rect = document.getElementById('fab-shortcut-panel').getBoundingClientRect();
@@ -99,6 +103,10 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit }).filte
       assert.ok(autoBounds.y >= bounds.y && autoBounds.y + autoBounds.height <= bounds.y + bounds.height, `${name}/${view}: final control inaccessible`);
       await page.locator('.fab-shortcut-body').evaluate(el => { el.scrollTop = 0; });
       await page.screenshot({ path: path.join(out, `${name}-${view}.png`) });
+      if (await menu.isVisible()) {
+        await page.keyboard.press('Escape');
+        await menu.click();
+      }
       await hold.check();
       await page.screenshot({ path: path.join(out, `${name}-${view}-held.png`) });
       await hold.uncheck();
@@ -110,9 +118,12 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit }).filte
     await touch.route('http://fab-shortcuts.test/**', route => route.fulfill({ contentType: 'text/html', body: fixture }));
     const phone = await touch.newPage();
     await phone.goto('http://fab-shortcuts.test/');
-    await phone.locator('#fab-shortcut-toggle').tap();
+    const phoneMenu = phone.getByRole('button', {name: 'Table menu'});
+    await phoneMenu.tap();
     await phone.locator('.fab-shortcut-master').tap();
     assert.equal(await phone.locator('#fab-shortcut-hold').isChecked(), true);
+    await phone.locator('#fab-shortcut-toggle').tap();
+    assert.equal(await phoneMenu.getAttribute('aria-expanded'), 'false');
     const phoneBounds = await phone.locator('#fab-shortcut-panel').boundingBox();
     assert.ok(phoneBounds.x >= 0 && phoneBounds.y >= 0 && phoneBounds.x + phoneBounds.width <= 320);
     const lastControl = phone.locator('#fab-shortcut-choices input');
@@ -120,6 +131,11 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit }).filte
     assert.equal(await lastControl.isChecked(), true);
     await phone.locator('.fab-shortcut-body').evaluate(el => { el.scrollTop = 0; });
     await phone.screenshot({ path: path.join(out, `${name}-small-touch.png`) });
+    await phone.getByRole('button', {name: 'Close shortcuts'}).tap();
+    assert.equal(await phoneMenu.evaluate(el => el === document.activeElement), true);
+    await phoneMenu.tap();
+    await phone.keyboard.press('Escape');
+    assert.equal(await phoneMenu.getAttribute('aria-expanded'), 'false');
     await touch.close();
     console.log(`${name}: small-screen touch controls and scrolling passed`);
   } finally { await browser.close(); }

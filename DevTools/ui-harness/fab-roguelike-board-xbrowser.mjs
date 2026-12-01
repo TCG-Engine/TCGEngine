@@ -14,6 +14,7 @@ ${execFileSync('php', ['-r', `
     require 'FaBSim/Custom/GameLayout.php';
 `], { encoding: 'utf8' })}
 <script src="/FaBSim/Custom/CombatChainUI.js"></script>
+<script src="/FaBSim/Custom/GameUI.js"></script>
 </body></html>`;
 const pages = { '/duel': fixture(false), '/roguelike': fixture(true) };
 
@@ -49,11 +50,12 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
     const browser = await engines[name].launch();
     try {
         const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-        await page.route(`${origin}/**`, route => {
+        const respond = route => {
             const path = new URL(route.request().url()).pathname;
             return pages[path] ? route.fulfill({ contentType: 'text/html', body: pages[path] })
                 : route.fulfill({ path: resolve(root, path.slice(1)) });
-        });
+        };
+        await page.route(`${origin}/**`, respond);
         await page.goto(`${origin}/roguelike`);
         await seedBoard(page);
         let previousChainCard = 0;
@@ -141,7 +143,100 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             await popup.getByRole('img', {name: card}).click();
             assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'p2' + zone + '-0']);
         }
-        console.log(`${name}: board scaling, large hands, panel position, and card pickers passed`);
+
+        const phone = await browser.newPage({viewport: {width: 375, height: 665}, hasTouch: true});
+        await phone.route(`${origin}/**`, respond);
+        await phone.goto(`${origin}/roguelike`);
+        await seedBoard(phone);
+        await phone.evaluate(() => {
+            const cards = (zone, ids) => ids.map((card, index) =>
+                window.createCardHTML(zone, '', './FaBSim/concat', 64, [card], index)).join('');
+            const weapons = document.getElementById('myWeapons');
+            weapons.style.display = 'flex';
+            weapons.innerHTML = cards('myWeapons', ['spiders_bite', 'orbitoclast']);
+            for (const [zone, card] of Object.entries({myDeck: 'head_jab_red', myPitch: 'head_jab_blue',
+                myGraveyard: 'sink_below_red', myBanish: 'malign_red'})) {
+                document.getElementById(zone).innerHTML = cards(zone, [card]);
+            }
+            for (const card of document.querySelectorAll('#myHand > [data-mzid]')) {
+                card.style.cssText = 'position:relative;margin:1px';
+                const art = card.firstElementChild;
+                art.style.border = '1px solid transparent';
+                const link = document.createElement('a');
+                link.style.cssText = 'position:relative;display:inline-block';
+                card.append(link);
+                link.append(art);
+            }
+            const chat = document.createElement('div');
+            chat.id = 'chatWidget';
+            chat.style.position = 'fixed';
+            chat.innerHTML = '<button id="chatToggleBtn" aria-expanded="false" aria-label="Chat"></button>';
+            document.body.append(chat);
+            document.getElementById('fab-upf-chain-panel').hidden = true;
+            document.getElementById('fabCombatToggle').setAttribute('aria-expanded', 'false');
+            window.tappedZones = [];
+            document.getElementById('fab-duel-layout').addEventListener('click', event => {
+                const card = event.target.closest('[data-mzid]');
+                if (card) window.tappedZones.push(card.dataset.mzid);
+            });
+        });
+        for (const [width, height] of [[320, 568], [375, 665], [430, 760]]) {
+            await phone.setViewportSize({width, height});
+            const toolbar = phone.locator('#fab-table-tools');
+            const menu = phone.getByRole('button', {name: 'Table menu'});
+            assert.ok((await toolbar.boundingBox()).height <= 54, 'phone toolbar should fit on one row');
+            const boardBefore = await box(phone, '#fab-duel-layout');
+            await menu.tap();
+            assert.equal(await phone.getByRole('button', {name: 'Report Bug'}).isVisible(), true);
+            assert.deepEqual(await box(phone, '#fab-duel-layout'), boardBefore, 'opening the menu should not resize the board');
+            await phone.getByRole('button', {name: /Combat chain/}).tap();
+            await phone.locator('#fab-upf-chain-panel').waitFor();
+            assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+            await phone.locator('#fab-upf-chain-panel [data-fab-close]').tap();
+            const weapons = phone.locator('#myWeapons img');
+            await weapons.first().tap();
+            await weapons.last().tap();
+            await phone.locator('#myDeck img').tap();
+            assert.deepEqual(await phone.evaluate(() => window.tappedZones.slice(-3)), ['myWeapons-0', 'myWeapons-1', 'myDeck-0']);
+            const hand = phone.locator('#myHand');
+            assert.equal(await hand.evaluate(el => el.scrollWidth <= el.clientWidth), true, `four cards should fit at ${width}px`);
+            await hand.evaluate(el => {
+                const widget = document.createElement('span');
+                widget.className = 'widget-buttons';
+                widget.style.cssText = 'position:absolute;top:0;left:50%;width:100px;visibility:hidden;pointer-events:none';
+                el.lastElementChild.append(widget);
+            });
+            assert.equal(await hand.evaluate(el => {
+                el.scrollLeft = 50;
+                return getComputedStyle(el).overflowX === 'clip' && el.scrollLeft === 0;
+            }), true, 'hidden card widgets should not introduce a hand scrollbar');
+            const firstCard = await hand.locator('img').first().boundingBox();
+            assert.ok(firstCard.width >= (width === 320 ? 68 : 82), 'hand cards should use the available width');
+            const handBounds = await hand.boundingBox();
+            for (const id of ['#myBanishSlot', '#myEquipmentSlot', '#chatWidget']) {
+                const bounds = await box(phone, id);
+                assert.ok(bounds.y + bounds.height <= handBounds.y, `${id} must clear the hand`);
+            }
+            await hand.locator('img').last().tap();
+            assert.equal(await phone.evaluate(() => window.tappedZones.at(-1)), 'myHand-3');
+            await hand.locator('.widget-buttons').evaluate(el => el.remove());
+            if (width === 375 && process.env.SHOTS_DIR) {
+                await phone.screenshot({path: join(process.env.SHOTS_DIR, `fab-roguelike-phone-${name}.png`)});
+            }
+        }
+        const enlargedHand = phone.locator('#myHand');
+        await enlargedHand.evaluate(el => {
+            for (let index = 4; index < 10; index++) {
+                const card = el.firstElementChild.cloneNode(true);
+                card.dataset.mzid = 'myHand-' + index;
+                el.append(card);
+            }
+        });
+        assert.ok(await enlargedHand.evaluate(el => el.scrollWidth > el.clientWidth), 'a large hand should still scroll');
+        await enlargedHand.locator('img').last().tap();
+        assert.equal(await phone.evaluate(() => window.tappedZones.at(-1)), 'myHand-9');
+        await phone.close();
+        console.log(`${name}: mobile toolbar and weapon taps, board scaling, and card pickers passed`);
     } finally {
         await browser.close();
     }
