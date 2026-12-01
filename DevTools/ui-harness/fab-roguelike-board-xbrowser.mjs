@@ -89,8 +89,21 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await seedBoard(page);
         assert.ok(Math.abs((await panel.boundingBox()).x - moved.x) < 1, 'panel remembers manual position');
         await page.setViewportSize({ width: 800, height: 700 });
-        const clamped = await panel.boundingBox();
-        assert.ok(clamped.x >= 8 && clamped.x + clamped.width <= 793);
+        await page.waitForFunction(() => {
+            const {left, right} = document.getElementById('fab-upf-chain-panel').getBoundingClientRect();
+            return left >= 7 && right <= innerWidth - 7;
+        });
+
+        const hand = page.locator('#myHand');
+        await hand.evaluate(hand => {
+            const card = hand.firstElementChild;
+            hand.replaceChildren(...Array.from({length: 17}, () => card.cloneNode(true)));
+        });
+        assert.ok(await hand.evaluate(hand => hand.scrollWidth > hand.clientWidth && hand.scrollLeft === 0));
+        await hand.locator('img').last().scrollIntoViewIfNeeded();
+        const [lastCard, handArea] = await Promise.all([hand.locator('img').last().boundingBox(), hand.boundingBox()]);
+        assert.ok(lastCard.x >= handArea.x - 1 && lastCard.x + lastCard.width <= handArea.x + handArea.width + 1);
+        assert.ok(lastCard.y + lastCard.height <= 700);
 
         await page.evaluate(() => localStorage.clear());
         await page.setViewportSize({ width: 2560, height: 1440 });
@@ -116,7 +129,19 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.equal(await popup.locator('.mzchoose-popup-card').count(), 2);
         await popup.getByRole('img', { name: 'zap_blue' }).click();
         assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'p2Temp-1']);
-        console.log(`${name}: board scaling, panel position, and Surgical Extraction prompt passed`);
+        for (const [zone, card, tooltip] of [
+            ['Temp', 'phoenix_flame_red', 'Find_Phoenix_Flame'],
+            ['Weapons', 'dawnblade', 'Sword_may_attack_an_additional_time'],
+            ['CombatChain', 'hatchet_of_mind', 'Empower_weapon']
+        ]) {
+            await page.evaluate(({zone, card, tooltip}) => {
+                window['my' + zone + 'Data'] = card + ' 0 -';
+                window.CheckAndShowDecisionQueue([{Type: 'MZCHOOSE', Param: 'p2' + zone + '-0', Tooltip: tooltip}]);
+            }, {zone, card, tooltip});
+            await popup.getByRole('img', {name: card}).click();
+            assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'p2' + zone + '-0']);
+        }
+        console.log(`${name}: board scaling, large hands, panel position, and card pickers passed`);
     } finally {
         await browser.close();
     }

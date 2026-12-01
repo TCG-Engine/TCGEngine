@@ -74,8 +74,9 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             if (url.origin !== origin) return route.abort();
             if (url.pathname === path) return route.fulfill({ contentType: 'text/html', body: html });
             if (url.pathname.endsWith('/Roguelike/api.php')) {
-                return route.fulfill({ json: route.request().postDataJSON().action === 'status'
-                    ? { winner: 1, health: 14 } : { gameName: '123', authKey: 'test' } });
+                const request = route.request().postDataJSON();
+                return route.fulfill({ json: request.action === 'status'
+                    ? { winner: request.gameName === '998' ? 0 : 1, health: 14 } : { gameName: '123', authKey: 'test' } });
             }
             if (url.pathname === '/TCGEngine/NextTurn.php') return route.fulfill({ body: 'Match ready' });
             try {
@@ -359,6 +360,21 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.getByText(/As you enter the cave, you find a great beast/).waitFor();
         await loadRun(page, { ...run, round: 6, travel: [], battle: { opponent: 'rogue008' } });
         await page.getByText('You defeated Ira.', { exact: true }).waitFor();
+
+        await loadRun(page, { ...run, health: 12, travel: [],
+            battle: { gameName: '998', authKey: 'old', opponent: opponents[0] } });
+        await page.getByText('Restart encounter', { exact: true }).click();
+        const restartRequest = page.waitForRequest(request => request.url().endsWith('/Roguelike/api.php')
+            && request.postDataJSON()?.action === 'start');
+        await page.getByRole('button', {name: 'Start fight over'}).click();
+        const setup = (await restartRequest).postDataJSON();
+        assert.equal(setup.opponent, opponents[0]);
+        assert.equal(setup.health, 12);
+        assert.deepEqual(setup.deck, run.deck);
+        await page.waitForURL('**/NextTurn.php?*');
+        const restarted = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        assert.equal(restarted.battle.gameName, '123');
+        assert.equal(restarted.round, 0);
         console.log(`${name}: hover, keyboard and touch previews passed, along with campaign layout and choices`);
     } finally {
         await browser.close();

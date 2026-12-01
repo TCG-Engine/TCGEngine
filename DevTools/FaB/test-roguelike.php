@@ -198,3 +198,25 @@ try {
     rmdir($saveRoot);
 }
 echo "Validated opening-hand draws and the bot’s saved Ward choices.\n";
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(2);
+SetPriorityPlayer(2);
+SetTurnNumber(2);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID:'fai', Owner:1, Controller:1);
+AddHero(2, CardID:'rogue027', Owner:2, Controller:2);
+AddHealth(1, 20);
+AddHealth(2, 6);
+AddActionPoints(2, 1);
+AddWeapons(2, CardID:'quicksilver_dagger', Owner:2, Controller:2, Status:2);
+AddHand(2, CardID:'dauntless_red', Owner:2, Controller:2);
+$state = FaBGetState();
+$state['roguelikeRun'] = $runId;
+$state['botProfiles'] = [2=>'roguelike'];
+FaBSetState($state);
+checkRoguelike(FaBBotAct(2) && !empty(FaBGetState()['pendingPayment']['isWeaponAttack']),
+    'Swashbuckler played a buff when its last card was needed to pay for its weapon');
+echo "Validated the Swashbuckler bot keeps pitch for its weapon.\n";

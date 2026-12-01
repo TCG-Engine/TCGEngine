@@ -63,15 +63,15 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 /* The slot already supplies its small uppercase title. Hide the renderer's plain label. */
 .fab-zone:not(.fab-stat)>div>span>span:not([data-mzid]):not([id]){display:none}
 
-/* Hands anchor the composition; cards fan across the center without large zone boxes. */
-#myHandSlot,#theirHandSlot{left:31%;right:31%;width:auto;height:126px;padding-top:8px;border-color:transparent;background:transparent;box-shadow:none;z-index:24;pointer-events:none}
+/* Center ordinary hands and let larger hands scroll from the first card to the last. */
+#myHandSlot,#theirHandSlot{left:31%;right:31%;width:auto;height:var(--fab-hand-inset);padding:4px 4px 0;border-color:transparent;background:transparent;box-shadow:none;z-index:24;pointer-events:none}
 #myHandSlot [data-mzid],#theirHandSlot [data-mzid]{pointer-events:auto}
-#myHandSlot{bottom:-50px}#theirHandSlot{top:8px}
+#myHandSlot{bottom:0}#theirHandSlot{top:8px}
 #myHandSlot:before,#theirHandSlot:before{display:none}
 #myHandWrapper,#theirHandWrapper{width:100%;height:100%;overflow:visible!important}
 #myHand,#theirHand{color:transparent;font-size:0}
-#myHand,#theirHand{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;justify-content:center!important;gap:clamp(3px,.45vw,8px);width:100%;height:100%;overflow:visible!important}
-#myHand>[data-mzid],#theirHand>[data-mzid]{color:#f3eee5;font-size:initial}
+#myHand,#theirHand{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;justify-content:safe center!important;gap:clamp(3px,.45vw,8px);width:100%;height:100%;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin;overscroll-behavior-inline:contain;pointer-events:auto}
+#myHand>[data-mzid],#theirHand>[data-mzid]{flex:none;color:#f3eee5;font-size:initial}
 #myHandSlot img,#theirHandSlot img{width:var(--fab-hand-card)!important;height:var(--fab-hand-card)!important}
 #theirHandSlot img{filter:brightness(.72)}
 
@@ -179,7 +179,6 @@ body.fab-lunge-active .fab-floating-window:not([hidden]){opacity:0;visibility:hi
     --fab-card-size:clamp(34px,11vh,68px);
     --fab-hand-card:clamp(36px,12vh,76px);
   }
-  #myHandSlot{height:calc(var(--fab-hand-card) + 12px);bottom:0}
 }
 
 @media (min-width:1200px) and (min-height:820px){
@@ -190,8 +189,6 @@ body.fab-lunge-active .fab-floating-window:not([hidden]){opacity:0;visibility:hi
     width:min(100%,clamp(1280px,150vh,1920px));margin-inline:auto
   }
   .fab-roguelike-table .fab-board{left:50%;right:auto;width:100vw;transform:translateX(-50%)}
-  .fab-roguelike-table #myHandSlot{bottom:0}
-  .fab-roguelike-table #myHandSlot,.fab-roguelike-table #theirHandSlot{height:var(--fab-hand-inset)}
   .fab-roguelike-table #myWeaponsSlot,.fab-roguelike-table #theirWeaponsSlot{
     left:calc(50% - var(--fab-card-size)*1.9);width:calc(var(--fab-card-size)*3.8)
   }
@@ -363,8 +360,9 @@ window.swuTwNormalizeSelection = function(specs) {
     var match = spec.zone && spec.zone.match(/^p([1-4])(.+)$/);
     if (!match || !seats.includes(match[1])) return spec;
     const zone = (match[1] === viewer ? 'my' : 'their') + match[2];
-    // Duel Temp cards are sent privately to their viewer and have no board slot.
-    return zone === 'myTemp' ? {...spec, zone, forcePopup: true} : {...spec, zone};
+    // Temp has no board slot. The floating panels can cover weapons or hide older chain links.
+    const forcePopup = zone === 'myTemp' || /(?:Weapons|CombatChain)$/.test(zone);
+    return {...spec, zone, forcePopup};
   }), offViewSpecs: []};
 };
 window.swuTwRemapCardId = function(cardId) {

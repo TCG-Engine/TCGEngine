@@ -19,6 +19,27 @@ function FaBFaiReturnFlame(int $player,string $chosen): void {
     $f=FaBIdentityFromMZ($chosen);
     if($f!==null&&$f['player']===$player&&$f['zone']==='Graveyard'&&$f['object']->CardID==='phoenix_flame_red') FaBMoveUID(intval($f['object']->UniqueID),'Hand',$player);
 }
+function FaBFaiTakeFlamecallChoice(int $player, string $chosen, array $flames): void {
+    $selected = FaBIdentityFromMZ($chosen);
+    if ($selected === null || $selected['player'] !== $player || FaBWTRBase($selected['object']->CardID) !== 'phoenix_flame') return;
+    $uid = intval($selected['object']->UniqueID);
+    // Older suspended searches still refer directly to Deck.
+    $zone = $flames === [] ? 'Deck' : 'Temp';
+    if ($selected['zone'] !== $zone || ($zone === 'Temp' && !in_array($uid, $flames, true))) return;
+    FaBRevealChoices($player, $chosen);
+    FaBMoveUID($uid, 'Hand', $player);
+}
+
+function FaBFaiFinishFlamecallSearch(int $player, array $flames): void {
+    foreach ($flames as $uid) {
+        $flame = FaBFindUID($uid);
+        if ($flame !== null && $flame['player'] === $player && $flame['zone'] === 'Temp') {
+            FaBMoveUID($uid, 'Deck', $player, false);
+        }
+    }
+    FaBShuffleDeck($player);
+}
+
 function FaBFaiSetup(int $player,bool $useFlame): void {
     if($useFlame)foreach(GetDeck($player) as $obj)if(empty($obj->removed)&&$obj->CardID==='phoenix_flame_red'){FaBMoveUID(intval($obj->UniqueID),'Graveyard',$player);break;}
     DoDrawCard($player,max(1,intval(CardIntelligence(GetHero($player)[0]->CardID))),openingHand:true);

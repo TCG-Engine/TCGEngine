@@ -473,6 +473,17 @@
                 await checkBattle();
                 if (run.battle) status.textContent = 'The encounter is still in progress.';
             }, parent);
+            const retry = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = 'Restart encounter';
+            const explanation = document.createElement('p');
+            explanation.textContent = 'Start this fight over with the health and deck you brought into it.';
+            retry.append(summary, explanation);
+            button('Start fight over', async () => {
+                await checkBattle();
+                if (run.battle === battle) await startEncounter(battle.opponent);
+            }, retry);
+            view.append(retry);
         } else if (encounterPreview) {
             narrate(dialogue.combat[encounterPreview]?.intro);
             const parent = choices();

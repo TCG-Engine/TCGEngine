@@ -218,6 +218,30 @@ function FaBPrepareSnapShotAttackCode(string $code,string $cardID): string {
 }
 
 function FaBPrepareHeroCreationCode(string $code,string $cardID): string {
+ if (in_array($cardID, ['codex_of_frailty_yellow', 'codex_of_inertia_yellow'], true)
+     && str_contains($code, 'FaBOUTCodexTokens($player,')) {
+  // The player passed to a continuation may be the opponent who made the choice.
+  $code = '$codexCreator = intval($player);' . "\n" . str_replace('FaBOUTCodexTokens($player,',
+   'FaBOUTCodexTokens(intval($codexCreator ?? GetTurnPlayer()),', $code);
+ }
+ if ($cardID === 'flamecall_awakening_red' && str_contains($code, 'Find_Phoenix_Flame')
+     && str_contains($code, "FaBChoiceRefs(\$player, 'Deck', ['base'=>'phoenix_flame'])")) {
+  return <<<'FLAMECALL_ATTACK'
+if (FaBUPRRed($player, 2) && !FaBUPRBleak()) {
+    $chosen = 'PASS';
+    $deckRefs = implode('&', FaBChoiceRefs($player, 'Deck', ['base'=>'phoenix_flame']));
+    $flames = FaBARCStageRefs($player, $deckRefs);
+    $targets = FaBEVRUIDRefs($flames);
+    if ($targets !== '') {
+        $chosen = await $player.MZMayChoose($targets, "Find_Phoenix_Flame");
+    }
+    if ($chosen !== 'PASS') {
+        FaBFaiTakeFlamecallChoice($player, $chosen, $flames ?? []);
+    }
+    FaBFaiFinishFlamecallSearch($player, $flames ?? []);
+}
+FLAMECALL_ATTACK;
+ }
  $code=FaBPrepareSurayaEarnedAttackCode($code,$cardID);
  $code=FaBPrepareEmergingEntryCode($code,$cardID);
  $code=FaBPrepareSnapShotAttackCode($code,$cardID);
