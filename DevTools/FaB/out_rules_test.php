@@ -15,7 +15,25 @@ foreach([2,4] as $p){
  // Conditional traps deal Riptide damage only when their own condition triggers.
  foreach([false,true] as $reaction){$outReset($p);GetHero($p)[0]->CardID='riptide';$a=$attack(1,'head_jab_red',$p);if($reaction)FaBOUTReactionPlayed(1,true);$trap=AddCombatChain($p,CardID:'bloodrot_trap_red',Role:'DEFENSE_REACTION',ChainLink:1,Owner:$p,Controller:$p);$before=GetHealth(1);OnDefended($p,$ref($trap),$p);$drain();$check(GetHealth(1)===$before-($reaction?1:0)&&count(FaBMONArena(1,'bloodrot_pox'))===($reaction?1:0),'Bloodrot Trap/Riptide condition incorrect.');}
  $outReset($p);GetHero($p)[0]->CardID='riptide';AddHand($p,CardID:'infect_red');$o=AddStack(CardID:'come_to_fight_red',Controller:$p);FaBOUTPlayed($p,$o,'Hand');$check(GetDecisionQueue($p)[0]->Type==='MZMAYCHOOSE','Riptide did not offer arsenal load.');$answer($p,FaBChoiceRefs($p,'Hand')[0]);$check(count(FaBChoiceRefs($p,'Arsenal'))===1&&intval(GetArsenal($p)[0]->FaceDown)===1,'Riptide arsenal not face down.');
- foreach(['codex_of_bloodrot_yellow','codex_of_frailty_yellow','codex_of_inertia_yellow'] as $id){$outReset($p);foreach(FaBLiveSeats() as $seat){AddArsenal($seat,CardID:'head_jab_blue');AddHand($seat,CardID:'head_jab_red');AddGraveyard($seat,CardID:'infect_red');AddDeck($seat,CardID:'wither_red');}$macro($p,$id);$drain();foreach(FaBLiveSeats() as $seat)$check(count(FaBChoiceRefs($seat,'Arsenal'))===2,'Codex failed to put a card into an occupied arsenal for seat '.$seat);$check(count(FaBMONArena($p,'ponder'))===1,'Codex did not give caster Ponder.');$token=['codex_of_bloodrot_yellow'=>'bloodrot_pox','codex_of_frailty_yellow'=>'frailty','codex_of_inertia_yellow'=>'inertia'][$id];foreach(FaBOpponents($p) as $seat)$check(count(FaBMONArena($seat,$token))===1,'Codex missed opponent token.');}
+ foreach (['codex_of_bloodrot_yellow'=>'bloodrot_pox', 'codex_of_frailty_yellow'=>'frailty',
+           'codex_of_inertia_yellow'=>'inertia'] as $id => $token) {
+    $outReset($p);
+    AddArsenal($p, CardID:'head_jab_blue');
+    foreach (FaBLiveSeats() as $seat) {
+        AddHand($seat, CardID:'head_jab_red');
+        AddGraveyard($seat, CardID:'infect_red');
+        AddDeck($seat, CardID:'wither_red');
+    }
+    $macro($p, $id);
+    $drain();
+    $check(FaBHandCount($p) === 1 && GetArsenal($p)[0]->CardID === 'head_jab_blue'
+        && count(FaBChoiceRefs($p, 'Arsenal')) === 1, 'Codex changed the caster’s full arsenal or hand.');
+    $check(count(FaBMONArena($p, 'ponder')) === 1, 'Codex did not give caster Ponder.');
+    foreach (FaBOpponents($p) as $seat) {
+        $check(count(FaBChoiceRefs($seat, 'Arsenal')) === 1, 'Codex did not load an empty arsenal.');
+        $check(count(FaBMONArena($seat, $token)) === 1, 'Codex missed opponent token.');
+    }
+ }
  // The active player chooses the order of Inertia and Ponder at end phase.
  foreach(['inertia','ponder'] as $first){$outReset($p);FaBOUTToken($p,'inertia');FaBOUTToken($p,'ponder');AddHand($p,CardID:'infect_red');AddDeck($p,CardID:'zap_blue');FaBRunSourceMacro('EndTurn',$p,'bloodrot_pox',[]);$answer($p,FaBMONArena($p,$first)[0]);$drain();$check(FaBHandCount($p)===($first==='inertia'?1:0),'Inertia/Ponder ordering was ignored.');}
  $outReset($p);FaBOUTToken($p,'bloodrot_pox');FaBRunSourceMacro('EndTurn',$p,'bloodrot_pox',[]);$drain();$check(GetHealth($p)===28&&!FaBMONArena($p,'bloodrot_pox'),'Unpaid Bloodrot failed.');

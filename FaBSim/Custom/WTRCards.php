@@ -407,6 +407,7 @@ function FaBDTDPreparePitchChoicesForSave(array $zone, int $seat): array {
 
 function EngineRemapZoneForSave(array $zone, string $zoneName, int $seat): array {
     if ($zoneName !== 'DecisionQueue' || $seat < 1) return $zone;
+    $zone = FaBRemapPositionalChoicesForSave($zone);
     $zone = FaBCRULungingChoicesForSave($zone, $seat);
     $zone = FaBDeclaredReactionChoicesForSave($zone, $seat);
     $zone = FaBWTRPlainBarrierPitchChoicesForSave($zone, $seat);

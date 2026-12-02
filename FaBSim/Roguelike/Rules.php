@@ -3,6 +3,60 @@
 require_once __DIR__ . '/Content.php';
 require_once __DIR__ . '/Powers.php';
 
+const FAB_ROGUELIKE_DRAW = 5; // FaBSim uses seat IDs 1–4 for winners.
+
+function FaBRoguelikeStalemate(array $state): bool {
+    if (empty($state['roguelikeRun']) || $state['window'] !== 'ACTION' || $state['combatOpen']
+        || $state['pendingPayment'] !== null || !empty($state['nextTurnEffects'])
+        || FaBStackTop() !== null || FaBHasPendingDecision()) return false;
+
+    if (FaBRoguelikeRangerStalemate()) return true;
+    foreach (FaBLiveSeats() as $seat) {
+        if (intval(GetResources($seat)) > 0 || intval(GetChi($seat)) > 0 || FaBWTREffects($seat)) return false;
+        foreach (['Hand', 'Deck', 'Arsenal', 'Pitch', 'Banish', 'Soul', 'Temp', 'Inventory'] as $zone) {
+            if (FaBChoiceRefs($seat, $zone)) return false;
+        }
+        // Prove exhaustion only for sources whose remaining abilities are known
+        // to need cards or resources. Other sources may make next turn playable.
+        foreach (['Hero' => ['fai', 'rogue014'], 'Weapons' => ['searing_emberblade'],
+            'Equipment' => ['ironrot_plate'], 'Arena' => ['rogue606']] as $zone => $inertCards) {
+            foreach (FaBChoiceRefs($seat, $zone) as $ref) {
+                if (!in_array(FaBIdentityFromMZ($ref)['object']->CardID, $inertCards, true)) return false;
+            }
+        }
+    }
+    return true;
+}
+
+function FaBRoguelikeRangerStalemate(): bool {
+    if ((GetHero(1)[0]->CardID ?? '') !== 'lexi' || FaBRoguelikeHero(2) !== 'rogue016') return false;
+    $arsenal = FaBChoiceRefs(1, 'Arsenal');
+    if (count($arsenal) !== 1 || !FaBHasType(FaBIdentityFromMZ($arsenal[0])['object'], 'Defense Reaction')
+        || FaBELEArsenalSpace(1)) return false;
+
+    $support = ['weave_lightning', 'over_flex', 'read_the_glide_path', 'electrify', 'lightning_press',
+        'release_the_tension', 'take_aim'];
+    foreach ([1, 2] as $seat) {
+        $permanents = ['Weapons' => [$seat === 1 ? 'voltaire_strike_twice' : 'red_liner'],
+            'Equipment' => ['ironrot_plate'], 'Arena' => ['rogue705']];
+        foreach ($permanents as $zone => $inertCards) {
+            foreach (FaBChoiceRefs($seat, $zone) as $ref) {
+                if (!in_array(FaBIdentityFromMZ($ref)['object']->CardID, $inertCards, true)) return false;
+            }
+        }
+        $zones = ['Hand', 'Deck', 'Pitch', 'Banish', 'Soul', 'Temp', 'Inventory'];
+        if ($seat === 2) $zones[] = 'Arsenal';
+        foreach ($zones as $zone) {
+            foreach (FaBChoiceRefs($seat, $zone) as $ref) {
+                $card = FaBIdentityFromMZ($ref)['object'];
+                if ($seat === 1 && $zone !== 'Banish' && FaBHasType($card, 'Arrow')) continue;
+                if (!in_array(FaBWTRBase($card->CardID), $support, true)) return false;
+            }
+        }
+    }
+    return true;
+}
+
 // Encounter-only card definitions live outside the constructed deck catalog.
 function FaBRoguelikeRegisterCards(): void {
     global $nameData, $typesData, $healthData, $intelligenceData, $powerData, $rarityData;

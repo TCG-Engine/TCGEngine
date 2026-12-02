@@ -274,6 +274,24 @@ FLAMECALL_ATTACK;
  $code=FaBPrepareEbbingFragmentCode($code,$cardID);
  $code=FaBPrepareGenisFrosthavenOwnerCode($code,$cardID);
  $code=FaBPrepareAssemblyItemEntryCode($code,$cardID);
+ if ($cardID === 'surface_shaking_blue') {
+  $code = str_replace(
+   ['$n = count(FaBUPRUIDs($chosen));', 'FaBUPRBottom($chosen);'],
+   ['$n = FaBUPRBottomHand($seaPlayer, $chosen);', ''], $code);
+ }
+ if ($cardID === 'mask_of_the_pouncing_lynx') {
+  $code = str_replace(
+   ['FaBEVRSmallDeck($player)', "FaBMoveChoice(\$player, \$chosen, 'Deck', 'Banish')", 'FaBShuffleDeck($player);'],
+   ['FaBEVRStageSmallDeck($player)', "FaBMoveChoice(\$player, \$chosen, 'Temp', 'Banish')",
+    'FaBFinishSearch($player);'], $code);
+ }
+ if (in_array($cardID, ['codex_of_bloodrot_yellow', 'codex_of_frailty_yellow', 'codex_of_inertia_yellow'], true)) {
+  $code = str_replace('if (FaBSeatIsLive($seat)) {',
+      'if (FaBSeatIsLive($seat) && FaBELEArsenalSpace($seat)) {', $code);
+ }
+ if ($cardID === 'arknight_shard_blue' && str_contains($code, 'FaBARCCreateRunes($player, 1);')) {
+  $code = 'FaBARCQueueArknightShard($player, FaBPENUID($mzID));';
+ }
  // Local, idempotent corrections run before the hero-only preprocessing below.
  // Boulderhold applies to the next Guardian attack action from any legal play zone.
  // Keep the shared Arsenal-only consumer for other cards and remote authored data intact.

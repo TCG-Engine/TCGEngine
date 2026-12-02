@@ -219,7 +219,7 @@ function FaBDeclaredReactionChoicesForSave(array $zone, int $player): array {
     return $zone;
 }
 
-/** Stable rendered references for a player's currently live objects. */
+/** Positional references for a player's currently live objects. */
 function FaBChoiceRefs(int $player, string $zone, array $filter = []): array {
     $refs = [];
     foreach (FaBZoneGet($zone, $player) as $index => $obj) {
@@ -239,6 +239,61 @@ function FaBChoiceRefs(int $player, string $zone, array $filter = []): array {
         $refs[] = ($zone === 'Stack' ? '' : 'p' . $player) . $zone . '-' . $index;
     }
     return $refs;
+}
+
+// Prompts can be queued while a card that just moved is still a tombstone.
+// Keep the choices aligned with the live zone during cleanup and after reload.
+function FaBRemapDecisionChoices(object $decision, callable $remap): ?string {
+    if (!in_array($decision->Tooltip, ['Put_card_fifth_from_top', 'Bottom_hand_cards',
+        'Pitch_for_equipment', 'Reload', 'Find_small_attack'], true)) return null;
+    $param = (string)$decision->Param;
+    $prefix = '';
+    if ($decision->Type === 'MZMULTICHOOSE') {
+        $parts = explode('|', $param, 3);
+        if (count($parts) !== 3) return null;
+        [$min, $max, $param] = $parts;
+        $prefix = "$min|$max|";
+    } elseif (!in_array($decision->Type, ['MZCHOOSE', 'MZMAYCHOOSE'], true)) {
+        return null;
+    }
+    $choices = array_filter(array_map($remap, explode('&', $param)), fn($ref) => $ref !== null);
+    return $prefix . implode('&', $choices);
+}
+
+function GameOnZoneElementSpliced($zoneName, $index): void {
+    foreach (FaBSeatOrder() as $seat) {
+        foreach (GetDecisionQueue($seat) as $decision) {
+            $param = FaBRemapDecisionChoices($decision, function ($ref) use ($zoneName, $index) {
+                if (!preg_match('/^(.+)-(\d+)$/D', $ref, $match) || $match[1] !== $zoneName) return $ref;
+                $slot = intval($match[2]);
+                if ($slot === $index) return null;
+                return $slot > $index ? $zoneName . '-' . ($slot - 1) : $ref;
+            });
+            if ($param !== null) $decision->Param = $param;
+        }
+    }
+}
+
+function FaBRemapPositionalChoicesForSave(array $zone): array {
+    $maps = [];
+    foreach ($zone as $index => $decision) {
+        $param = FaBRemapDecisionChoices($decision, function ($ref) use (&$maps) {
+            if (!preg_match('/^(?:(p[1-4])([A-Za-z]+)|(Stack))-(\d+)$/D', $ref, $match)) return $ref;
+            $name = $match[1] . $match[2] . $match[3];
+            if (!isset($maps[$name])) {
+                $maps[$name] = [];
+                foreach (GetZone($name) as $slot => $object) {
+                    if ($object !== null && !$object->Removed()) $maps[$name][$slot] = count($maps[$name]);
+                }
+            }
+            return isset($maps[$name][$match[4]]) ? $name . '-' . $maps[$name][$match[4]] : null;
+        });
+        if ($param !== null && $param !== $decision->Param) {
+            $zone[$index] = clone $decision;
+            $zone[$index]->Param = $param;
+        }
+    }
+    return $zone;
 }
 
 function FaBMoveChoice(int $player, string $choice, string $fromZone, string $toZone): ?object {

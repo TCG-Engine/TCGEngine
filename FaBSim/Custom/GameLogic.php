@@ -986,6 +986,7 @@ function FaBMoveStackUID(int $uid, string $toZone, int $targetPlayer, bool $anim
     if($toZone==='Graveyard'&&$source->CardID==='goldfin_harpoon_yellow')return null;
     if(($source->CardID==='hyper_driver'&&!in_array($toZone,['Arena','CombatChain'],true))||($toZone==='Graveyard'&&FaBHasKeyword($source,'Ephemeral')))return null;
     $newObj = FaBAddToZone($toZone, $targetPlayer, $source);
+    if ($newObj !== null && $toZone === 'Graveyard') $newObj->FaceDown = 0;
     if ($newObj !== null && $animate && function_exists('QueueZoneMoveAnimation')) {
         QueueZoneMoveAnimation($found['mzID'], 'p' . $targetPlayer . $toZone . '-' . intval($newObj->mzIndex ?? 0), 360, true, $uid, $uid);
     }
@@ -1969,6 +1970,9 @@ function FaBManagedVirtualResolutionClass(object $stack): string {
     if (($stack->Kind ?? '') === 'TRIGGER' && (string)$stack->CardID === 'runechant'
         && ($stack->Params['arcRunechant'] ?? false) === true
         && ($stack->SourceZone ?? '') === 'Arena' && intval($stack->SourceUniqueID ?? 0) > 0) return 'RUNECHANT_TRIGGER';
+    if (($stack->Kind ?? '') === 'TRIGGER' && (string)$stack->CardID === 'arknight_shard_blue'
+        && ($stack->Params['arcArknightShard'] ?? false) === true
+        && ($stack->SourceZone ?? '') === 'Pitch' && intval($stack->SourceUniqueID ?? 0) > 0) return 'ARKNIGHT_SHARD_TRIGGER';
     return '';
 }
 
@@ -2008,6 +2012,7 @@ function FaBResolveManagedVirtualLayer(int $controller, object $stack, array $fo
         elseif ($class === 'ROS_ABILITY') FaBROSResolveTrigger($controller, $stack);
         elseif ($class === 'ROS_EVENT') FaBResolveOwnedEventMacro($controller, $stack);
         elseif ($class === 'MON_ARCANIC_TRIGGER') FaBMONResolveArcanicTrigger($controller, $stack);
+        elseif ($class === 'ARKNIGHT_SHARD_TRIGGER') FaBARCCreateRunes($controller, 1);
         // Producer and exact target/destroy rules are owned by the Runechant repair.
         else FaBARCResolveRunechantTrigger($controller, $stack);
     } finally { $GLOBALS['fabReactionResolutionDepth'] = $depth; }
@@ -2274,9 +2279,25 @@ function FaBFinishDefendDeclaration(array $state): void {
     FaBDYNDefendGroup(intval($state['defender']));
     FaBOUTDefendGroup(intval($state['defender']),(array)$state['declaredBlockUIDs']);
     FaBDTDDefendGroup(intval($state['defender']),(array)$state['declaredBlockUIDs']);FaBHVYDefendGroup(intval($state['defender']),(array)$state['declaredBlockUIDs']);
+    $defender = intval($state['defender']);
+    $queuedPayment = false;
     foreach ((array)($state['declaredBlockUIDs'] ?? []) as $uid) {
         $found = FaBFindUID(intval($uid));
-        if ($found !== null && $found['zone'] === 'CombatChain' && $found['player']===intval($state['defender'])) OnDefended(intval($state['defender']), $found['mzID'], intval($state['defender']));
+        if ($found === null || $found['zone'] !== 'CombatChain' || $found['player'] !== $defender) continue;
+        $cardID = $found['object']->CardID;
+        if (str_starts_with($cardID, 'ironhide_') || $cardID === 'phantasmal_footsteps') {
+            // Each defense payment must finish before the next one inspects floating resources.
+            DecisionQueueController::AddDecision($defender, 'CUSTOM', 'FAB_DEFENDED_PAYMENT|' . $uid, 2, '', 1);
+            $queuedPayment = true;
+        } else {
+            OnDefended($defender, $found['mzID'], $defender);
+        }
+    }
+    $state = FaBGetState();
+    if ($queuedPayment) {
+        DecisionQueueController::SuspendAutoAdvance();
+        try { (new DecisionQueueController())->ExecuteStaticMethods($defender); }
+        finally { DecisionQueueController::ResumeAutoAdvance(); }
     }
     $state = FaBGetState();
     FaBMSTFinishBlocks();FaBROSFinishBlocks();
@@ -2287,6 +2308,13 @@ function FaBFinishDefendDeclaration(array $state): void {
     FaBSetState($state);
     SetPriorityPlayer(intval(GetTurnPlayer())); SetConsecutivePasses(0);
 }
+
+$customDQHandlers['FAB_DEFENDED_PAYMENT'] = function ($player, $parts, $lastDecision) {
+    $found = FaBFindUID(intval($parts[0] ?? 0));
+    if ($found !== null && $found['zone'] === 'CombatChain' && $found['player'] === intval($player)) {
+        OnDefended(intval($player), $found['mzID'], intval($player));
+    }
+};
 
 /** Continuous Commander bonus follows control and live, unsuppressed Arena sources. */
 function FaBControlledZombiePower(int $player, object $attack): int {
@@ -2326,7 +2354,7 @@ function FaBAttackPower(array $state): int {
     $result+=(in_array('OMN_QUICK_POWER',(array)($attack['object']->TurnEffects??[]),true)&&FaBOMNQuick($attack['object'])?1:0);
     $result+=FaBIARPower(intval($state['attacker']),$attack['object']);
     $result+=FaBSUPPower(intval($state['attacker']),$attack['object'],$result)+FaBPENPower(intval($state['attacker']),$attack['object']);
-    if (!empty($state['roguelikeRun']) && $result > $base) $result += FaBRoguelikePowerCount(intval($state['attacker']), 'rogue705');
+    if (!empty($state['roguelikeRun'])) $result += FaBRoguelikeMagnifyingGlass(intval($state['attacker']), $attack['object'], $result - $base);
     return max(0,FaBOMNFinalPower($attack['object'],FaBPENFinalPower(intval($state['attacker']),$attack['object'],$base,$result)));
 }
 
@@ -2840,6 +2868,10 @@ function FaBPassPriority(int $player, bool $automatic = false): bool {
     if ($state['window'] === 'DAMAGE') { FaBBeginResolutionStep(); return true; }
     if ($state['window'] === 'RESOLUTION') { FaBCloseCombatChain(); return true; }
     if ($state['window'] === 'ACTION') {
+        if (FaBRoguelikeStalemate($state)) {
+            SetWinner(FAB_ROGUELIKE_DRAW);
+            return true;
+        }
         $turnPlayer = intval(GetTurnPlayer());
         $state['window'] = 'END_PHASE'; FaBSetState($state); SetPriorityPlayer($turnPlayer);
         FaBDTDEndActionPermissions($turnPlayer);

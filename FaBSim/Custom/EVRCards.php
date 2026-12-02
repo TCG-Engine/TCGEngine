@@ -348,6 +348,10 @@ function FaBEVRDestroyed(int $p,object $o): void {
  }
 }
 function FaBEVRSmallDeck(int $p): string {return implode('&',array_filter(FaBChoiceRefs($p,'Deck',['attackAction'=>true]),fn($r)=>intval(CardPower(FaBIdentityFromMZ($r)['object']->CardID))<=2));}
+function FaBEVRStageSmallDeck(int $player): string {
+    if (FaBUPRBleak()) return '';
+    return FaBEVRUIDRefs(FaBARCStageRefs($player, FaBEVRSmallDeck($player)));
+}
 function FaBEVRCremate(int $p,string $name): void {foreach(FaBOpponents($p) as $seat)foreach(FaBChoiceRefs($seat,'Graveyard') as $r){$o=FaBIdentityFromMZ($r)['object'];if(strcasecmp(CardName($o->CardID),str_replace('_',' ',$name))===0||$o->CardID===$name)FaBMoveChoice($seat,$r,'Graveyard','Banish');}}
 function FaBEVRShatterTargets(): string {$s=FaBGetState();$n=max(0,FaBAttackPower($s)-FaBDefenseValue($s));return implode('&',array_filter(FaBChoiceRefs(intval($s['defender']),'CombatChain'),function($r)use($s,$n){$o=FaBIdentityFromMZ($r)['object'];return intval($o->ChainLink)===intval($s['chainLink'])&&($o->FromZone??'')==='Equipment'&&FaBCurrentDefense($o,intval($s['defender']))<$n;}));}
 function FaBEVRDrawAmount(int $p,int $n): int {if(GetCurrentPhase()==='MAIN'&&$p!==intval(GetTurnPlayer()))foreach(FaBMONArena(intval(GetTurnPlayer()),'talisman_of_tithes') as $r){if($n<=0)break;FaBMONDestroy(intval(FaBIdentityFromMZ($r)['object']->UniqueID));--$n;}return $n;}

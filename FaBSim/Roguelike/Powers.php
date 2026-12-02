@@ -131,6 +131,9 @@ function FaBRoguelikePowersPlayed(int $player, object $card, string $from): void
 
 function FaBRoguelikeAttackPower(int $player, object $attack): int {
     $points = FaBARCEffect($player, 'ROGUE_WHETSTONE') + FaBARCEffect($player, 'ROGUE_BLASMOPHET');
+    foreach (FaBLiveSeats() as $seat) {
+        if ($seat !== $player && FaBRoguelikeHero($seat) === 'rogue018') ++$points;
+    }
     $action = FaBWTRIsAttackAction($attack);
     foreach (FaBRoguelikePowerCards($player) as $power) {
         $points += match ($power->CardID) {
@@ -146,6 +149,29 @@ function FaBRoguelikeAttackPower(int $player, object $attack): int {
         };
     }
     return $points;
+}
+
+function FaBRoguelikeMagnifyingGlass(int $player, object $attack, int $netGain): int {
+    $copies = FaBRoguelikePowerCount($player, 'rogue705');
+    if (!$copies || (FaBWTRIsAttackAction($attack) && FaBCRUCount($player, 'CHOKESLAM'))) return 0;
+    // Earthlore Whetstone grants a separate +1 for each draw. Direct buffs,
+    // such as Lightning Press, each carry their own power tag on the attack.
+    $gains = FaBARCEffect($player, 'ROGUE_WHETSTONE');
+    $remaining = $netGain - $gains;
+    $suppressed = 0;
+    foreach ((array)$attack->TurnEffects as $tag) {
+        if (str_starts_with($tag, 'WTR_POWER:')) {
+            $amount = intval(substr($tag, 10));
+            $remaining -= $amount;
+            if ($amount > 0) ++$gains;
+        }
+        if (str_starts_with($tag, 'CRU_SUPPRESS_POWER:') && FaBWTRIsAttackAction($attack)
+            && FaBCRUCount($player, 'SNAG')) {
+            $remaining += intval(substr($tag, 19));
+            ++$suppressed;
+        }
+    }
+    return $copies * (max(0, $gains - $suppressed) + intval($netGain > 0 && $remaining > 0));
 }
 
 function FaBRoguelikeAttackKeywords(object $attack): int {

@@ -167,10 +167,15 @@
 
     async function checkBattle(background = false) {
         const earlierSave = saved;
-        const {winner, health} = await request('status', run.battle);
-        if (!winner || earlierSave !== saved || (background && pending)) return;
-        const won = winner === 1;
+        const {winner, health, draw} = await request('status', run.battle);
+        if ((!winner && !draw) || earlierSave !== saved || (background && pending)) return;
         const {opponent} = run.battle;
+        if (draw) {
+            update({...run, battle: null, encounterPreview: opponent});
+            status.textContent = 'The encounter ended in a stalemate. You can retry it.';
+            return;
+        }
+        const won = winner === 1;
         const cave = opponent === content.cave.id;
         const finalRound = Boolean(run.archiveFight) || run.round === activeRounds().length - 1;
         const reachedWorld = Boolean(worldContent) && won && finalRound && !run.archiveFight;
@@ -429,7 +434,7 @@
                 if (run.gold < price) throw new Error('You cannot afford this card.');
                 update({...events.take(run, card), market: {...run.market, stock: run.market.stock.filter(item => item !== card)},
                     gold: run.gold - price});
-            }, parent, power?.text, `${price} gold`);
+            }, parent, power?.text || (content.gearSlots[card] ? 'Added to inventory. Equip from your loadout before battle.' : ''), `${price} gold`);
         }
         const actions = actionRow();
         const recovery = Math.max(0, Math.min(5, content.heroes[run.hero].startHealth - run.health));

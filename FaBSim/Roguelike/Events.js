@@ -149,7 +149,7 @@
                 case 229: return [['Join the dice game', () => ({gold: Math.max(0, run.gold - roll(4, 8)), rerolls: run.rerolls + roll(0, 3)})], leave];
                 case 231: return [['Make an offering', () => grant(remove(true, false, true))]];
                 case 232: return [['Stare into the mirror', () => ({deck: [...run.deck, ...run.deck]})],
-                    ['Shatter the mirror', () => after({deck: []}, ...Array.from({length: 4}, () => reward('Majestic')))], leave];
+                    ['Shatter the mirror and replace your deck', () => after({deck: []}, ...Array.from({length: 4}, () => reward('Majestic')))], leave];
                 case 233: return [['Salvage the weapons', () => after({allWeapons: run.hero === 'dorinthea'}, ...add(legacy.special.weapon[run.hero]))],
                     ['Lay the dead to rest', () => grant(...add(['sigil_of_solace_red']))]];
                 case 234: return [['Search the library', () => grant(reward('', true), reward('', true))], ['Donate a card', () => grant(remove())], leave];

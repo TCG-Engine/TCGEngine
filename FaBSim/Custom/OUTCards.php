@@ -76,7 +76,7 @@ function FaBOUTInertiaStage(int $p): array {$uids=FaBUPRUIDs(FaBOUTHandAndArsena
 function FaBOUTCodexLoad(int $p,string $r,string $zone): bool {
  $f=FaBIdentityFromMZ($r);if(!$f||$f['player']!==$p||$f['zone']!==$zone)return false;
  if($zone==='Graveyard'&&!FaBWTRIsAttackAction($f['object']))return false;
- // Effects can put cards into occupied arsenals; the one-card limit applies to normal loading.
+ if(!FaBELEArsenalSpace($p))return false;
  $o=FaBMoveUID(intval($f['object']->UniqueID),'Arsenal',$p);if(!$o)return false;$o->FaceDown=1;return true;
 }
 function FaBOUTQuiverTargets(int $p,array $names): string {return implode('&',array_filter(FaBChoiceRefs($p,'Graveyard',['type'=>'Arrow']),fn($r)=>!array_intersect(FaBOUTNames(FaBIdentityFromMZ($r)['object']),$names)));}

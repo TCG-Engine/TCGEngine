@@ -29,6 +29,12 @@ function FaBARCCreateRunes(int $player,int $amount): void {
     FaBHVYToken($player,'runechant',$amount);
 }
 
+function FaBARCQueueArknightShard(int $player, int $sourceUID): void {
+    if ($sourceUID <= 0 || !FaBSeatIsLive($player)) return;
+    AddStack(CardID: 'arknight_shard_blue', Controller: $player, Kind: 'TRIGGER',
+        SourceZone: 'Pitch', SourceUniqueID: $sourceUID, Params: ['arcArknightShard' => true]);
+}
+
 /** UPF spell targeting is adjacent, independently of the attack's chain focus.
  * Effects explicitly targeting multiple heroes (Forked Lightning) ignore adjacency. */
 function FaBARCHeroTargets(int $player,bool $opposing=true,bool $multiple=false): string {

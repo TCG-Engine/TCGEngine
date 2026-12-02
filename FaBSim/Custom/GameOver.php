@@ -11,6 +11,7 @@
 <script>
 (function() {
   var shownWinner = 0;
+  var drawWinner = <?= FAB_ROGUELIKE_DRAW ?>;
   var roguelike = <?= $fabIsRoguelike ? 'true' : 'false' ?>;
   var menu = './SharedUI/Sites/FaBSim/' + (roguelike ? 'Roguelike.php' : 'MainMenu.php');
   function showResult() {
@@ -20,7 +21,9 @@
     var viewer = Number(input && input.value);
     var seats = String(window.SeatOrderData || '12').match(/[1-4]/g) || [];
     var spectator = !seats.includes(String(viewer));
-    var subtitle = 'Player ' + winner + ' wins · ' + (roguelike ? 'Roguelike' : seats.length > 2 ? 'Ultimate Pit Fight' : '1v1');
+    var draw = winner === drawWinner;
+    var subtitle = draw ? 'Neither player can progress the encounter.' :
+      'Player ' + winner + ' wins · ' + (roguelike ? 'Roguelike' : seats.length > 2 ? 'Ultimate Pit Fight' : '1v1');
     ShowGameOver(viewer === winner, menu, '', [
       {label: roguelike ? 'Return to run' : 'Return to menu', onClick: function() { window.location.href = menu; }},
       {label: 'Review final board', onClick: function() {
@@ -35,7 +38,7 @@
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'game-over-title');
-    if (spectator) document.getElementById('game-over-title').textContent = 'Game over';
+    if (draw || spectator) document.getElementById('game-over-title').textContent = draw ? 'Stalemate' : 'Game over';
     var buttons = overlay.querySelectorAll('button');
     if (buttons.length) buttons[0].focus();
     overlay.onkeydown = function(event) {
@@ -60,7 +63,7 @@
       if (overlay && overlay.classList.contains('fab-game-over')) overlay.remove();
       return;
     }
-    button.textContent = 'Player ' + winner + ' wins · View result';
+    button.textContent = winner === drawWinner ? 'Stalemate · View result' : 'Player ' + winner + ' wins · View result';
     if (shownWinner === winner || typeof ShowGameOver !== 'function') return;
     shownWinner = winner;
     showResult();

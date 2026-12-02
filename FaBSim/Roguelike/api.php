@@ -74,7 +74,9 @@ try {
             http_response_code(403);
             throw new InvalidArgumentException('This match does not belong to your run.');
         }
-        $result = ['winner' => intval(GetWinner()), 'health' => intval(GetHealth(1))];
+        $winner = intval(GetWinner());
+        $draw = $winner === FAB_ROGUELIKE_DRAW;
+        $result = ['winner' => $draw ? 0 : $winner, 'health' => intval(GetHealth(1)), 'draw' => $draw];
     } else {
         throw new InvalidArgumentException('Unknown encounter action.');
     }
