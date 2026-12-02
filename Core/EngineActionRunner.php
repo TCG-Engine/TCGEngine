@@ -218,14 +218,18 @@ function QueueExhaustAnimation($targetMzID, $durationMs = 120, $blocking = false
   QueueFrameAnimation($animation);
 }
 
-function QueueRestoreAnimation($targetMzID, $amount, $durationMs = 500, $blocking = true) {
-  QueueFrameAnimation([
+function QueueRestoreAnimation($targetMzID, $amount, $durationMs = 500, $blocking = true, $uniqueID = null) {
+  $animation = [
     'type' => 'RESTORE',
     'target' => strval($targetMzID),
     'amount' => intval($amount),
     'durationMs' => intval($durationMs),
     'blocking' => $blocking ? true : false,
-  ]);
+  ];
+  if ($uniqueID !== null && intval($uniqueID) > 0) {
+    $animation['uniqueID'] = intval($uniqueID);
+  }
+  QueueFrameAnimation($animation);
 }
 
 // Shield-break: a 5-frame SVG shatter that fades in over its duration, played at the broken

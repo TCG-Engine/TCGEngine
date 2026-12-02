@@ -24,6 +24,16 @@ function FaBCRUSelfTag(object $o,string $tag): void {
     if(str_starts_with($tag,'WTR_POWER:')&&intval(substr($tag,10))>0)FaBWTRTag($o,'CRU_SUPPRESS_POWER:'.intval(substr($tag,10)));
 }
 function FaBCRUSelfTagUID(int $uid,string $tag): void { $f=FaBFindUID($uid);if($f)FaBCRUSelfTag($f['object'],$tag); }
+function FaBApplyLifeGain(int $player, int $amount): int {
+    $before = intval(GetHealth($player));
+    AddHealth($player, $before + $amount);
+    $gained = intval(GetHealth($player)) - $before;
+    if ($gained > 0 && function_exists('QueueRestoreAnimation')) {
+        QueueRestoreAnimation('p' . $player . 'Hero-0', $gained, 500, true, FaBUPRHeroUID($player));
+    }
+    return $gained;
+}
+
 function FaBCRUGainLife(int $p,int $n): void {
     if(!FaBSeatIsLive($p)||$n<=0||(FaBMONCount($p,'NO_HEAL')&&$p===intval(GetTurnPlayer())&&GetCurrentPhase()==='MAIN'))return;
     foreach(FaBLiveSeats() as $v)if(FaBSEACount($v,'NO_HEAL')||FaBMPGAuras($v,'parched_terrain'))return;
@@ -31,7 +41,8 @@ function FaBCRUGainLife(int $p,int $n): void {
     if($highest)foreach(FaBLiveSeats() as $seat)foreach(FaBChoiceRefs($seat,'Weapons',['base'=>'reaping_blade']) as $ref)if(!HasNoAbilities(FaBIdentityFromMZ($ref)['object']))return;
     foreach(FaBLiveSeats() as $seat)if(FaBDTDCount($seat,'POISON')){FaBDTDClear($seat,'POISON');FaBARCLoseLife($p,$n,$seat);return;}
     if(FaBPENReplaceGain($p,$n))return;
-    AddHealth($p,intval(GetHealth($p))+$n);FaBROSLife($p,$n);
+    $gained = FaBApplyLifeGain($p, $n);
+    if ($gained > 0) FaBROSLife($p, $gained);
 }
 function FaBCRUKavdaen(): void {
     $seats=FaBLiveSeats();if(count($seats)<2)return;
@@ -49,7 +60,7 @@ function FaBCRUCoax(string $choice): void {
     foreach($seats as $p){
         if(in_array('0',$modes,true))FaBWTRCreateArena($p,'quicken');
         if(in_array('1',$modes,true))DoDrawCard($p,1);
-        if(in_array('2',$modes,true)&&$p!==$blocked)AddHealth($p,intval(GetHealth($p))+1);
+        if(in_array('2',$modes,true)&&$p!==$blocked)FaBApplyLifeGain($p,1);
     }
 }
 function FaBCRUAfterMove(int $p,object $o,string $from,string $to): void {

@@ -114,6 +114,33 @@ $check(FaBGetState()['window'] === 'ACTION', 'Combat did not return to the actio
 FaBCloseCombatChain();
 $check(FaBFindUID($attackUID)['zone'] === 'Graveyard', 'Closing combat did not move the attack to graveyard.');
 
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(1);
+SetTurnNumber(1);
+SetCurrentPhase('MAIN');
+SetPriorityPlayer(1);
+FaBSetState(FaBStateDefaults());
+foreach ([1, 2] as $seat) SetShortcutPreferencesState($seat, ['windows' => array_fill_keys(array_keys(GetShortcutWindowRegistry()), false)]);
+$healedHero = AddHero(1, CardID: 'ira_crimson_haze', Owner: 1, Controller: 1, Status: 2);
+AddHero(2, CardID: 'ira_crimson_haze', Owner: 2, Controller: 2, Status: 2);
+AddHealth(1, 10);
+AddHealth(2, 20);
+AddHand(1, 'sigil_of_solace_red');
+$frameAnimations = [];
+$check(DoPlayCard(1, 'p1Hand-0') && FaBPassPriority(2) && FaBPassPriority(1), 'Sigil of Solace did not resolve.');
+$restoreFrames = array_values(array_filter($frameAnimations, fn($frame) => $frame['type'] === 'RESTORE'));
+$check(GetHealth(1) === 13 && count($restoreFrames) === 1 && $restoreFrames[0]['amount'] === 3
+    && $restoreFrames[0]['target'] === 'p1Hero-0' && $restoreFrames[0]['uniqueID'] === intval($healedHero->UniqueID),
+    'Sigil of Solace did not animate the life gained on its hero.');
+
+$frameAnimations = [];
+AddArena(2, CardID: 'parched_terrain_red', Owner: 2, Controller: 2, Status: 2);
+FaBCRUGainLife(1, 3);
+$check(GetHealth(1) === 13 && !array_filter($frameAnimations, fn($frame) => $frame['type'] === 'RESTORE'),
+    'Prevented life gain queued a heal animation.');
+
 // With shortcuts disabled, every rules step must remain independently observable.
 InitializeGamestate();
 $playerID = 1; SetSeatOrder('12'); SetLiveSeats('12'); SetTurnPlayer(1); SetTurnNumber(1); SetCurrentPhase('MAIN'); SetPriorityPlayer(1); FaBSetState(FaBStateDefaults());
