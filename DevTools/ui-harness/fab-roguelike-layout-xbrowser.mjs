@@ -294,7 +294,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             const chooseIra = page.getByRole('button', { name: 'The bounty for Ira', exact: true });
             const chooseBack = page.getByRole('button', { name: 'Back', exact: true });
             await page.getByText(/Blackjack's Tavern is a lively space/).waitFor();
-            assert.equal(await setupCards.count(), 5);
+            assert.equal(await setupCards.count(), 6);
             await setupCards.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
             assert.deepEqual(await layoutErrors(setupCards), [], `${name} hero choices at ${width}px`);
             await chooseFai.press('Enter');
@@ -398,6 +398,26 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.getByRole('button', { name: 'Abandon this run' }).click();
         await page.getByRole('heading', { name: 'Choose a hero' }).waitFor();
         assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), null);
+
+        await page.getByRole('button', { name: 'Kano', exact: true }).click();
+        await page.getByRole('button', { name: 'The bounty for Ira', exact: true }).click();
+        const kanoBackgrounds = page.locator('.fab-run-backgrounds');
+        await kanoBackgrounds.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+        assert.deepEqual(await kanoBackgrounds.locator('img').evaluateAll(images => images.map(image => image.src.split('/').at(-1))),
+            ['crucible_of_aetherweave.webp', 'waning_moon.webp', 'krakens_aethervein.webp']);
+        await page.getByRole('button', { name: 'The Midnight Scholar', exact: true }).click();
+        await page.locator('.fab-run-image-choice').first().click();
+        const kanoRun = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        const kanoEncounter = page.waitForRequest(request => request.url().endsWith('/Roguelike/api.php'));
+        await page.locator('button.fab-run-map-marker').first().click();
+        const kanoSetup = (await kanoEncounter).postDataJSON();
+        assert.equal(kanoSetup.hero, 'kano');
+        assert.equal(kanoSetup.background, 'midnight_scholar');
+        assert.equal(kanoSetup.health, 15);
+        assert.deepEqual(kanoSetup.gear, ['waning_moon', 'ironrot_plate']);
+        assert.equal(kanoSetup.deck.length, 13);
+        assert.ok(kanoSetup.deck.includes('emeritus_scolding_blue'));
+        await page.waitForURL('**/NextTurn.php?*');
 
         await loadRun(page, null);
         await page.getByRole('button', { name: 'Arakni', exact: true }).click();
@@ -627,6 +647,15 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), activeRegionalSave);
         await page.goto(localOrigin + path);
         await page.getByRole('button', {name: 'Continue to map'}).waitFor();
+
+        await loadRun(page, null, localOrigin, '?pack-disabled');
+        await page.getByRole('heading', {name: 'Choose a hero'}).waitFor();
+        assert.equal(await page.getByRole('button', {name: 'Kano', exact: true}).count(), 0);
+        await loadRun(page, kanoRun, localOrigin, '?pack-disabled');
+        await page.getByText('This run is paused until Content Pack 1 is enabled.', {exact: true}).waitFor();
+        assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), kanoRun);
+        await page.goto(localOrigin + path);
+        await page.locator('button.fab-run-map-marker').first().waitFor();
         console.log(`${name}: hover, keyboard and touch previews passed, along with campaign layout and choices`);
     } finally {
         await browser.close();

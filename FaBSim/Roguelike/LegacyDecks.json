@@ -32,6 +32,7 @@
     "arakni": ["arakni_solitary_confinement",["prowl_red","prowl_blue","bleed_out_red","annihilate_the_armed_yellow","annihilate_the_armed_blue","sink_below_red","unmovable_yellow"]],
     "bravo": ["bravo",["disable_red","chokeslam_blue","debilitate_blue","macho_grande_blue","pummel_yellow","unmovable_blue"]],
     "dorinthea": ["dorinthea",["warriors_valor_red","driving_blade_yellow","hit_and_run_blue","second_swing_red","biting_blade_yellow","en_garde_red","wounding_blow_blue","brandish_red","cadaverous_contraband_yellow"]],
-    "lexi": ["lexi",["over_flex_yellow","read_the_glide_path_blue","fate_foreseen_red","nimblism_red"]]
+    "lexi": ["lexi",["over_flex_yellow","read_the_glide_path_blue","fate_foreseen_red","nimblism_red"]],
+    "kano": ["kano",["zap_red","zap_yellow","zap_blue","scalding_rain_red","scalding_rain_blue","voltic_bolt_red","voltic_bolt_blue","foreboding_bolt_blue"]]
   }
 }

@@ -24,7 +24,7 @@
         const [storage, key] = runStorage();
         saved = storage.getItem(key);
         run = saved ? JSON.parse(saved) : null;
-        if (run && !run.deck) {
+        if (run && !run.deck && content.heroes[run.hero]) {
             const hero = content.heroes[run.hero];
             const background = hero.backgrounds[run.background];
             const deck = [...hero.core, ...background.cards, ...run.rewards.filter(card => card !== 'skip'), ...run.purchases];
@@ -206,7 +206,7 @@
     }
 
     function contentPackPaused() {
-        return !worldContent && Boolean(run?.act || run?.world?.completed.length);
+        return !worldContent && Boolean(run?.hero === 'kano' || run?.act || run?.world?.completed.length);
     }
 
     function activeRounds() {
@@ -804,7 +804,7 @@
         }
         const header = document.createElement('div');
         header.className = 'fab-run-header';
-        showRunStats(header);
+        if (run.deck) showRunStats(header);
         if (!result) showAbandonButton(header);
         view.append(header);
         if (result) {

@@ -5,9 +5,12 @@ const {readFileSync} = require('node:fs');
 const {test} = require('node:test');
 const {runInNewContext} = require('node:vm');
 
-const catalog = execFileSync('php', ['-r',
-    "require 'FaBSim/GeneratedCode/GeneratedCardDictionaries.php'; require 'FaBSim/Roguelike/Content.php'; echo json_encode(FaBRoguelikeClientContent(), JSON_THROW_ON_ERROR);"],
-{encoding: 'utf8'});
+function loadCatalog(packEnabled) {
+    return execFileSync('php', ['-r',
+        "require 'FaBSim/GeneratedCode/GeneratedCardDictionaries.php'; require 'FaBSim/Roguelike/Content.php'; echo json_encode(FaBRoguelikeClientContent(), JSON_THROW_ON_ERROR);"],
+    {encoding: 'utf8', env: {...process.env, FAB_ROGUELIKE_CONTENT_PACK_1: packEnabled ? '1' : '0'}});
+}
+const catalog = loadCatalog(true);
 const content = JSON.parse(catalog);
 const eventScript = readFileSync('FaBSim/Roguelike/Events.js', 'utf8');
 const browser = {};
@@ -64,6 +67,48 @@ test('original shops, rarities, and deck-changing events', () => {
     assert.equal(events.take(run, 'rogue802').powers[0], 'rogue802');
     assert.equal(events.take(run, 'ironrot_helm').inventory[0], 'ironrot_helm');
     assert.equal(events.crossroads({...run, cleansed: true}).ids[0], 238);
+});
+
+test("Kano's backgrounds receive Wizard rewards and event choices", () => {
+    const hero = content.heroes.kano;
+    assert.equal(hero.startHealth, 15);
+    const wizardCards = new Set(content.legacy.pools.Class.filter(row => row.includes('Kano')).map(([card]) => card));
+    for (const [background, loadout] of Object.entries(hero.backgrounds)) {
+        const run = {...starter(), hero: 'kano', background, deck: [...hero.core, ...loadout.cards]};
+        for (const die of [0, 0.5, 0.99]) {
+            const events = createEvents(content, () => die);
+            const reward = events.offer(run, {slots: events.rewardSlots});
+            assert.equal(reward.stock.length, 4);
+            assert(reward.stock.slice(0, 3).every(card => wizardCards.has(card)), background);
+            const stock = events.market(run, 8).stock;
+            assert.equal(stock.length, 8);
+            assert(stock.slice(0, 3).every(card => wizardCards.has(card)), background);
+
+            const [ownFace, otherFace] = events.actions(run, {id: 216});
+            assert(ownFace[1]().steps.every(step => step.stock[0] === 'blazing_aether_red'));
+            assert(otherFace[1]().steps.every(step => content.cardNames[step.stock[0]]));
+            const [salvage] = events.actions(run, {id: 233});
+            const weapons = salvage[1]().steps.map(step => step.stock[0]);
+            assert(weapons.includes(loadout.gear[0]));
+            assert(weapons.every(card => content.gearSlots[card] === 'Two hands'));
+        }
+    }
+    const events = createEvents(content, () => 0.99);
+    const equipment = {slots: ['Equipment:Legendary:Legs']};
+    assert(events.offer({...starter(), hero: 'kano', background: 'tide_seer'}, equipment).stock.includes('storm_striders'));
+    assert(!events.offer(starter(), equipment).stock.includes('storm_striders'));
+});
+
+test('Content Pack 1 disabled excludes Kano and his reward and event entries', () => {
+    const base = JSON.parse(loadCatalog(false));
+    assert(!base.heroes.kano);
+    assert(!base.legacy.backgroundTags.aether_apprentice);
+    assert(!base.legacy.special.specialization.kano);
+    assert(!base.legacy.special.weapon.kano);
+    assert(!base.legacy.pools.Class.some(row => row.includes('Kano')));
+    assert(!base.legacy.pools.Equipment.some(row => row.includes('Kano')));
+    assert(!base.cardNames.blazing_aether_red);
+    assert(!base.gearSlots.storm_striders);
 });
 
 test('converts a browser save from the combat-only port', async () => {

@@ -18,6 +18,16 @@ $content = FaBRoguelikeContent();
 $runId = str_repeat('1', 32);
 $suite = 0;
 
+if (!FaBRoguelikeContentPack1Enabled()) {
+    try {
+        FaBRoguelikeEncounter(['runId' => $runId, 'hero' => 'kano', 'background' => 'aether_apprentice',
+            'opponent' => 'rogue020', 'round' => 0, 'deck' => ['zap_red'], 'gear' => [], 'powers' => [], 'health' => 15]);
+        throw new RuntimeException('Kano encounter accepted with Content Pack 1 disabled');
+    } catch (InvalidArgumentException $e) {
+        checkRoguelike($e->getMessage() === 'Invalid encounter setup.', 'Unexpected Kano encounter rejection');
+    }
+}
+
 foreach ($content['heroes'] as $hero => $heroData) {
     foreach ($heroData['rewards'] as $card) checkRoguelike(CardName($card) !== null, "Unknown reward $card");
     foreach ($heroData['backgrounds'] as $background => $backgroundData) {

@@ -7,7 +7,18 @@ function FaBRoguelikeLegacyDecks(): array {
 
 function FaBRoguelikeLegacyContent(): array {
     static $data;
-    return $data ??= json_decode(file_get_contents(__DIR__ . '/LegacyContent.json'), true, 64, JSON_THROW_ON_ERROR);
+    $data ??= json_decode(file_get_contents(__DIR__ . '/LegacyContent.json'), true, 64, JSON_THROW_ON_ERROR);
+    if (FaBRoguelikeContentPack1Enabled()) return $data;
+
+    static $base;
+    if ($base === null) {
+        $base = $data;
+        $base['backgroundTags'] = array_diff($data['backgroundTags'], ['Kano']);
+        unset($base['special']['specialization']['kano'], $base['special']['weapon']['kano']);
+        $base['pools']['Class'] = array_values(array_filter($data['pools']['Class'], fn($row) => !in_array('Kano', $row, true)));
+        $base['pools']['Equipment'] = array_values(array_filter($data['pools']['Equipment'], fn($row) => !in_array('Kano', $row, true)));
+    }
+    return $base;
 }
 
 function FaBRoguelikeContentPack1Enabled(): bool {
@@ -68,6 +79,7 @@ function FaBRoguelikeClientContent(): array {
 
 function FaBRoguelikeContent(): array {
     $source = FaBRoguelikeLegacyDecks();
+    $packEnabled = FaBRoguelikeContentPack1Enabled();
     $backgrounds = json_decode(file_get_contents(__DIR__ . '/Backgrounds.json'), true, 64, JSON_THROW_ON_ERROR);
     $rewardPools = [
         'fai' => ['ancestral_empowerment_red', 'blaze_headlong_red', 'lava_vein_loyalty_blue', 'lava_vein_loyalty_red',
@@ -80,9 +92,12 @@ function FaBRoguelikeContent(): array {
             'ironsong_response_red', 'out_for_blood_red', 'rout_red', 'slice_and_dice_red'],
         'lexi' => ['boltn_shot_red', 'buzz_bolt_yellow', 'chilling_icevein_blue', 'dazzling_crescendo_red',
             'electrify_blue', 'lightning_press_red', 'read_the_glide_path_red', 'searing_shot_red'],
+        'kano' => ['aether_flare_red', 'aether_spindle_red', 'aether_wildfire_red', 'blazing_aether_red',
+            'emeritus_scolding_blue', 'lesson_in_lava_yellow', 'sonic_boom_yellow', 'zap_blue'],
     ];
     $heroes = [];
     foreach ($source['starters'] as $id => [$hero, $cards]) {
+        if ($id === 'kano' && !$packEnabled) continue;
         $heroBackgrounds = [];
         foreach ($backgrounds[$id] as $key => [$name, $gear, $extra]) {
             $heroBackgrounds[$key] = ['name' => $name, 'gear' => $gear, 'cards' => $extra];
@@ -108,7 +123,7 @@ function FaBRoguelikeContent(): array {
     foreach ($rounds as $row) $linked += $row;
     $archive = array_diff_key($encounters, $linked);
     $world = null;
-    if (FaBRoguelikeContentPack1Enabled()) {
+    if ($packEnabled) {
         $world = FaBRoguelikeWorldData();
         foreach ($world['opponents'] as $id => $opponent) {
             $encounters[$id] = ['name' => $opponent['name'], 'health' => $opponent['health']];

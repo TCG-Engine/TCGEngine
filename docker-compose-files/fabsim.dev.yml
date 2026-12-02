@@ -13,3 +13,4 @@ services:
       XDEBUG_MODE: "${DEV_XDEBUG_MODE:-debug}"   # ./docker-start.sh --no-xdebug sets off
       XDEBUG_CONFIG: client_host=host.docker.internal client_port=9003
       DEVENV: "true"
+      FAB_ROGUELIKE_CONTENT_PACK_1: "${FAB_ROGUELIKE_CONTENT_PACK_1:-1}"

@@ -25,5 +25,10 @@
     "emperor": ["The Emperor",["spiders_bite","scale_peeler"],["cut_to_the_chase_yellow","fleece_the_frail_blue","sack_the_shifty_red","plunder_the_poor_red","rob_the_rich_yellow"]],
     "doctor": ["The Doctor",["spiders_bite","nerve_scalpel"],["prowl_yellow","infect_red","sedate_red","wither_red","back_stab_blue"]],
     "warrior": ["The Warrior",["spiders_bite","orbitoclast"],["isolate_red","malign_red","razors_edge_red","razors_edge_blue","spike_with_bloodrot_red"]]
+  },
+  "kano": {
+    "aether_apprentice": ["The Aether Apprentice",["crucible_of_aetherweave"],["aether_flare_red","aether_spindle_red","reverberate_blue","stir_the_aetherwinds_blue","zap_blue"]],
+    "midnight_scholar": ["The Midnight Scholar",["waning_moon"],["snapback_red","zap_red","cindering_foresight_blue","emeritus_scolding_blue","foreboding_bolt_blue"]],
+    "tide_seer": ["The Tide Seer",["krakens_aethervein"],["aether_spindle_red","scalding_rain_red","aether_spindle_blue","index_blue","zap_blue"]]
   }
 }

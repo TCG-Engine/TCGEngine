@@ -1,5 +1,5 @@
 {
-  "backgroundTags": {"volcai_sellsword":"Saber","lowly_solanian":"Dawnblade","fierce_warrior":"Hatchet","spiders_deserter":"Battleaxe","everfest_showman":"Anothos","reclusive_blacksmith":"TitanFist","slumbering_giant":"Sledge","ancient_ollin":"Shiver","exuberant_adventurer":"Voltaire","hired_crow":"DeathDealer","roadside_bandit":"RedLiner","rebel_organizer":"Emberblade","travelling_duo":"Kodachi","archaeologist":"Edge","emperor":"Contract","doctor":"Stealth","warrior":"Reaction"},
+  "backgroundTags": {"volcai_sellsword":"Saber","lowly_solanian":"Dawnblade","fierce_warrior":"Hatchet","spiders_deserter":"Battleaxe","everfest_showman":"Anothos","reclusive_blacksmith":"TitanFist","slumbering_giant":"Sledge","ancient_ollin":"Shiver","exuberant_adventurer":"Voltaire","hired_crow":"DeathDealer","roadside_bandit":"RedLiner","rebel_organizer":"Emberblade","travelling_duo":"Kodachi","archaeologist":"Edge","emperor":"Contract","doctor":"Stealth","warrior":"Reaction","aether_apprentice":"Kano","midnight_scholar":"Kano","tide_seer":"Kano"},
   "eventTiers": [[201,202,210,211,212,213,214,215,217,218,221,219,220,229,203,204,208],[205,216,222,223,224,225,226,227,230,231,232,233,234,235,206,7],[228,236,237]],
   "events": {
     "7": {"name":"Campfire","text":"You found a campfire. Choose what you want to do."},
@@ -78,7 +78,7 @@
     "rogue806": {"name":"Soul of Blasmophet","rarity":"Majestic","offered":true,"text":"Banish four cards from the top of your deck at the start of your turn. If your deck is now empty, your attacks gain +5 power this turn."},
     "rogue807": {"name":"Teklo's Cranium","rarity":"Majestic","offered":true,"text":"Draw a card at the start of your turn."}
   },
-  "special": {"gem":["heart_of_fyendal_blue","eye_of_ophidia_blue","grandeur_of_valahai_blue","arknight_shard_blue","blood_of_the_dracai_red","titanium_bauble_blue","cracked_bauble_yellow","cracked_bauble_yellow","cracked_bauble_yellow","cracked_bauble_yellow","cracked_bauble_yellow"],"specialization":{"dorinthea":["steelblade_supremacy_red","micro_processor_blue","teklo_core_blue","blood_on_her_hands_yellow"],"bravo":["crippling_crush_red","alpha_rampage_red","arknight_ascendancy_red","shake_down_red"],"fai":["rise_up_red","force_of_nature_blue","whirling_mist_blossom_yellow","spring_tidings_yellow"],"lexi":["light_it_up_yellow","red_in_the_ledger_red","frost_hex_blue","endless_winter_red"],"arakni":["regicide_blue","steelblade_supremacy_red","crippling_crush_red","soul_reaping_red"]},"weapon":{"dorinthea":["zephyr_needle","zephyr_needle","teklo_plasma_pistol","ravenous_meataxe","nebula_blade"],"bravo":["orbitoclast","orbitoclast","krakens_aethervein","ravenous_meataxe","dread_scythe"],"fai":["winters_wail","rosetta_thorn","spiders_bite","spiders_bite","scale_peeler","scale_peeler"],"lexi":["sandscour_greatbow","dreadbore","barbed_castaway"],"arakni":["zephyr_needle","rampart_of_the_rams_head","harmonized_kodachi"]},"fixed":["ironrot_helm","remembrance_yellow","sigil_of_solace_red","mutated_mass_blue","steelblade_supremacy_red","glistening_steelblade_yellow","singing_steelblade_yellow"]},
+  "special": {"gem":["heart_of_fyendal_blue","eye_of_ophidia_blue","grandeur_of_valahai_blue","arknight_shard_blue","blood_of_the_dracai_red","titanium_bauble_blue","cracked_bauble_yellow","cracked_bauble_yellow","cracked_bauble_yellow","cracked_bauble_yellow","cracked_bauble_yellow"],"specialization":{"dorinthea":["steelblade_supremacy_red","micro_processor_blue","teklo_core_blue","blood_on_her_hands_yellow"],"bravo":["crippling_crush_red","alpha_rampage_red","arknight_ascendancy_red","shake_down_red"],"fai":["rise_up_red","force_of_nature_blue","whirling_mist_blossom_yellow","spring_tidings_yellow"],"lexi":["light_it_up_yellow","red_in_the_ledger_red","frost_hex_blue","endless_winter_red"],"arakni":["regicide_blue","steelblade_supremacy_red","crippling_crush_red","soul_reaping_red"],"kano":["blazing_aether_red","force_of_nature_blue","frost_hex_blue","teklo_core_blue"]},"weapon":{"dorinthea":["zephyr_needle","zephyr_needle","teklo_plasma_pistol","ravenous_meataxe","nebula_blade"],"bravo":["orbitoclast","orbitoclast","krakens_aethervein","ravenous_meataxe","dread_scythe"],"fai":["winters_wail","rosetta_thorn","spiders_bite","spiders_bite","scale_peeler","scale_peeler"],"lexi":["sandscour_greatbow","dreadbore","barbed_castaway"],"arakni":["zephyr_needle","rampart_of_the_rams_head","harmonized_kodachi"],"kano":["crucible_of_aetherweave","waning_moon","krakens_aethervein"]},"fixed":["ironrot_helm","remembrance_yellow","sigil_of_solace_red","mutated_mass_blue","steelblade_supremacy_red","glistening_steelblade_yellow","singing_steelblade_yellow"]},
   "pools": {
     "Class": [
       ["crippling_crush_red","Class","Majestic","Anothos","TitanFist","Sledge"],
@@ -500,7 +500,29 @@
       ["toxicity_blue","Class","Rare","Contract","Stealth","Reaction"],
       ["virulent_touch_red","Class","Common","Contract","Stealth","Reaction"],
       ["virulent_touch_yellow","Class","Common","Contract","Stealth","Reaction"],
-      ["virulent_touch_blue","Class","Common","Contract","Stealth","Reaction"]
+      ["virulent_touch_blue","Class","Common","Contract","Stealth","Reaction"],
+      ["aether_wildfire_red","Class","Majestic","Kano"],
+      ["blazing_aether_red","Class","Majestic","Kano"],
+      ["gaze_the_ages_blue","Class","Majestic","Kano"],
+      ["lesson_in_lava_yellow","Class","Majestic","Kano"],
+      ["sonic_boom_yellow","Class","Majestic","Kano"],
+      ["aether_spindle_red","Class","Rare","Kano"],
+      ["aether_spindle_blue","Class","Rare","Kano"],
+      ["cindering_foresight_blue","Class","Rare","Kano"],
+      ["emeritus_scolding_blue","Class","Rare","Kano"],
+      ["stir_the_aetherwinds_blue","Class","Rare","Kano"],
+      ["aether_flare_red","Class","Common","Kano"],
+      ["foreboding_bolt_blue","Class","Common","Kano"],
+      ["index_blue","Class","Common","Kano"],
+      ["reverberate_blue","Class","Common","Kano"],
+      ["scalding_rain_red","Class","Common","Kano"],
+      ["scalding_rain_blue","Class","Common","Kano"],
+      ["snapback_red","Class","Common","Kano"],
+      ["voltic_bolt_red","Class","Common","Kano"],
+      ["voltic_bolt_blue","Class","Common","Kano"],
+      ["zap_red","Class","Common","Kano"],
+      ["zap_yellow","Class","Common","Kano"],
+      ["zap_blue","Class","Common","Kano"]
     ],
     "Talent": [
       ["flashfreeze_red","Talent","Majestic","Shiver","Voltaire","DeathDealer","RedLiner"],
@@ -938,7 +960,10 @@
       ["silken_gi","Generic","Common","Chest"],
       ["threadbare_tunic","Generic","Common","Chest"],
       ["fisticuffs","Generic","Common","Arms"],
-      ["fleet_foot_sandals","Generic","Common","Legs"]
+      ["fleet_foot_sandals","Generic","Common","Legs"],
+      ["spellfire_cloak","Kano","Common","Chest"],
+      ["metacarpus_node","Kano","Majestic","Arms"],
+      ["storm_striders","Kano","Legendary","Legs"]
     ]
   }
 }
