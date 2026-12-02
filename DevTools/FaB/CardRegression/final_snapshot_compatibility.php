@@ -4,6 +4,8 @@
  * initial-state assertions or noop auditing. Default runner comparison is strict.
  */
 function FaBRegressionReviewedFinalCompatibility(string $expectedRaw, string $actual, array $policy): array {
+    // Review hashes use the repository's LF snapshot bytes.
+    $expectedRaw = str_replace("\r\n", "\n", $expectedRaw);
     if (($policy['version'] ?? '') !== 'resolved-source-accounting-v1'
         || !is_string($policy['expected_raw_sha256'] ?? null)
         || !hash_equals($policy['expected_raw_sha256'], hash('sha256', $expectedRaw))

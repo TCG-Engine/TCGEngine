@@ -263,10 +263,10 @@ function FaBEVRQueueHeave(int $p): bool {
     $state = FaBGetState();
     $turn = intval(GetTurnNumber());
     if (($state['evrHeaveTurn'] ?? null) === $turn) return false;
-    $state['evrHeaveTurn'] = $turn;
-    FaBSetState($state);
     $refs = FaBMPGHeaveChoices($p);
     if ($refs === '') return false;
+    $state['evrHeaveTurn'] = $turn;
+    FaBSetState($state);
     FaBRunSourceMacro('ResolveAbility', $p, 'rubble_raiser_blue', ['mzID'=>explode('&', $refs, 2)[0]]);
     return FaBHasPendingDecision();
 }

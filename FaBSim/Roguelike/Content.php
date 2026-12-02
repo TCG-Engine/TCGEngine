@@ -10,6 +10,15 @@ function FaBRoguelikeLegacyContent(): array {
     return $data ??= json_decode(file_get_contents(__DIR__ . '/LegacyContent.json'), true, 64, JSON_THROW_ON_ERROR);
 }
 
+function FaBRoguelikeContentPack1Enabled(): bool {
+    return getenv('FAB_ROGUELIKE_CONTENT_PACK_1') === '1';
+}
+
+function FaBRoguelikeWorldData(): array {
+    static $data;
+    return $data ??= json_decode(file_get_contents(__DIR__ . '/World.json'), true, 64, JSON_THROW_ON_ERROR);
+}
+
 function FaBRoguelikeGearSlot(string $card): string {
     $types = (array)CardTypes($card);
     if (in_array('Weapon', $types, true)) return in_array('2H', $types, true) ? 'Two hands' : 'Hand';
@@ -37,6 +46,11 @@ function FaBRoguelikeClientContent(): array {
     $campaign = FaBRoguelikeContent();
     $campaign['legacy'] = FaBRoguelikeLegacyContent();
     $campaign['dialogue'] = json_decode(file_get_contents(__DIR__ . '/Dialogue.json'), true, 64, JSON_THROW_ON_ERROR);
+    if ($campaign['world'] !== null) {
+        foreach (FaBRoguelikeWorldData()['opponents'] as $id => $opponent) {
+            if (isset($opponent['dialogue'])) $campaign['dialogue']['combat'][$id] = $opponent['dialogue'];
+        }
+    }
     foreach (FaBRoguelikeAvailableCards($campaign) as $card) {
         if (!CardName($card)) continue;
         $color = CardColor($card);
@@ -85,23 +99,38 @@ function FaBRoguelikeContent(): array {
         ['rogue017' => 'Cross under cover of darkness', 'rogue015' => 'Find a different way across', 'rogue019' => 'Brave the bridge'],
         ['rogue008' => 'Approach your destination'],
     ];
-    $rounds = [];
-    foreach ($routes as $round => $choices) {
-        foreach ($choices as $id => $label) {
-            [$name, $health] = $source['encounters'][$id];
-            $rounds[$round][$id] = ['name' => $name, 'health' => $health, 'route' => $label];
-        }
-    }
+    $encounters = [];
+    foreach ($source['encounters'] as $id => [$name, $health]) $encounters[$id] = ['name' => $name, 'health' => $health];
+    $rounds = FaBRoguelikeRounds($routes, $encounters);
     $cave = ['name' => $source['encounters']['rogue025'][0], 'health' => $source['encounters']['rogue025'][1],
         'route' => 'Explore the cave'];
     $linked = ['rogue025' => true];
     foreach ($rounds as $row) $linked += $row;
-    $archive = [];
-    foreach (array_diff_key($source['encounters'], $linked) as $id => [$name, $health]) {
-        $archive[$id] = ['name' => $name, 'health' => $health];
+    $archive = array_diff_key($encounters, $linked);
+    $world = null;
+    if (FaBRoguelikeContentPack1Enabled()) {
+        $world = FaBRoguelikeWorldData();
+        foreach ($world['opponents'] as $id => $opponent) {
+            $encounters[$id] = ['name' => $opponent['name'], 'health' => $opponent['health']];
+        }
+        foreach ($world['regions'] as &$region) {
+            if (isset($region['act'])) $region['act']['rounds'] = FaBRoguelikeRounds($region['act']['rounds'], $encounters);
+        }
+        unset($region, $world['opponents']);
     }
     return ['heroes' => $heroes, 'rounds' => $rounds,
-        'marketRounds' => [3, 6], 'cave' => ['round' => 3, 'id' => 'rogue025', 'enemy' => $cave], 'archive' => $archive];
+        'marketRounds' => [3, 6], 'cave' => ['round' => 3, 'id' => 'rogue025', 'enemy' => $cave],
+        'archive' => $archive, 'world' => $world];
+}
+
+function FaBRoguelikeRounds(array $routes, array $encounters): array {
+    $rounds = [];
+    foreach ($routes as $round => $choices) {
+        foreach ($choices as $id => $choice) {
+            $rounds[$round][$id] = (is_string($choice) ? ['route' => $choice] : $choice) + $encounters[$id];
+        }
+    }
+    return $rounds;
 }
 
 function FaBRoguelikeDeck(string $hero, array $gear, array $cards): array {
@@ -124,9 +153,18 @@ function FaBRoguelikeEncounter(array $input): array {
     $hero = $content['heroes'][$input['hero']] ?? null;
     $background = $hero['backgrounds'][$input['background']] ?? null;
     $cave = $content['cave'];
-    $opponent = $input['round'] === $cave['round'] && $input['opponent'] === $cave['id'] ? $cave['enemy']
-        : ($content['rounds'][$input['round']][$input['opponent']] ?? null);
-    if ($input['round'] === 0 && $opponent === null) $opponent = $content['archive'][$input['opponent']] ?? null;
+    $act = $input['act'] ?? null;
+    $enemy = $input['opponent'];
+    $round = $input['round'];
+    if ($act !== null) {
+        if ($content['world'] === null) throw new InvalidArgumentException('Content Pack 1 is not enabled.');
+        $opponent = $content['world']['regions'][$act]['act']['rounds'][$round][$enemy] ?? null;
+        if (!isset($input['deck'], $input['gear'], $input['powers'])) throw new InvalidArgumentException('Missing run loadout.');
+    } else {
+        $opponent = $round === $cave['round'] && $enemy === $cave['id'] ? $cave['enemy']
+            : ($content['rounds'][$round][$enemy] ?? null);
+        if ($round === 0 && $opponent === null) $opponent = $content['archive'][$enemy] ?? null;
+    }
     if ($hero === null || $background === null || $opponent === null) {
         throw new InvalidArgumentException('Invalid encounter setup.');
     }
@@ -161,8 +199,16 @@ function FaBRoguelikeEncounter(array $input): array {
     }
     if ($input['health'] < 1 || $input['health'] > 99) throw new InvalidArgumentException('Invalid starting health.');
 
-    $enemy = $input['opponent'];
-    [, , , , $enemyGear, $enemyCards] = FaBRoguelikeLegacyDecks()['encounters'][$enemy];
+    $regionalOpponent = $act !== null ? (FaBRoguelikeWorldData()['opponents'][$enemy] ?? null) : null;
+    if ($regionalOpponent !== null) {
+        $enemyGear = $regionalOpponent['gear'];
+        $enemyCards = [];
+        foreach ($regionalOpponent['cards'] as $card => $count) {
+            array_push($enemyCards, ...array_fill(0, $count, $card));
+        }
+    } else {
+        [, , , , $enemyGear, $enemyCards] = FaBRoguelikeLegacyDecks()['encounters'][$enemy];
+    }
     return [
         'runId' => $input['runId'],
         'powers' => $powers,

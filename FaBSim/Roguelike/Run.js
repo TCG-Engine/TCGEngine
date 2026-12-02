@@ -2,17 +2,27 @@
     'use strict';
 
     const content = JSON.parse(document.getElementById('fab-run-content').textContent);
+    const worldContent = content.world;
     const events = window.createFaBRoguelikeEvents(content);
     const dialogue = content.dialogue;
     const view = document.getElementById('fab-run-view');
     const status = document.getElementById('fab-run-status');
     const saveKey = 'FaBSim:roguelike:v1';
+    const testSaveKey = 'FaBSim:roguelike:local-test:v1';
+    const localTools = document.getElementById('fab-run-dev-tools');
+    const devTools = localTools && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ? localTools : null;
+    let testMode = Boolean(devTools && sessionStorage.getItem(testSaveKey) !== null);
     let saved;
     let run;
     let pending = false;
 
+    function runStorage() {
+        return testMode ? [sessionStorage, testSaveKey] : [localStorage, saveKey];
+    }
+
     function readRun() {
-        saved = localStorage.getItem(saveKey);
+        const [storage, key] = runStorage();
+        saved = storage.getItem(key);
         run = saved ? JSON.parse(saved) : null;
         if (run && !run.deck) {
             const hero = content.heroes[run.hero];
@@ -27,16 +37,20 @@
                 market: run.market ? {...run.market, id: 8} : null,
                 rewardFrame: run.offers.length ? {kind: 'cards', mode: 'add', stock: run.offers.filter(id => id !== 'skip'), reroll: {slots: events.rewardSlots}} : null};
         }
+        if (worldContent && run?.result === 'won' && run.finalOpponent === 'rogue008' && !run.archiveFight && !run.world) {
+            run = {...run, result: '', world: {location: worldContent.start, completed: []}};
+        }
     }
 
     function saveRun(next) {
-        if (localStorage.getItem(saveKey) !== saved) {
+        const [storage, key] = runStorage();
+        if (storage.getItem(key) !== saved) {
             readRun();
             render();
             throw new Error('This run changed in another tab.');
         }
         const value = JSON.stringify(next);
-        localStorage.setItem(saveKey, value);
+        storage.setItem(key, value);
         saved = value;
         run = next;
     }
@@ -142,10 +156,10 @@
     }
 
     async function startEncounter(opponent) {
-        const {hero, background, round, health, deck, gear, powers} = run;
+        const {hero, background, round, health, deck, gear, powers, act} = run;
         const earlierSave = saved;
         status.textContent = 'Preparing your match…';
-        const battle = await request('start', {hero, background, round, health, deck, gear, powers, opponent});
+        const battle = await request('start', {hero, background, round, health, deck, gear, powers, opponent, act});
         if (earlierSave !== saved) throw new Error('This run changed in another tab.');
         saveRun({...run, encounterPreview: null, battle: {...battle, opponent}});
         location.assign(battleURL(battle));
@@ -158,10 +172,12 @@
         const won = winner === 1;
         const {opponent} = run.battle;
         const cave = opponent === content.cave.id;
-        const finalRound = Boolean(run.archiveFight) || run.round === content.rounds.length - 1;
+        const finalRound = Boolean(run.archiveFight) || run.round === activeRounds().length - 1;
+        const reachedWorld = Boolean(worldContent) && won && finalRound && !run.archiveFight;
+        const rewardGold = encounterInfo(opponent).gold ?? (cave || (!run.act && run.round < 3) ? 2 : 3);
         const next = {...run, battle: null, health: won ? Math.min(99, Math.max(cave ? 20 : 1, health)) : 0,
-            result: !won ? 'lost' : finalRound ? 'won' : '', finalOpponent: won && finalRound ? opponent : null,
-            gold: run.gold + (won && !finalRound ? (cave || run.round < 3 ? 2 : 3) : 0),
+            result: !won ? 'lost' : finalRound && !reachedWorld ? 'won' : '', finalOpponent: won && finalRound ? opponent : null,
+            gold: run.gold + (won && !finalRound ? rewardGold : 0),
             powers: won && health <= 5 ? run.powers.map(id => {
                 const rank = Number(id.slice(5));
                 return rank >= 611 && rank < 616 ? 'rogue' + (rank + 1) : id;
@@ -169,8 +185,33 @@
         if (won && !cave && !run.archiveFight) {
             next.routeHistory = {...run.routeHistory, [run.round]: opponent};
         }
+        if (reachedWorld) {
+            next.world = run.act
+                ? {location: run.act, completed: [...run.world.completed, run.act]}
+                : {location: worldContent.start, completed: []};
+            next.act = null;
+        }
         next.rewardFrame = won && !finalRound ? {...events.offer(next, {slots: events.rewardSlots}), cave, opponent} : null;
         update(next);
+        if (reachedWorld) document.getElementById('fab-world-heading')?.focus();
+    }
+
+    function activeAct() {
+        return worldContent?.regions[run.act]?.act;
+    }
+
+    function contentPackPaused() {
+        return !worldContent && Boolean(run?.act || run?.world?.completed.length);
+    }
+
+    function activeRounds() {
+        return activeAct()?.rounds ?? content.rounds;
+    }
+
+    function encounterInfo(id) {
+        return run.act ? activeRounds()[run.round][id]
+            : id === content.cave.id ? content.cave.enemy
+            : content.archive[id] || content.rounds[run.round][id];
     }
 
     function setupHeading(text, parent = view, tag = 'h3') {
@@ -235,16 +276,20 @@
         heading.focus();
     }
 
-    function beginRun(hero, background) {
+    function createRun(hero, background) {
         const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
         const starter = content.heroes[hero];
         const selected = starter.backgrounds[background];
         const gear = [...selected.gear, 'ironrot_plate'];
-        const next = {id, hero, background, round: 0, health: starter.startHealth,
+        return {id, hero, background, round: 0, health: starter.startHealth,
             deck: [...starter.core, ...selected.cards], gear, inventory: [...gear], powers: [], travel: [],
             rewardFrame: null, battle: null, result: '', market: null, majesticChance: 1, cleansed: false,
             archiveFight: null, gold: 3, healPrice: 1, removePrice: 1, rerolls: 2,
             route: content.rounds.map(entries => events.pick(Object.keys(entries), 2))};
+    }
+
+    function beginRun(hero, background) {
+        const next = createRun(hero, background);
         next.travel = [{...events.offer(next, {slots: ['Power', 'Power', 'Power']}), mandatory: true, openingReward: true}];
         update(next);
     }
@@ -322,8 +367,8 @@
             if (frame.cave) travel = [events.event(10)];
             else {
                 travel = [events.crossroads(next)];
-                if (content.marketRounds.includes(round)) travel.push(events.event(8));
-                if (round === content.cave.round) travel.push({kind: 'cave'});
+                if (!run.act && content.marketRounds.includes(round)) travel.push(events.event(8));
+                if (!run.act && round === content.cave.round) travel.push({kind: 'cave'});
             }
             update({...next, round, travel, rewardFrame: null});
         }, (next, rewardFrame) => update({...next, rewardFrame}));
@@ -527,9 +572,92 @@
         parent.append(door);
     }
 
+    function showWorldMap() {
+        const header = document.createElement('div');
+        header.className = 'fab-run-header';
+        showRunStats(header);
+        showAbandonButton(header);
+        view.append(header);
+        const heading = setupHeading('World of Rathe', view, 'h2');
+        heading.id = 'fab-world-heading';
+
+        const {location, completed} = run.world;
+        const regions = Object.entries(worldContent.regions);
+        const canTravel = (id, region) => Boolean(region.act) && !completed.includes(id);
+        paragraph(`Current location · ${worldContent.regions[location].name}`, 'fab-run-world-location');
+        if (run.finalOpponent) narrate(dialogue.combat[run.finalOpponent]?.victory);
+        paragraph(regions.some(([id, region]) => canTravel(id, region))
+            ? 'Choose your next destination.' : 'You’ve completed every available act.');
+
+        const map = document.createElement('div');
+        map.className = 'fab-run-world-map';
+        map.setAttribute('role', 'group');
+        map.setAttribute('aria-labelledby', heading.id);
+        view.append(map);
+        for (const [id, region] of regions) {
+            if (!region.labelBox) continue;
+            const cleared = completed.includes(id);
+            const available = canTravel(id, region);
+            const hotspot = button('', () => {
+                if (!available) {
+                    status.textContent = cleared ? `You’ve completed ${region.name}.` : `${region.name} is not yet available.`;
+                    return;
+                }
+                const route = region.act.rounds.map(row => Object.keys(row));
+                const actArrival = Boolean(region.act.intro);
+                update({...run, act: id, actArrival, world: {...run.world, location: id}, round: 0, route, routeHistory: {}, finalOpponent: null});
+                document.getElementById(actArrival ? 'fab-act-arrival-heading' : 'fab-route-heading')?.focus();
+            }, map);
+            hotspot.className = 'fab-run-world-hotspot';
+            hotspot.dataset.state = available ? 'available' : cleared ? 'completed' : 'locked';
+            hotspot.style.left = region.x + '%';
+            hotspot.style.top = region.y + '%';
+            hotspot.style.width = region.labelBox[0] + '%';
+            hotspot.style.height = region.labelBox[1] + '%';
+            hotspot.setAttribute('aria-label', available ? `Travel to ${region.name}`
+                : `${region.name}, ${cleared ? 'act completed' : 'unavailable'}`);
+        }
+        const region = worldContent.regions[location];
+        const pin = document.createElement('span');
+        pin.className = 'fab-run-world-pin';
+        if (region.labelBox) pin.classList.add('fab-run-world-pin-above-label');
+        pin.style.left = region.x + '%';
+        pin.style.top = region.y + '%';
+        pin.setAttribute('role', 'img');
+        pin.setAttribute('aria-current', 'location');
+        pin.setAttribute('aria-label', `Current location: ${region.name}`);
+        pin.textContent = '✕';
+        map.append(pin);
+    }
+
+    function showActArrival(act) {
+        const arrival = document.createElement('section');
+        arrival.className = 'fab-run-act-arrival';
+        arrival.setAttribute('aria-labelledby', 'fab-act-arrival-heading');
+        setupHeading(act.title, arrival, 'h2').id = 'fab-act-arrival-heading';
+
+        const artwork = document.createElement('img');
+        artwork.src = act.intro.image;
+        artwork.alt = act.intro.alt;
+        arrival.append(artwork);
+
+        const story = document.createElement('div');
+        story.className = 'fab-run-map-story';
+        paragraph(act.intro.text, 'fab-run-dialogue', story);
+        button('Continue to map', () => {
+            update({...run, actArrival: false});
+            document.getElementById('fab-route-heading')?.focus();
+        }, story);
+        arrival.append(story);
+        view.append(arrival);
+    }
+
     function showRouteMap() {
+        const act = activeAct();
+        const rounds = activeRounds();
         const map = document.createElement('div');
         map.className = 'fab-run-map';
+        if (act?.background) map.style.backgroundImage = `url("${act.background}")`;
         map.setAttribute('role', 'group');
         map.setAttribute('aria-labelledby', 'fab-route-heading');
         view.append(map);
@@ -539,7 +667,7 @@
         showRunStats(header);
         const location = document.createElement('div');
         location.className = 'fab-run-location';
-        const heading = setupHeading('Act I · Solana Frontier', location, 'h2');
+        const heading = setupHeading(act?.title ?? 'Act I · Solana Frontier', location, 'h2');
         heading.id = 'fab-route-heading';
         showAbandonButton(location);
         header.append(location);
@@ -583,17 +711,17 @@
 
         for (const [round, nodes] of rows.entries()) {
             for (const {id, x, y, visited} of nodes) {
-                const opponent = content.rounds[round][id];
+                const opponent = rounds[round][id];
                 const active = round === run.round;
                 const marker = active
-                    ? button('', () => startEncounter(id), field)
+                    ? button('', () => act ? previewEncounter(id) : startEncounter(id), field)
                     : field.appendChild(document.createElement('span'));
                 marker.className = 'fab-run-map-marker';
                 marker.dataset.state = active ? 'available' : visited ? 'visited' : round < run.round ? 'passed' : 'ahead';
                 marker.style.left = x + '%';
                 marker.style.top = y + '%';
                 if (active) {
-                    marker.setAttribute('aria-label', `${opponent.route}: ${opponent.name}, ${opponent.health} life`);
+                    marker.setAttribute('aria-label', `${opponent.route}: ${opponent.name}, ${opponent.health} life${opponent.gold ? `, ${opponent.gold} gold on victory` : ''}`);
                 } else {
                     marker.title = opponent.name + (visited ? ' · Defeated' : '');
                     marker.setAttribute('aria-label', `Encounter ${round + 1}: ${opponent.name}${visited ? ', defeated' : ''}`);
@@ -621,22 +749,27 @@
                     tooltip.style.top = y + '%';
                     const title = document.createElement('strong');
                     title.textContent = opponent.route;
-                    tooltip.append(title, `${opponent.name} · ${opponent.health} life`);
+                    tooltip.append(title, `${opponent.name} · ${opponent.health} life${opponent.gold ? ` · ${opponent.gold} gold on victory` : ''}`);
                     field.append(tooltip);
                 }
             }
         }
-        const story = document.createElement('div');
-        story.className = 'fab-run-map-story';
-        map.append(story);
-        paragraph(dialogue.route[run.round], 'fab-run-dialogue', story);
+        const roundStory = (act?.story ?? dialogue.route)[run.round];
+        if (roundStory) {
+            const story = document.createElement('div');
+            story.className = 'fab-run-map-story';
+            map.append(story);
+            paragraph(roundStory, 'fab-run-dialogue', story);
+        }
     }
 
     function showEncounterPreview() {
         const id = run.encounterPreview;
-        const opponent = id === content.cave.id ? content.cave.enemy
-            : content.archive[id] || content.rounds[run.round][id];
+        const opponent = encounterInfo(id);
         setupHeading(opponent.name).id = 'fab-encounter-heading';
+        if (run.act) {
+            paragraph(`${opponent.health} life${opponent.gold ? ` · ${opponent.gold} gold on victory` : ''}`);
+        }
         narrate(dialogue.combat[id]?.intro);
         const actions = actionRow();
         button('Play Encounter', () => startEncounter(id), actions);
@@ -650,8 +783,16 @@
         window.HideCardDetail?.(true);
         view.replaceChildren();
         if (!run) return showSetup();
-        const {round, battle, result, rewardFrame, market, travel, encounterPreview} = run;
-        const showingMap = !run.archiveFight && !result && !battle && !rewardFrame && !market && !travel.length;
+        const {battle, rewardFrame, market, travel, encounterPreview} = run;
+        const paused = contentPackPaused();
+        const result = run.result || (!worldContent && run.world && !paused ? 'won' : '');
+        if (worldContent && run.world && !run.act && !result) {
+            showWorldMap();
+            return;
+        }
+        const arrivalAct = run.actArrival ? activeAct() : null;
+        const showingMap = !paused && !arrivalAct && !run.archiveFight && !result && !battle && !rewardFrame && !market && !travel.length
+            && !(encounterPreview && (run.act || testMode));
         if (showingMap) {
             showRouteMap();
             return;
@@ -664,14 +805,17 @@
         if (result) {
             if (result === 'won') narrate(dialogue.combat[run.finalOpponent]?.victory);
             paragraph(result === 'won' ? 'Run complete. You won the final encounter.' : 'Run ended in defeat.');
-            if (result === 'won' && !run.archiveFight) narrate(dialogue.tavern.ending);
+            if (result === 'won' && !worldContent && run.finalOpponent === 'rogue008' && !run.archiveFight) {
+                narrate(dialogue.tavern.ending);
+            }
             button('New run', showNewRun);
             return;
         }
+        if (paused) return paragraph('This run is paused until Content Pack 1 is enabled.');
+        if (arrivalAct) return showActArrival(arrivalAct);
         if (run.archiveFight) paragraph('Legacy encounter');
         if (battle) {
-            const opponent = battle.opponent === content.cave.id ? content.cave.enemy
-                : (content.archive[battle.opponent] || content.rounds[round][battle.opponent]);
+            const opponent = encounterInfo(battle.opponent);
             paragraph(`Your match against ${opponent.name} is ready.`);
             const parent = choices();
             button('Resume match', () => location.assign(battleURL(battle)), parent);
@@ -716,17 +860,93 @@
         try {
             readRun();
             render();
-            if (run?.battle && !pending) await checkBattle(true);
+            if (run?.battle && !pending && !contentPackPaused()) await checkBattle(true);
         } catch (error) {
             status.textContent = error.message;
         }
     }
 
+    function initializeTestTools() {
+        const summary = devTools.querySelector('summary');
+        const picker = devTools.querySelector('select');
+        const exit = devTools.querySelector('#fab-run-exit-test');
+        const presets = [];
+        const frontier = worldContent ? {world: {location: worldContent.start, completed: []}} : {result: 'won'};
+        const lastRound = content.rounds.length - 1;
+        const checkpoints = [['After defeating Ira', {...frontier, round: lastRound,
+            finalOpponent: Object.keys(content.rounds[lastRound])[0]}]];
+        const regionPresets = [];
+
+        function addGroup(label, entries) {
+            const group = document.createElement('optgroup');
+            group.label = label;
+            for (const [title, state] of entries) {
+                group.append(new Option(title, String(presets.length)));
+                presets.push(state);
+            }
+            picker.append(group);
+        }
+
+        function encounterPresets(rounds, state = {}) {
+            const route = rounds.map(Object.keys);
+            return rounds.flatMap((row, round) => Object.entries(row).map(([id, opponent]) =>
+                [`Round ${round + 1} · ${opponent.name}`, {...state, route, round, encounterPreview: id}]));
+        }
+
+        for (const [id, {name, act}] of Object.entries(worldContent?.regions ?? {})) {
+            if (!act) continue;
+            const state = {act: id, world: {location: id, completed: []}};
+            const route = act.rounds.map(Object.keys);
+            if (act.intro) checkpoints.push([`${name} arrival`, {...state, route, actArrival: true}]);
+            checkpoints.push([`${name} route map`, {...state, route}]);
+            regionPresets.push([act.title, encounterPresets(act.rounds, state)]);
+        }
+        addGroup('Campaign checkpoints', checkpoints);
+        addGroup('Act I · Solana Frontier', [
+            ...encounterPresets(content.rounds),
+            [`Optional cave · ${content.cave.enemy.name}`, {round: content.cave.round, encounterPreview: content.cave.id}]
+        ]);
+        for (const [label, entries] of regionPresets) addGroup(label, entries);
+        addGroup('Legacy encounters', Object.entries(content.archive).map(([id, opponent]) =>
+            [opponent.name, {archiveFight: id, encounterPreview: id}]));
+
+        function updateControls() {
+            summary.textContent = testMode ? 'Local test tools · Test run active' : 'Local test tools';
+            exit.hidden = !testMode;
+        }
+
+        devTools.querySelector('form').addEventListener('submit', event => {
+            event.preventDefault();
+            if (pending) return;
+            const fixture = createRun('fai', 'travelling_duo');
+            fixture.deck.push(...content.heroes.fai.rewards.slice(0, 6));
+            sessionStorage.setItem(testSaveKey, JSON.stringify({...fixture, health: 18, gold: 15,
+                powers: ['rogue603', 'rogue609'], ...presets[picker.value]}));
+            testMode = true;
+            status.textContent = '';
+            updateControls();
+            refresh();
+        });
+        exit.addEventListener('click', () => {
+            if (pending) return;
+            sessionStorage.removeItem(testSaveKey);
+            testMode = false;
+            status.textContent = '';
+            updateControls();
+            refresh();
+            summary.focus();
+        });
+        devTools.open = testMode;
+        devTools.hidden = false;
+        updateControls();
+    }
+
+    if (devTools) initializeTestTools();
     window.addEventListener('keydown', event => {
         if (event.key === 'Escape') window.HideCardDetail(true);
     });
     window.addEventListener('pageshow', refresh);
     window.addEventListener('storage', event => {
-        if (event.key === saveKey) refresh();
+        if (!testMode && event.key === saveKey) refresh();
     });
 })();

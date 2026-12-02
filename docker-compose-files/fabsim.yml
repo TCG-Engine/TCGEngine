@@ -33,6 +33,7 @@ services:
       REDIS_ENABLED: true
       DOMAIN: "${DOMAIN:-localhost}"
       STAGE: "${STAGE:-prod}"
+      FAB_ROGUELIKE_CONTENT_PACK_1: "${FAB_ROGUELIKE_CONTENT_PACK_1:-0}"
     user: "${DOCKER_USER:-}"
 
   mysql-server:

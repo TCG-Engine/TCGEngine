@@ -1,0 +1,72 @@
+{
+  "start": "solana_frontier",
+  "regions": {
+    "solana_frontier": {
+      "name": "Solana Frontier",
+      "x": 45,
+      "y": 46
+    },
+    "savage_lands": {
+      "name": "Savage Lands",
+      "x": 29.5,
+      "y": 57,
+      "labelBox": [8.7, 3.2],
+      "act": {
+        "title": "Act II · Savage Lands",
+        "background": "/TCGEngine/FaBSim/Roguelike/SavageLandsRoute-v3.webp",
+        "intro": {
+          "image": "/TCGEngine/FaBSim/Assets/Playmats/Savage-Lands.webp",
+          "alt": "Sunbeams break through the jungle canopy over a misty clearing.",
+          "text": "Beyond Solana’s last watchpost, roots buckle the road. Fresh tracks split at the river: a woottonhog has churned up the bank, while something much heavier has pushed into the brush."
+        },
+        "rounds": [
+          {
+            "rogue001": {"route": "Follow the riverbank", "health": 10, "gold": 3},
+            "rogue004": {"route": "Cross the brawnhide trail", "gold": 5}
+          },
+          {
+            "rhinar": "Enter Rhinar’s hunting ground"
+          }
+        ],
+        "story": [
+          null,
+          "The birds go quiet. A brute with a bone club steps out of the canopy and waits for you to cross into his hunting ground."
+        ]
+      }
+    },
+    "metrix": {
+      "name": "Metrix",
+      "x": 41.4,
+      "y": 32.1,
+      "labelBox": [5.3, 3.2]
+    },
+    "volcor": {
+      "name": "Volcor",
+      "x": 59.2,
+      "y": 66.7,
+      "labelBox": [4.8, 3.2]
+    }
+  },
+  "opponents": {
+    "rhinar": {
+      "name": "Rhinar",
+      "health": 22,
+      "dialogue": {
+        "intro": "The brute raises his bone club. There will be no slipping past him.",
+        "victory": "Rhinar retreats into the canopy. The hunting trail is open again."
+      },
+      "gear": ["romping_club", "ironrot_helm", "ironrot_plate", "ironrot_gauntlet", "ironrot_legs"],
+      "cards": {
+        "alpha_rampage_red": 2,
+        "barraging_beatdown_red": 3,
+        "bloodrush_bellow_yellow": 2,
+        "predatory_assault_red": 3,
+        "savage_feast_red": 3,
+        "savage_swing_red": 3,
+        "wrecker_romp_blue": 3,
+        "pack_hunt_blue": 3,
+        "smash_instinct_blue": 3
+      }
+    }
+  }
+}

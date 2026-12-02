@@ -16,6 +16,9 @@ foreach($proposal['policies']as$r){
  $actual=editState($raw,function($s){$ordered=[];$counts=[];foreach($s->turnEffects->{'1'}as$r){if(in_array($r->type??null,['EVR_GRAVEYARD','SEA_BLUE_GRAVE','ROS_LIFE'],true))$counts[]=$r;else$ordered[]=$r;}$s->turnEffects->{'1'}=array_merge($ordered,array_reverse($counts));});
  $actual=editContext($actual,function($s){$s->mzID='Stack-0';});$p=$r['policy'];
  expectResult(true,$raw,$actual,$p,$slug.' reviewed complete pair');
+ $windowsRaw=str_replace("\n","\r\n",str_replace("\r\n","\n",$raw));
+ expectResult(true,$windowsRaw,$actual,$p,$slug.' Windows checkout');
+ expectResult(false,preg_replace('/\r\n/'," \r\n",$windowsRaw,1),$actual,$p,'Whitespace edit to reviewed snapshot');
  expectResult(false,$raw,$actual,[],'No opt-in');$bad=$p;$bad['expected_raw_sha256']=str_repeat('0',64);expectResult(false,$raw,$actual,$bad,'Stale hash');
  expectResult(false,$raw,editBlock($actual,'Health'),$p,'Health corruption');
  expectResult(false,$raw,editBlock($actual,'UniqueIDCounter'),$p,'UID corruption');

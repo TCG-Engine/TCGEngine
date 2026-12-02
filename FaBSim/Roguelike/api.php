@@ -32,6 +32,7 @@ try {
         foreach (['hero', 'background', 'opponent'] as $field) {
             if (!is_string($input[$field] ?? null)) throw new InvalidArgumentException('Invalid encounter setup.');
         }
+        if (isset($input['act']) && !is_string($input['act'])) throw new InvalidArgumentException('Invalid encounter act.');
         if (!is_int($input['round'] ?? null) || !is_int($input['health'] ?? null)) {
             throw new InvalidArgumentException('Invalid encounter setup.');
         }

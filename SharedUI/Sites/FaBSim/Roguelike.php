@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../../FaBSim/GeneratedCode/GeneratedCardDictionaries
 _SitePageSessionBootstrap();
 $def = LoadSiteDef('FaBSim');
 $campaign = FaBRoguelikeClientContent();
+$localTestTools = preg_match('/\A(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?\z/i', $_SERVER['HTTP_HOST'] ?? '');
 echo RenderHead($def);
 ?>
 <body class="fab-menu-page">
@@ -130,6 +131,58 @@ echo RenderHead($def);
   background:linear-gradient(#30241bea,#211810)
 }
 .fab-run-map-story .fab-run-dialogue{max-width:68ch;font-family:Georgia,serif;font-style:italic}
+.fab-run-act-arrival{
+  width:100%;overflow:hidden;border-radius:6px;background:#292117;color:#fff0da
+}
+.fab-run-act-arrival h2{padding:12px 16px;color:inherit}
+.fab-run-act-arrival img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.fab-run .fab-run-act-arrival .fab-run-button{min-height:44px;margin:4px 0 0;padding-inline:16px}
+.fab-run-world-location{color:var(--gold);font-weight:600}
+/* Legend Story Studios lore asset: https://cdn.fabtcg.com/uploads/2025/12/map_of_rathe_orig_v1.jpg */
+.fab-run-world-map{
+  position:relative;width:100%;aspect-ratio:1900/1321;border:1px solid #9a744b;border-radius:8px;
+  box-sizing:border-box;background:#a89876 url("/TCGEngine/FaBSim/Roguelike/RatheWorldMap.official.webp") center/100% 100% no-repeat;
+  box-shadow:inset 0 0 24px #35231266
+}
+.fab-run .fab-run-world-map .fab-run-world-hotspot{
+  --btn-chamfer-content:none;--btn-clip:none;
+  --fab-map-hotspot-border:#1c375b;
+  position:absolute;transform:translate(-50%,-50%);min-width:0;min-height:0;box-sizing:border-box;
+  margin:0;padding:0;overflow:visible;cursor:pointer;border:0;border-radius:4px;
+  background:transparent;box-shadow:0 0 0 3px var(--fab-map-hotspot-border);
+  transition:background-color .18s ease,box-shadow .18s ease
+}
+.fab-run .fab-run-world-map .fab-run-world-hotspot::before{
+  --fab-map-glow-peak:.75;
+  content:"";position:absolute;inset:-4px;z-index:1;pointer-events:none;border:1px solid #edbf63;border-radius:8px;
+  background:none;box-shadow:0 0 7px #edbf6380;opacity:.2;
+  animation:fab-world-gold-pulse 3.6s ease-in-out infinite
+}
+.fab-run .fab-run-world-map .fab-run-world-hotspot[data-state="locked"]::before{--fab-map-glow-peak:.42}
+.fab-run .fab-run-world-map .fab-run-world-hotspot::after{content:none}
+.fab-run .fab-run-world-map .fab-run-world-hotspot:is(:hover,:focus-visible,:active){
+  transform:translate(-50%,-50%);background:#ffd05d66;
+  box-shadow:0 0 0 3px var(--fab-map-hotspot-border),0 0 10px 3px #ffd270cc
+}
+@keyframes fab-world-gold-pulse{
+  50%{opacity:var(--fab-map-glow-peak)}
+}
+.fab-run-world-pin{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:none;
+  color:#b51d17;font:900 clamp(18px,4vw,30px)/1 system-ui,sans-serif;
+  filter:drop-shadow(0 1px 1px #fff2d5) drop-shadow(0 0 2px #fff2d5)
+}
+.fab-run-world-pin-above-label{transform:translate(-50%,calc(-100% - clamp(7px,1.6vw,14px)))}
+@media(pointer:coarse){
+  .fab-run .fab-run-world-map .fab-run-world-hotspot::after{
+    content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:max(100%,44px);height:max(100%,44px);background:none
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .fab-run .fab-run-world-map .fab-run-world-hotspot{transition:none}
+  .fab-run .fab-run-world-map .fab-run-world-hotspot::before{animation:none}
+}
 .fab-run-dialog{
   box-sizing:border-box;width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;
   padding:18px;border:1px solid #a78a5f;border-radius:8px;background:#241d17;color:#fff3db
@@ -160,11 +213,28 @@ echo RenderHead($def);
 .fab-run-status:empty{display:none}
 .fab-run summary{width:max-content;cursor:pointer}
 .fab-run details p{margin:8px 0}
+.fab-run-dev-tools{padding:10px 12px;border:1px solid #a78a5f;border-radius:6px}
+.fab-run-dev-tools form{display:grid;gap:8px;margin-top:10px}
+.fab-run-dev-tools select{width:100%;min-width:0;max-width:100%}
+.fab-run-dev-tools button{min-height:44px}
 </style>
 <main class="fab-home">
   <?php require __DIR__ . '/MenuHeader.php'; ?>
   <div class="fab-run">
     <section class="fab-panel" aria-label="Roguelike">
+      <?php if ($localTestTools): ?>
+        <details id="fab-run-dev-tools" class="fab-run-dev-tools" hidden>
+          <summary>Local test tools</summary>
+          <form>
+            <label for="fab-run-test-point">Test point</label>
+            <select id="fab-run-test-point"></select>
+            <div class="fab-run-actions">
+              <button type="submit">Load test point</button>
+              <button type="button" id="fab-run-exit-test" hidden>Exit test run</button>
+            </div>
+          </form>
+        </details>
+      <?php endif; ?>
       <p class="fab-run-preview-hint">Press and hold a card to enlarge it.</p>
       <div id="fab-run-view" class="fab-run-form" aria-live="polite"></div>
       <p id="fab-run-status" class="fab-run-status" role="status"></p>

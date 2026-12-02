@@ -8,11 +8,17 @@ import { chromium, firefox, webkit } from 'playwright';
 
 const root = process.cwd();
 const sessionPath = mkdtempSync(join(tmpdir(), 'fab-roguelike-'));
-let html;
+let html, localHtml, disabledHtml;
+function renderPage(local, packEnabled) {
+    const host = local ? "$_SERVER['HTTP_HOST'] = 'localhost:3100';" : '';
+    return execFileSync('php', ['-d', `session.save_path="${sessionPath}"`, '-r',
+        `$_SERVER['DOCUMENT_ROOT'] = dirname(getcwd()); ${host} require 'SharedUI/Sites/FaBSim/Roguelike.php';`
+    ], {encoding: 'utf8', env: {...process.env, FAB_ROGUELIKE_CONTENT_PACK_1: packEnabled ? '1' : '0'}});
+}
 try {
-    html = execFileSync('php', ['-d', `session.save_path="${sessionPath}"`, '-r',
-        "$_SERVER['DOCUMENT_ROOT'] = dirname(getcwd()); require 'SharedUI/Sites/FaBSim/Roguelike.php';"
-    ], { encoding: 'utf8' });
+    html = renderPage(false, true);
+    localHtml = renderPage(true, true);
+    disabledHtml = renderPage(true, false);
 } finally {
     for (const entry of readdirSync(sessionPath)) unlinkSync(join(sessionPath, entry));
     rmdirSync(sessionPath);
@@ -20,6 +26,7 @@ try {
 
 const engines = { chromium, firefox, webkit };
 const origin = 'https://fab-roguelike.test';
+const localOrigin = 'http://localhost:3100';
 const path = '/TCGEngine/SharedUI/Sites/FaBSim/Roguelike.php';
 const powers = ['rogue604', 'rogue603', 'rogue707'];
 const rewards = ['flying_kick_yellow', 'salt_the_wound_yellow', 'phoenix_flame_red', 'wounding_blow_red'];
@@ -38,8 +45,8 @@ const run = {
     }]
 };
 
-async function loadRun(page, state) {
-    await page.goto(origin + path);
+async function loadRun(page, state, pageOrigin = origin, search = '') {
+    await page.goto(pageOrigin + path + search);
     await page.evaluate(({ saveKey, state }) => localStorage.setItem(saveKey, JSON.stringify(state)), { saveKey, state });
     await page.reload();
 }
@@ -74,8 +81,11 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         const page = await browser.newPage();
         const routeRequest = async route => {
             const url = new URL(route.request().url());
-            if (url.origin !== origin) return route.abort();
-            if (url.pathname === path) return route.fulfill({ contentType: 'text/html', body: html });
+            if (url.origin !== origin && url.origin !== localOrigin) return route.abort();
+            if (url.pathname === path) {
+                const body = url.origin === localOrigin ? (url.search ? disabledHtml : localHtml) : html;
+                return route.fulfill({contentType: 'text/html', body});
+            }
             if (url.pathname.endsWith('/Roguelike/api.php')) {
                 const request = route.request().postDataJSON();
                 return route.fulfill({ json: request.action === 'status'
@@ -426,6 +436,128 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.getByText(/As you enter the cave, you find a great beast/).waitFor();
         await loadRun(page, { ...run, round: 6, travel: [], battle: { opponent: 'rogue008' } });
         await page.getByText('You defeated Ira.', { exact: true }).waitFor();
+        const world = page.getByRole('group', {name: 'World of Rathe'});
+        const current = world.locator('[aria-current=location]');
+        const savageLands = world.getByRole('button', {name: 'Travel to Savage Lands'});
+        const metrix = world.getByRole('button', {name: 'Metrix, unavailable'});
+        await world.waitFor();
+        assert.equal(await current.getAttribute('aria-label'), 'Current location: Solana Frontier');
+        assert.equal(await current.textContent(), '✕');
+        assert.equal(await world.getByRole('button').count(), 3);
+        await world.evaluate(async map => {
+            const artwork = new Image();
+            artwork.src = getComputedStyle(map).backgroundImage.match(/url\("(.*)"\)/)[1];
+            await artwork.decode();
+        });
+        for (const width of [320, 900]) {
+            await page.setViewportSize({width, height: 850});
+            assert.deepEqual(await layoutErrors(world.getByRole('button')), [], `${name} world map at ${width}px`);
+            const initialBox = await savageLands.boundingBox();
+            const glow = await savageLands.evaluate(button => {
+                const style = getComputedStyle(button, '::before');
+                return {animation: style.animationName, opacity: Number(style.opacity)};
+            });
+            assert.equal(glow.animation, 'fab-world-gold-pulse');
+            await page.waitForFunction(opacity => Math.abs(Number(getComputedStyle(
+                document.querySelector('.fab-run-world-hotspot[data-state="available"]'), '::before')
+                .opacity) - opacity) > .05, glow.opacity);
+            await savageLands.hover();
+            await page.waitForFunction(() => {
+                const style = getComputedStyle(document.querySelector('.fab-run-world-hotspot[data-state="available"]'));
+                return style.backgroundImage === 'none' && style.backgroundColor === 'rgba(255, 208, 93, 0.4)';
+            });
+            assert.deepEqual(await savageLands.boundingBox(), initialBox);
+            if (process.env.SHOTS_DIR) {
+                await page.locator('.fab-run').screenshot({path: join(process.env.SHOTS_DIR, `fab-world-${name}-${width}.png`)});
+            }
+            const labelsOverlap = await world.locator('.fab-run-world-hotspot').evaluateAll(hotspots => {
+                const bounds = hotspots.map(hotspot => hotspot.getBoundingClientRect());
+                return bounds.some((a, i) => bounds.slice(i + 1).some(b =>
+                    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
+            });
+            assert.equal(labelsOverlap, false, `${name} world labels at ${width}px`);
+        }
+        await page.emulateMedia({reducedMotion: 'reduce'});
+        assert.equal(await savageLands.evaluate(button => getComputedStyle(button, '::before').animationName), 'none');
+        await page.emulateMedia({reducedMotion: 'no-preference'});
+        await metrix.click();
+        assert.equal(await page.locator('#fab-run-status').textContent(), 'Metrix is not yet available.');
+        await page.reload();
+        await savageLands.press('Enter');
+        const arrival = page.getByRole('region', {name: 'Act II · Savage Lands'});
+        await arrival.getByText(/Beyond Solana’s last watchpost/).waitFor();
+        const continueToMap = arrival.getByRole('button', {name: 'Continue to map'});
+        const actEntry = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        assert.equal(actEntry.health, 14);
+        assert.equal(actEntry.gold, run.gold);
+        assert.deepEqual(actEntry.deck, run.deck);
+        assert.deepEqual(actEntry.world, {location: 'savage_lands', completed: []});
+        const localMap = page.getByRole('group', {name: 'Act II · Savage Lands'});
+        assert.equal(await localMap.count(), 0);
+        await page.reload();
+        await continueToMap.waitFor();
+        const arrivalArt = arrival.getByRole('img', {name: /misty clearing/});
+        assert.ok((await arrivalArt.getAttribute('src')).endsWith('/Playmats/Savage-Lands.webp'));
+        await arrivalArt.evaluate(image => image.decode());
+        for (const width of [320, 900]) {
+            await page.setViewportSize({width, height: 850});
+            assert.deepEqual(await layoutErrors(continueToMap), [], `${name} act arrival at ${width}px`);
+            if (process.env.SHOTS_DIR) {
+                await arrival.screenshot({path: join(process.env.SHOTS_DIR, `fab-arrival-${name}-${width}.png`)});
+            }
+        }
+        await continueToMap.press('Enter');
+        await localMap.waitFor();
+        assert.equal(await arrival.count(), 0);
+        await page.reload();
+        await localMap.waitFor();
+        assert.equal(await arrival.count(), 0);
+        await localMap.evaluate(async map => {
+            const artwork = new Image();
+            artwork.src = getComputedStyle(map).backgroundImage.match(/url\("(.*)"\)/)[1];
+            await artwork.decode();
+        });
+        assert.ok((await localMap.evaluate(map => getComputedStyle(map).backgroundImage)).includes('/SavageLandsRoute-v3.webp'));
+        for (const width of [320, 900]) {
+            await page.setViewportSize({width, height: 850});
+            assert.deepEqual(await layoutErrors(localMap.locator('button.fab-run-map-marker')), [],
+                `${name} Savage Lands route at ${width}px`);
+            if (process.env.SHOTS_DIR) {
+                await localMap.screenshot({path: join(process.env.SHOTS_DIR, `fab-savage-route-${name}-${width}.png`)});
+            }
+        }
+        await page.getByRole('button', {name: /Barraging Brawnhide, 14 life, 5 gold/}).click();
+        await page.getByText('14 life · 5 gold on victory', {exact: true}).waitFor();
+        const regionalEncounter = page.waitForRequest(request => request.postDataJSON()?.action === 'start');
+        await page.getByRole('button', {name: 'Play Encounter'}).click();
+        const regionalStart = (await regionalEncounter).postDataJSON();
+        assert.equal(regionalStart.act, 'savage_lands');
+        assert.equal(regionalStart.round, 0);
+        assert.equal(regionalStart.opponent, 'rogue004');
+        assert.equal(regionalStart.health, 14);
+        await page.waitForURL('**/NextTurn.php?*');
+        await page.goto(origin + path);
+        await page.getByText('You defeated the Barraging Brawnhide.', {exact: true}).waitFor();
+        assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).gold, saveKey), run.gold + 5);
+        await page.getByRole('button', {name: 'Skip', exact: true}).click();
+        await page.getByText('During your journey, something quite interesting happens.', {exact: true}).waitFor();
+        const afterReward = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        assert.equal(afterReward.round, 1);
+        await loadRun(page, {...afterReward, travel: []});
+        await page.getByRole('button', {name: /Rhinar, 22 life/}).click();
+        const bossEncounter = page.waitForRequest(request => request.postDataJSON()?.action === 'start');
+        await page.getByRole('button', {name: 'Play Encounter'}).click();
+        assert.equal((await bossEncounter).postDataJSON().opponent, 'rhinar');
+        await page.waitForURL('**/NextTurn.php?*');
+        await page.goto(origin + path);
+        await world.waitFor();
+        assert.equal(await current.getAttribute('aria-label'), 'Current location: Savage Lands');
+        assert.equal(await savageLands.count(), 0);
+        assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).world.completed, saveKey), ['savage_lands']);
+
+        await loadRun(page, {...run, round: 6, travel: [], result: 'won', finalOpponent: 'rogue008'});
+        await savageLands.waitFor();
+        assert.equal(await current.getAttribute('aria-label'), 'Current location: Solana Frontier');
 
         await loadRun(page, { ...run, health: 12, travel: [],
             battle: { gameName: '998', authKey: 'old', opponent: opponents[0] } });
@@ -441,6 +573,60 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         const restarted = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
         assert.equal(restarted.battle.gameName, '123');
         assert.equal(restarted.round, 0);
+        await page.goto(origin + path);
+        assert.equal(await page.locator('#fab-run-dev-tools').count(), 0);
+
+        await page.setViewportSize({width: 320, height: 850});
+        await loadRun(page, {...run, travel: []}, localOrigin);
+        const tools = page.locator('#fab-run-dev-tools');
+        const picker = tools.getByLabel('Test point');
+        const loadPoint = tools.getByRole('button', {name: 'Load test point'});
+        await tools.locator('summary').click();
+        await picker.selectOption({label: 'After defeating Ira'});
+        await loadPoint.click();
+        await page.getByRole('heading', {name: 'World of Rathe'}).waitFor();
+        assert.deepEqual(await layoutErrors(loadPoint), []);
+        await page.reload();
+        await page.getByRole('heading', {name: 'World of Rathe'}).waitFor();
+        assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), {...run, travel: []});
+
+        await picker.selectOption({label: 'Round 7 · Ira'});
+        await loadPoint.click();
+        await page.getByRole('heading', {name: 'Ira', exact: true}).waitFor();
+        const iraRequest = page.waitForRequest(request => request.postDataJSON()?.action === 'start');
+        await page.getByRole('button', {name: 'Play Encounter'}).click();
+        const iraStart = (await iraRequest).postDataJSON();
+        assert.equal(iraStart.round, 6);
+        assert.equal(iraStart.opponent, 'rogue008');
+        await page.waitForURL('**/NextTurn.php?*');
+        await page.goto(localOrigin + path);
+        await page.getByRole('heading', {name: 'World of Rathe'}).waitFor();
+        await picker.selectOption({label: 'Savage Lands arrival'});
+        await loadPoint.click();
+        await page.getByRole('button', {name: 'Continue to map'}).waitFor();
+        await picker.selectOption({label: 'Round 2 · Rhinar'});
+        await loadPoint.click();
+        await page.getByRole('heading', {name: 'Rhinar', exact: true}).waitFor();
+        await tools.getByRole('button', {name: 'Exit test run'}).click();
+        await page.getByRole('heading', {name: 'Act I · Solana Frontier'}).waitFor();
+        assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), {...run, travel: []});
+
+        await loadRun(page, {...run, round: 6, travel: [], battle: {opponent: 'rogue008'}}, localOrigin, '?pack-disabled');
+        await page.getByText('Run complete. You won the final encounter.', {exact: true}).waitFor();
+        const farewell = page.getByText(/We have a lot more in the works/);
+        await farewell.waitFor();
+        assert.equal(await world.count(), 0);
+        assert.equal(await picker.locator('option').filter({hasText: /Savage Lands|Rhinar/}).count(), 0);
+        await page.goto(localOrigin + path);
+        await world.waitFor();
+        assert.equal(await farewell.count(), 0);
+        const activeRegionalSave = {...run, act: 'savage_lands', actArrival: true, travel: [],
+            world: {location: 'savage_lands', completed: []}, route: [['rogue001', 'rogue004'], ['rhinar']]};
+        await loadRun(page, activeRegionalSave, localOrigin, '?pack-disabled');
+        await page.getByText('This run is paused until Content Pack 1 is enabled.', {exact: true}).waitFor();
+        assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), activeRegionalSave);
+        await page.goto(localOrigin + path);
+        await page.getByRole('button', {name: 'Continue to map'}).waitFor();
         console.log(`${name}: hover, keyboard and touch previews passed, along with campaign layout and choices`);
     } finally {
         await browser.close();
