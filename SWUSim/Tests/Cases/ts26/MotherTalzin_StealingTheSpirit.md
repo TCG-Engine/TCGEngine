@@ -163,3 +163,55 @@ WithP2Deck: [SOR_095 SOR_095]
 P1HANDCOUNT:1
 P1DISCARDCOUNT:2
 P1GROUNDARENACOUNT:0
+
+---
+
+# ThreeSeat_TalzinsController_CanPlayTheDiscardedUnit
+#// P-43 family, CONTROL arm. Three seats: seat 1's Talzin dies to seat 2's LAW_124, seat 1 discards seat 2's
+#// only card (SOR_095, a unit) and then plays it from seat 2's discard. The permission is seat 1's.
+## GIVEN
+CommonSetup3P: rrk/bbk/bbk
+SkipPreGame: true
+WithActivePlayer: 1
+WithGamePhase: ActionPhase
+WithP1GroundArena: TS26_26:1:0
+WithP1Resources: 5
+WithP2GroundArena: LAW_124:1:0
+WithP2Hand: [SOR_095]
+WithP2Deck: [SOR_095 SOR_095]
+## WHEN
+- P1>AttackGroundArena:0:P2G0
+- P1>AnswerDecision:p2Hand-0
+- P1>PlayFromOpponentDiscard:P2:0
+## EXPECT
+P1GROUNDARENACOUNT:1
+P1GROUNDARENAUNIT:0:CARDID:SOR_095
+P2DISCARDCOUNT:0
+
+---
+
+# ThreeSeat_ABystanderSeat_CannotPlayTheDiscardedUnit
+#// P-43 family: Talzin's "for this phase YOU may play it from their discard pile" is its controller's alone. At
+#// three seats the stamp carried no grantee seat, so a bystander (seat 3) could play seat 2's discarded unit.
+#// Same board as the control; seat 1 does NOT play the unit. Seat 3, holding exactly the 2 resources, tries on
+#// its own turn and must be refused: the unit stays in seat 2's discard and seat 3 pays nothing.
+## GIVEN
+CommonSetup3P: rrk/bbk/bbk
+SkipPreGame: true
+WithActivePlayer: 1
+WithGamePhase: ActionPhase
+WithP1GroundArena: TS26_26:1:0
+WithP2GroundArena: LAW_124:1:0
+WithP2Hand: [SOR_095]
+WithP2Deck: [SOR_095 SOR_095]
+WithP3Resources: 2
+## WHEN
+- P1>AttackGroundArena:0:P2G0
+- P1>AnswerDecision:p2Hand-0
+- P1>Pass
+- P2>Pass
+- P3>PlayFromOpponentDiscard:P2:0
+## EXPECT
+P3GROUNDARENACOUNT:0
+P3RESAVAILABLE:2
+P2DISCARDCOUNT:1

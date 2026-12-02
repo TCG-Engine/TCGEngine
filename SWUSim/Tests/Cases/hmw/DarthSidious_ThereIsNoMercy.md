@@ -655,3 +655,63 @@ WithP1GroundArena: SOR_046:1:0
 P1GROUNDARENAUNIT:0:DAMAGE:4
 P2BASEDMG:1
 P1LEADER:EXHAUSTED
+
+---
+
+# Front_OverwhelmIntoOneHpUnit_TwoInstancesButOnlyOneOfferAndOnePing_P44
+#// P-44 ("triggers pal leader red twice from 5 cost ewok"). The reporter's board: front-side (undeployed, ready)
+#// Sidious, ASH_129 Defenders of the Forest (cost 5, 5/3, Ambush + Overwhelm) played into Jaxxon (HMW_219, 3/3
+#// with 2 damage = 1 HP left). Per owner ruling 2 (2026-08-21) that attack is TWO qualifying instances: 5 dealt
+#// to the unit and 4 of Overwhelm excess into the base. The FRONT side pays by EXHAUSTING, so only the first
+#// offer can be paid: the player gets exactly ONE prompt and the leader pings ONCE (1 damage). The second
+#// instance finds an exhausted leader and declines itself silently.
+
+## GIVEN
+CommonSetup: ggk/bbw/{myLeader:HMW_011; myResources:5}
+WithActivePlayer: 1
+WithP1Hand: [ASH_129]
+WithP2GroundArena: HMW_219:0:2
+WithP1Deck: [SOR_095 SOR_046 SEC_080]
+WithP2Deck: [SOR_095 SOR_046 SEC_080]
+
+## WHEN
+- P1>PlayHand:0
+- P1>AnswerDecision:YES
+- P1>AnswerDecision:myBase-0
+
+## EXPECT
+P2BASEDMG:4
+P1BASEDMG:1
+P1LEADER0:EXHAUSTED
+P1NODECISION
+P2GROUNDARENACOUNT:0
+
+---
+
+# Front_OverwhelmIntoOneHpUnit_DeclineTheFirst_TheSecondInstanceIsStillOffered_P44
+#// P-44 control arm. Same board; the player DECLINES the first offer, so the leader is still READY and the second
+#// qualifying instance (the unit hit, after the base excess) must still be offered — "you MAY exhaust" is
+#// per trigger, and declining one does not use up the other. Without this arm the P-44 fix could be a blanket
+#// "only ever one Sidious prompt per action" and pass the section above while silently dropping a real offer.
+#// The base-excess instance is offered first (it excludes the base); the unit-hit instance second (it excludes
+#// the — by then defeated — unit, so both bases are legal).
+
+## GIVEN
+CommonSetup: ggk/bbw/{myLeader:HMW_011; myResources:5}
+WithActivePlayer: 1
+WithP1Hand: [ASH_129]
+WithP2GroundArena: HMW_219:0:2
+WithP1Deck: [SOR_095 SOR_046 SEC_080]
+WithP2Deck: [SOR_095 SOR_046 SEC_080]
+
+## WHEN
+- P1>PlayHand:0
+- P1>AnswerDecision:YES
+- P1>AnswerDecision:-
+- P1>AnswerDecision:theirBase-0
+
+## EXPECT
+P2BASEDMG:5
+P1BASEDMG:0
+P1LEADER0:EXHAUSTED
+P1NODECISION

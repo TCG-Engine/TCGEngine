@@ -110,6 +110,20 @@ $customDQHandlers["HMW_011#OFFER"] = function ($player, $parts, $lastDecision) {
     if ($mode === 'front' && !_SWULeaderReadyUndeployed($seat, 'HMW_011')) return;
     if ($mode !== 'front' && $mode !== 'deployed') return;
     $ref = (string)($parts[0] ?? '');
+    // ⚠ P-44: ONE attack can queue SEVERAL offers (a 5-power Overwhelm attacker into a 1-HP unit = the unit hit
+    // AND the base excess) and they all drain BEFORE the first one's prompt is answered — the front side pays
+    // by exhausting only when its PING runs, so every later offer still saw a READY leader and prompted for a
+    // cost that was already spent (answering it did nothing). A front offer therefore WAITS for an earlier
+    // front prompt of this seat that is still in the queue: re-queued behind it, it re-checks the leader once
+    // that prompt is resolved (exhausted → silently dropped above; declined → still ready → offered).
+    if ($mode === 'front') {
+        foreach (GetDecisionQueue($seat) as $queued) {
+            if (strpos(strval($queued->Param ?? ''), 'HMW_011#PING|front') === 0) {
+                DecisionQueueController::AddDecision($seat, "CUSTOM", "HMW_011#OFFER|{$ref}|front", 1);
+                return;
+            }
+        }
+    }
     $exclUID  = (strlen($ref) > 1 && $ref[0] === 'U') ? intval(substr($ref, 1)) : 0;
     $exclBase = (strlen($ref) > 1 && $ref[0] === 'B') ? intval(substr($ref, 1)) : 0;
 

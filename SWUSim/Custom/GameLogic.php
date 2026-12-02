@@ -11797,7 +11797,9 @@ function SEC205MillTrigger($player, $mzID): void {
     $discard = &GetDiscard($defender);                   // mark the just-milled entry (it was appended last)
     for ($i = count($discard) - 1; $i >= 0; $i--) {
         if (!empty($discard[$i]->removed)) continue;
-        if (($discard[$i]->CardID ?? '') === $milled) { SWUDiscardAddGrant($discard[$i], 'OTPN', 'SEC_205'); break; }
+        // "you may play that card": the permission is Obi-Wan's CONTROLLER's alone. A bare 'OTPN' reads as "any
+        // opponent of the pile's owner" (P-43: at 3+ seats a bystander played the milled card), so tag the seat.
+        if (($discard[$i]->CardID ?? '') === $milled) { SWUDiscardAddGrant($discard[$i], SWUBuildDiscardModifier('OTPN', intval($player)), 'SEC_205'); break; }
     }
 }
 
@@ -13765,12 +13767,33 @@ function SWUCollectLeavePlayReactions(array $leftCards, bool $defeated): void {
 // once per opponent — each one's own TWI_210 / SHD_172 / TWI_064 reacts to the same play, independently.
 // Was GetOpponent($playingPlayer): only one seat ever reacted, and a seat-3/4 player's reactive units
 // never fired at all (NULL → the early return below).
-function SWUCollectOpponentPlayReactions(int $playingPlayer, string $playedCardID, int $resourcesPaid): void {
+// $observerSnapshot (event plays only): the "uid:cardID:seat" strings of every unit in play WHEN THE EVENT WAS
+// PLAYED, taken before its effects ran (the same list SWUCollectOwnPlayReactions gets as $allowedUIDs). This
+// collector runs AFTER the event resolves, so a live count misses an observer the event itself removed —
+// CR 7.6.3: the trigger fired when the event was played and "must resolve once triggered, even if the card with
+// the ability leaves play before the triggered ability resolves". null = no snapshot (unit/upgrade plays).
+function SWUCollectOpponentPlayReactions(int $playingPlayer, string $playedCardID, int $resourcesPaid, ?array $observerSnapshot = null): void {
     foreach (OpponentsOf($playingPlayer) as $opp) {
-        _SWUCollectOpponentPlayReactionsFor($playingPlayer, $opp, $playedCardID, $resourcesPaid);
+        _SWUCollectOpponentPlayReactionsFor($playingPlayer, $opp, $playedCardID, $resourcesPaid, $observerSnapshot);
     }
 }
-function _SWUCollectOpponentPlayReactionsFor(int $playingPlayer, int $opp, string $playedCardID, int $resourcesPaid): void {
+// Copies of $cardID under $seat's control that were in play when the play happened. Without a snapshot this is
+// the live ability-active count. With one: a copy still in play counts only while its abilities are active, and a
+// copy that has since LEFT play (defeated by the very event that was played) counts — it was in play when the
+// triggering condition occurred.
+function _SWUCountObserversAtPlay(int $seat, string $cardID, ?array $snapshot): int {
+    if ($snapshot === null) return _SWUCountActiveUnitsWithCardID($seat, $cardID);
+    $n = 0;
+    foreach ($snapshot as $entry) {
+        $p = explode(':', strval($entry));
+        if (count($p) < 3 || $p[1] !== $cardID || intval($p[2]) !== $seat) continue;
+        $mz  = SWUFindMzByUID(intval($p[0]));
+        $obj = $mz !== null ? GetZoneObject($mz) : null;
+        if ($obj === null || !empty($obj->removed) || !LostAbilities($obj)) $n++;
+    }
+    return $n;
+}
+function _SWUCollectOpponentPlayReactionsFor(int $playingPlayer, int $opp, string $playedCardID, int $resourcesPaid, ?array $observerSnapshot = null): void {
     if ($opp <= 0) return;
     $printedCost = intval(CardCost($playedCardID));
     // TWI_210 Cunning — fires ONLY when the opponent paid LESS than the printed cost (a discount).
@@ -13802,7 +13825,8 @@ function _SWUCollectOpponentPlayReactionsFor(int $playingPlayer, int $opp, strin
     // active copy resources one card. "an opponent" is determined — the reactor is every opponent of the
     // playing seat, which OpponentsOf already fans out over.
     if (strpos(CardType($playedCardID) ?? '', 'Event') !== false) {
-        $saws = _SWUCountActiveUnitsWithCardID($opp, 'HMW_119');
+        // Counted from the event-play snapshot: a Saw the event itself defeated still resources (P-report 2026-12-02).
+        $saws = _SWUCountObserversAtPlay($opp, 'HMW_119', $observerSnapshot);
         for ($i = 0; $i < $saws; $i++) SWUResourceTopOfDeck($opp);
     }
     // TWI_064 Ki-Adi-Mundi — "Coordinate - When an opponent plays their SECOND card each phase: You may
@@ -15159,7 +15183,7 @@ $customDQHandlers["TWI_210#0"] = function($player, $parts, $lastDecision) {
         ? array_values(array_filter(explode(',', $parts[3]), 'strlen'))
         : null;
     // 'OWN' (an alternate-cost event, SOR_199): resourcesPaid is not final, so skip the opponent side.
-    if (($parts[4] ?? '') !== 'OWN') SWUCollectOpponentPlayReactions($playingPlayer, $playedCardID, $resourcesPaid);
+    if (($parts[4] ?? '') !== 'OWN') SWUCollectOpponentPlayReactions($playingPlayer, $playedCardID, $resourcesPaid, $allowedUIDs);
     // Batch E.1 — own-play reactions on event plays (Bossk's "when you play an event"; FFF on an Aggression event).
     global $gPendingTriggers;
     $ownFrom = count($gPendingTriggers ?? []);

@@ -137,3 +137,81 @@ SEATCOUNT:4
 P3RESCOUNT:1
 P3DECKCOUNT:1
 P1DECKCOUNT:2
+
+---
+
+# SawKilledByTheEventItself_StillResourcesTheTopCard
+#// Player report (2026-12-02): the AI played LAW_133 Lost and Forgotten ("Defeat a non-leader unit") on Saw and
+#// Saw died WITHOUT resourcing. CR 7.6.3: a triggered ability needs its card in play when the triggering
+#// condition OCCURS (Saw is, when the event is played) and "must resolve once triggered, even if the card with the
+#// ability leaves play before the triggered ability resolves"; CR 7.6.8: the event resolves completely FIRST —
+#// so the order is event kills Saw, THEN Saw's trigger resolves from the discard pile. The collector counted
+#// Saws still in play AFTER the event's effects, so a Saw the event itself removed counted as zero.
+#// P1 plays Lost and Forgotten on P2's lone Saw (single target → auto). P2's Saw is defeated AND P2 resources the
+#// top card of its deck: P2 resources 2 → 3, deck 2 → 1, Saw sits in P2's discard.
+
+## GIVEN
+CommonSetup: bbw/ggw/{myResources:6;theirResources:2}
+SkipPreGame: true
+WithActivePlayer: 1
+WithInitiativePlayer: 1
+WithP1Hand: LAW_133
+WithP2GroundArena: HMW_119:1:0
+WithP2Deck: [SOR_095 SEC_080]
+
+## WHEN
+- P1>PlayHand:0
+
+## EXPECT
+P2GROUNDARENACOUNT:0
+P2DISCARDCOUNT:1
+P2RESCOUNT:3
+P2DECKCOUNT:1
+
+---
+
+# SawKilledByTheEvent_WithASecondSawSurviving_BothResource
+#// Two Saws; the event kills only one. Each Saw was in play when the event was played, so EACH resources one
+#// card — 2, not 1 (the survivor alone) and not 0. P2 resources 2 → 4, deck 3 → 1.
+
+## GIVEN
+CommonSetup: bbw/ggw/{myResources:6;theirResources:2}
+SkipPreGame: true
+WithActivePlayer: 1
+WithInitiativePlayer: 1
+WithP1Hand: LAW_133
+WithP2GroundArena: [HMW_119:1:0 HMW_119:1:0]
+WithP2Deck: [SOR_095 SEC_080 SOR_128]
+
+## WHEN
+- P1>PlayHand:0
+- P1>AnswerDecision:theirGroundArena-0
+
+## EXPECT
+P2GROUNDARENACOUNT:1
+P2RESCOUNT:4
+P2DECKCOUNT:1
+
+---
+
+# NoSawInPlay_TheEventResourcesNothing_Control
+#// CONTROL for the snapshot fix: the count comes from what was in play WHEN THE EVENT WAS PLAYED, so an event that
+#// defeats an ordinary unit (SEC_080, no Saw anywhere) must not resource anything for anyone — P2's resources and
+#// deck are untouched. Proves the fix did not turn "an event killed a unit" into a Saw reaction.
+
+## GIVEN
+CommonSetup: bbw/ggw/{myResources:6;theirResources:2}
+SkipPreGame: true
+WithActivePlayer: 1
+WithInitiativePlayer: 1
+WithP1Hand: LAW_133
+WithP2GroundArena: SEC_080:1:0
+WithP2Deck: [SOR_095 SEC_080]
+
+## WHEN
+- P1>PlayHand:0
+
+## EXPECT
+P2GROUNDARENACOUNT:0
+P2RESCOUNT:2
+P2DECKCOUNT:2
