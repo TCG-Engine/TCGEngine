@@ -135,6 +135,8 @@ function _WaitingRoomStyles(): string {
 .wr-deckbar textarea { flex: 1 1 260px; min-width: 0; margin: 0; padding: 7px 10px; font-size: 15px;
                        resize: vertical; font-family: inherit; white-space: pre; overflow-x: auto; }
 .wr-deckbar .btn { flex: 0 0 auto; display: inline-flex; align-items: center; }
+.wr-savedeck { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: #b6c2cf; cursor: pointer; width: fit-content; }
+.wr-savedeck input { margin: 0; cursor: pointer; }
 
 /* House Rules (Twin Suns — only rooms whose sim sends `houseRules` show it). A native <details>, so it collapses with
    no script; ⚠ the marker is hidden with BOTH list-style and ::-webkit-details-marker — Safari ignores the first.
@@ -297,11 +299,29 @@ function _WaitingRoomStyles(): string {
 CSS;
 }
 
+// The saved-decks endpoint the "Save deck" checkbox posts to, or '' when the box is not offered.
+function _WaitingRoomSaveEndpoint(array $cfg): string {
+    if (empty($cfg['saveDeckOption']) || !is_array($cfg['deckLibrary'] ?? null)) return '';
+    if (intval($_SESSION['userid'] ?? 0) <= 0) return '';
+    if (($cfg['deckLibrary']['storage'] ?? 'account') !== 'account') return '';
+    return (string)($cfg['deckLibrary']['endpoint'] ?? '');
+}
+
 function _WaitingRoomMarkup(array $cfg): string {
     $root = htmlspecialchars((string)$cfg['rootName'], ENT_QUOTES);
     $lib  = _WaitingRoomDeckLibrary($cfg);
     $libBlock = $lib === '' ? '' :
         '<div id="wr-deck-library" style="margin-bottom:8px;">' . $lib . '</div>';
+    // "Save deck" is offered only where the sim opted in AND the viewer is signed in (a guest has no account to save
+    // to, and gets no library either). Whether a given paste is saveable is decided server-side (SavedDecks.php).
+    $saveBox = (_WaitingRoomSaveEndpoint($cfg) !== '')
+        ? '<label id="wr-save-wrap" class="wr-savedeck"><input type="checkbox" id="wr-save-deck"> Save deck to my decks</label>'
+        : '';
+    // The second-deck box of a two-deck room (seatModel.decksPerSeat = 2) has no library — it is always a paste — so its
+    // checkbox is never hidden by a library pick.
+    $saveBox2 = (_WaitingRoomSaveEndpoint($cfg) !== '')
+        ? '<label id="wr-save-wrap2" class="wr-savedeck"><input type="checkbox" id="wr-save-deck2"> Save second deck to my decks</label>'
+        : '';
     $css = _WaitingRoomStyles();
     $compact = !empty($cfg['compact']);
     $headerInvite = $compact ? '<div id="wr-invite"></div>' : '';
@@ -362,6 +382,7 @@ HTML;
           <button id="wr-deck-btn" type="button" class="btn">Use this deck</button>
           <span id="wr-ready-slot"></span>
         </div>
+        {$saveBox}
         <div id="wr-deck-msg" style="font-size:12px;margin-top:6px;"></div>
         <!-- A room whose adapter asks for TWO decks per seat (seatModel.decksPerSeat = 2 — SWUSim's 1v1 Always Two, one person
              playing two boards). Hidden in every other room. -->
@@ -371,6 +392,7 @@ HTML;
                       placeholder="Second deck: paste a deck link or deck list (may be the same deck)"></textarea>
             <button id="wr-deck2-btn" type="button" class="btn">Use as second deck</button>
           </div>
+          {$saveBox2}
           <div id="wr-deck2-msg" style="font-size:12px;margin-top:6px;"></div>
         </div>
       </div>
@@ -396,6 +418,8 @@ HTML;
 function _WaitingRoomScript(array $cfg): string {
     $boot = 'window.WR_ROOT_NAME = ' . json_encode((string)$cfg['rootName']) . ';';
     if (!empty($cfg['compact'])) $boot .= 'window.WR_COMPACT = true;';
+    $saveEndpoint = _WaitingRoomSaveEndpoint($cfg);
+    if ($saveEndpoint !== '') $boot .= 'window.WR_SAVE_ENDPOINT = ' . json_encode($saveEndpoint, JSON_UNESCAPED_SLASHES) . ';';
     $body = <<<'JS'
 (function () {
   'use strict';
@@ -1466,6 +1490,42 @@ function _WaitingRoomScript(array $cfg): string {
     return inp ? inp.value.trim() : '';
   }
 
+  // ── "Save deck" checkbox ───────────────────────────────────────────────────────────────────────────
+  // Only a PASTED deck is ever saved: a deck picked from the library is already saved, so the box hides then.
+  // The save runs AFTER the join / deck change succeeded, and never gates it — a deck the server won't save
+  // (a pasted list rather than a link) still plays, and the message says so.
+  function saveBoxWanted() {
+    var cb = el('wr-save-deck');
+    var sel = activeLibSelect();
+    return !!(cb && cb.checked && window.WR_SAVE_ENDPOINT && !(sel && sel.selectedIndex > 0));
+  }
+  function syncSaveBox() {
+    var w = el('wr-save-wrap');
+    if (!w) return;
+    var sel = activeLibSelect();
+    w.style.display = (sel && sel.selectedIndex > 0) ? 'none' : '';
+  }
+  // `okText` is the join's own success line; the save outcome is appended to it.
+  // `msgId` / `cbId` default to the first deck's message line and checkbox; the second deck passes its own.
+  function saveDeckAfter(deck, okText, msgId, cbId) {
+    var m = el(msgId || 'wr-deck-msg');
+    var x = new XMLHttpRequest();
+    x.open('POST', appBase() + window.WR_SAVE_ENDPOINT, true);
+    x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    var say = function (txt, bad) { if (!m) return; m.style.color = bad ? '#e6b450' : '#9ed9b4'; m.textContent = (okText ? okText + ' ' : '') + txt; };
+    x.onload = function () {
+      var r = {}; try { r = JSON.parse(x.responseText); } catch (e) {}
+      if (r.success) {
+        say('Saved to your decks.', false);
+        var cb = el(cbId || 'wr-save-deck'); if (cb) cb.checked = false;   // one box, one save: a later paste is a new decision
+      } else {
+        say('Not saved: ' + (r.error === 'not_a_link' ? 'only deck links can be saved, not a pasted list.' : (r.error || 'unknown error')) , true);
+      }
+    };
+    x.onerror = function () { say('Not saved: could not reach the server.', true); };
+    x.send('action=save&deckInput=' + encodeURIComponent(deck));
+  }
+
   function doJoin() {
     var deck = limitedRoom ? '' : chosenDeck();   // a Limited seat brings no deck: it builds one from its packs
     if (!deck && !limitedRoom) { el('wr-deck-msg').style.color = '#ff6b6b'; el('wr-deck-msg').textContent = 'Choose or paste a deck first.'; return; }
@@ -1480,6 +1540,7 @@ function _WaitingRoomScript(array $cfg): string {
     // longer matches it and this key is the ONLY thing that can identify them. lobbyID is read from
     // the URL on boot, so it is known here on a return visit even before the first poll.
     var heldKey = lobbyID ? loadKey(lobbyID) : '';
+    var wantSave = !limitedRoom && saveBoxWanted();
     post('APIs/Lobbies/JoinQueue.php',
       'rootName=' + encodeURIComponent(ROOT) + '&privateInviteCode=' + encodeURIComponent(inviteCode) +
       (heldKey ? '&authKey=' + encodeURIComponent(heldKey) : '') +
@@ -1498,6 +1559,7 @@ function _WaitingRoomScript(array $cfg): string {
         rewriteUrl();
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }   // or every rejoin doubles the poll rate
         poll();
+        if (wantSave) saveDeckAfter(deck, '');
       });
   }
 
@@ -1719,6 +1781,8 @@ function _WaitingRoomScript(array $cfg): string {
     var inp = el('wr-deck2-input');
     var deck = inp ? inp.value.trim() : '';
     if (!deck) return;
+    var cb2 = el('wr-save-deck2');
+    var wantSave = !!(cb2 && cb2.checked && window.WR_SAVE_ENDPOINT);
     post('APIs/Lobbies/UpdateLobbyDeck.php',
       'lobbyID=' + encodeURIComponent(lobbyID) + '&playerID=' + encodeURIComponent(myPlayerID) +
       '&authKey=' + encodeURIComponent(loadKey(lobbyID)) + '&deckLink=' + encodeURIComponent(deck) + '&deckSlot=2',
@@ -1727,12 +1791,14 @@ function _WaitingRoomScript(array $cfg): string {
         m.style.color = r.deckOk ? '#9ed9b4' : '#ff6b6b';
         m.textContent = r.deckOk ? 'Second deck accepted.' : (r.message || 'Second deck rejected.');
         lastSig = '';
+        if (r.deckOk && wantSave) saveDeckAfter(deck, 'Second deck accepted.', 'wr-deck2-msg', 'wr-save-deck2');
       });
   }
 
   function doChangeDeck() {
     var deck = chosenDeck();
     if (!deck) return;
+    var wantSave = saveBoxWanted();
     post('APIs/Lobbies/UpdateLobbyDeck.php',
       'lobbyID=' + encodeURIComponent(lobbyID) + '&playerID=' + encodeURIComponent(myPlayerID) +
       '&authKey=' + encodeURIComponent(loadKey(lobbyID)) + '&deckLink=' + encodeURIComponent(deck),
@@ -1741,6 +1807,7 @@ function _WaitingRoomScript(array $cfg): string {
         m.style.color = r.deckOk ? '#9ed9b4' : '#ff6b6b';
         m.textContent = r.deckOk ? 'Deck accepted — you are ready.' : (r.message || 'Deck rejected.');
         lastSig = '';   // the roster's identity strip and ready pill both just changed
+        if (r.deckOk && wantSave) saveDeckAfter(deck, 'Deck accepted — you are ready.');
       });
   }
 
@@ -1861,6 +1928,9 @@ function _WaitingRoomScript(array $cfg): string {
     }
     var btn = el('wr-deck-btn');
     if (btn) btn.onclick = function () { if (el('wr-root').getAttribute('data-state') === 'seated') doChangeDeck(); else doJoin(); };
+    var libBox = el('wr-deck-library');
+    if (libBox) { libBox.addEventListener('change', syncSaveBox); libBox.addEventListener('click', function () { setTimeout(syncSaveBox, 0); }); }
+    syncSaveBox();
     var btn2 = el('wr-deck2-btn');
     if (btn2) btn2.onclick = doChangeDeck2;
     if (lobbyID) rewriteUrl();

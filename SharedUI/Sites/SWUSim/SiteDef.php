@@ -73,6 +73,9 @@
   // predicate, seat model, deck validation, start gate), so nothing else here needs a key.
   'waitingRoom' => [
     'adapter' => 'SWUSim/LobbyAdapter.php',
+    // A "Save deck" checkbox under the deck bar for a signed-in player pasting a deck LINK: saves it to their
+    // account (deckLibrary.endpoint, action=save) once the join / deck change succeeds. Opt-in, so other sims are unchanged.
+    'saveDeckOption' => true,
   ],
   // Order of the "Run Build Pipeline" steps on zzCodeGeneratorMain.php. This is a DEPENDENCY CHAIN,
   // not a preference: `cards` (zzCardCodeGenerator) writes the dictionaries that `keywords`
