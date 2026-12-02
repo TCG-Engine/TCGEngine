@@ -422,6 +422,24 @@ checkContains('page has a roster container',      $wrHtml, 'id="wr-roster"');
 checkContains('page carries rootName for the poll', $wrHtml, 'data-root-name="SWUSim"');
 checkContains('script declares the storage key prefix', $wrHtml, 'tcg:lobbyAuth:');
 
+// "Save deck" checkbox (SWUSim opt-in `waitingRoom.saveDeckOption`): a SIGNED-IN player pasting a deck link may save it to
+// their account when the join succeeds. A guest has no account, and a sim that did not opt in is untouched. (The harness
+// session is signed in as user 5 from the profile tests above, so the guest page is rendered with it cleared.)
+$wrSavedUser = $_SESSION['userid'] ?? null; unset($_SESSION['userid']);
+$wrGuestHtml = (function () { ob_start(); RenderWaitingRoom(LoadSiteDef('SWUSim')); return ob_get_clean(); })();
+if ($wrSavedUser !== null) $_SESSION['userid'] = $wrSavedUser;
+$wrNoOpt = LoadSiteDef('SWUSim'); unset($wrNoOpt['waitingRoom']['saveDeckOption']);
+$wrNoOptHtml = (function () use ($wrNoOpt) { ob_start(); RenderWaitingRoom($wrNoOpt); return ob_get_clean(); })();
+check('a guest is not offered the Save deck checkbox', strpos($wrGuestHtml, 'id="wr-save-deck"') === false && strpos($wrGuestHtml, 'window.WR_SAVE_ENDPOINT = ') === false);
+checkContains('a signed-in player gets the Save deck checkbox', $wrHtml, 'id="wr-save-deck"');
+checkContains('the checkbox posts to the deckLibrary endpoint', $wrHtml, 'window.WR_SAVE_ENDPOINT = "SWUSim/SavedDecks.php"');
+checkContains('the join saves only after it succeeded',          $wrHtml, 'if (wantSave) saveDeckAfter(deck');
+checkContains('the deck change saves only after it was accepted', $wrHtml, "if (r.deckOk && wantSave) saveDeckAfter(deck");
+checkContains('a signed-in player gets the second-deck checkbox', $wrHtml, 'id="wr-save-deck2"');
+checkContains('the second deck saves only after it was accepted',  $wrHtml, "if (r.deckOk && wantSave) saveDeckAfter(deck, 'Second deck accepted.', 'wr-deck2-msg', 'wr-save-deck2')");
+check('a guest gets no second-deck checkbox', strpos($wrGuestHtml, 'id="wr-save-deck2"') === false);
+check('a signed-in player on a sim that did not opt in gets no checkbox', strpos($wrNoOptHtml, 'id="wr-save-deck"') === false && strpos($wrNoOptHtml, 'id="wr-save-deck2"') === false && strpos($wrNoOptHtml, 'window.WR_SAVE_ENDPOINT = ') === false);
+
 // The four states are a DOM CONTRACT the cross-browser harness asserts against, so pin the pieces
 // that contract depends on rather than trusting the script to keep emitting them.
 checkContains('script defines the GONE state',      $wrHtml, "renderGone");
