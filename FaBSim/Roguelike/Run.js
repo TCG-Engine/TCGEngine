@@ -480,7 +480,7 @@
                 if (run.gold < price) throw new Error('You cannot afford this card.');
                 update({...events.take(run, card), market: {...run.market, stock: run.market.stock.filter(item => item !== card)},
                     gold: run.gold - price});
-            }, parent, power?.text || (content.gearSlots[card] ? 'Added to inventory. Equip from your loadout before battle.' : ''), `${price} gold`);
+            }, parent, power?.text || (content.gearSlots[card] ? 'Equips automatically when the slot is free.' : ''), `${price} gold`);
         }
         const actions = actionRow();
         const recovery = Math.max(0, Math.min(5, content.heroes[run.hero].startHealth - run.health));
@@ -495,76 +495,216 @@
         button('Leave the market', () => marketUpdate({market: null}), actions);
     }
 
-    function formatCardList(cards, showSingles = false) {
+    function countCards(cards) {
         const counts = new Map();
         for (const card of cards) counts.set(card, (counts.get(card) || 0) + 1);
-        return [...counts].map(([card, count]) => {
+        return counts;
+    }
+
+    function formatCardList(cards) {
+        return [...countCards(cards)].map(([card, count]) => {
             const name = content.cardNames[card] || card;
-            return count > 1 || showSingles ? `${count}× ${name}` : name;
+            return count > 1 ? `${count}× ${name}` : name;
         }).join(', ');
     }
 
-    function openRunDialog(opener, title) {
+    function openRunDialog(opener, title, inventory = false) {
         const dialog = document.createElement('dialog');
         dialog.className = 'fab-run-dialog';
-        dialog.setAttribute('aria-labelledby', 'fab-run-dialog-title');
-        setupHeading(title, dialog, 'h2').id = 'fab-run-dialog-title';
         const close = document.createElement('button');
         close.type = 'button';
-        close.textContent = 'Close';
         close.autofocus = true;
         close.addEventListener('click', () => dialog.close());
         const body = document.createElement('div');
         body.className = 'fab-run-dialog-body';
-        dialog.append(body, close);
-        dialog.addEventListener('close', () => dialog.remove());
+        if (inventory) {
+            dialog.classList.add('fab-inventory-dialog');
+            dialog.setAttribute('aria-label', title);
+            close.className = 'btn fab-inventory-close';
+            close.setAttribute('aria-label', 'Close');
+            const closeMark = document.createElement('span');
+            closeMark.className = 'fab-inventory-close-mark';
+            closeMark.setAttribute('aria-hidden', 'true');
+            close.append(closeMark);
+            const preview = document.createElement('img');
+            preview.className = 'fab-inventory-preview';
+            preview.alt = '';
+            preview.hidden = true;
+            dialog.append(body, close, preview);
+            body.addEventListener('scroll', () => { preview.hidden = true; });
+            opener.setAttribute('aria-expanded', 'true');
+        } else {
+            dialog.setAttribute('aria-labelledby', 'fab-run-dialog-title');
+            setupHeading(title, dialog, 'h2').id = 'fab-run-dialog-title';
+            close.textContent = 'Close';
+            dialog.append(body, close);
+        }
+        dialog.addEventListener('close', () => {
+            if (inventory) opener.setAttribute('aria-expanded', 'false');
+            dialog.remove();
+        });
         view.append(dialog);
         opener.focus();
         dialog.showModal();
         return body;
     }
 
-    function showRunCards(body) {
-        body.replaceChildren();
-        const deck = document.createElement('p');
-        deck.textContent = formatCardList(run.deck, true) || 'Empty deck';
-        body.append(deck);
-        if (run.powers.length) {
-            const powers = document.createElement('p');
-            powers.textContent = run.powers.map(id => content.cardNames[id]).join(', ');
-            body.append(powers);
-        }
-        if (!run.battle && run.inventory.length) {
-            const outfit = document.createElement('div');
-            outfit.className = 'fab-run-choices';
-            const hands = ['Hand', 'Off-Hand', 'Two hands'];
-            const equipped = [...run.gear];
-            for (const [position, card] of run.inventory.entries()) {
-                const slot = content.gearSlots[card];
-                const index = equipped.indexOf(card);
-                if (index >= 0) equipped.splice(index, 1);
-                button(content.cardNames[card], () => {
-                    let gear = [...run.gear];
-                    if (index >= 0) gear.splice(gear.indexOf(card), 1);
-                    else {
-                        if (slot === 'Two hands') gear = gear.filter(id => !hands.includes(content.gearSlots[id]));
-                        else if (hands.includes(slot)) {
-                            gear = gear.filter(id => content.gearSlots[id] !== 'Two hands' && (slot !== 'Off-Hand' || content.gearSlots[id] !== 'Off-Hand'));
-                            const held = gear.filter(id => hands.includes(content.gearSlots[id]));
-                            if (held.length >= 2) gear.splice(gear.indexOf(held[held.length - 1]), 1);
-                        } else gear = gear.filter(id => content.gearSlots[id] !== slot);
-                        gear.push(card);
-                    }
-                    saveRun({...run, gear});
-                    showRunCards(body);
-                    // The action wrapper enables the rebuilt buttons when it settles.
-                    const replacement = body.querySelectorAll('button')[position];
-                    replacement.disabled = false;
-                    replacement.focus();
-                }, outfit, index >= 0 ? `Unequip · ${slot}` : `Equip · ${slot}`);
+    function inventorySection(parent, title, className) {
+        const section = document.createElement('section');
+        section.className = `fab-inventory-section ${className}`;
+        if (title) setupHeading(title, section);
+        else section.setAttribute('aria-label', 'Equipment');
+        parent.append(section);
+        return section;
+    }
+
+    function inventoryItem(parent, card, label, description = '', action = null, tile = false) {
+        const item = action ? button(label, action, parent) : document.createElement('div');
+        item.classList.add('fab-inventory-item');
+        const image = document.createElement('img');
+        image.src = `/TCGEngine/FaBSim/WebpImages/${card}.webp`;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.addEventListener('error', () => { image.style.visibility = 'hidden'; }, {once: true});
+        item.replaceChildren(image);
+        if (tile) {
+            item.classList.add('fab-inventory-tile');
+            item.setAttribute('aria-label', action && description ? `${label} · ${description}` : label);
+            if (!action) image.alt = label;
+            image.addEventListener('error', () => item.append(document.createTextNode(label)), {once: true});
+        } else {
+            const copy = document.createElement('span');
+            const name = document.createElement('strong');
+            name.textContent = label;
+            copy.append(name);
+            if (description) {
+                const detail = document.createElement('small');
+                detail.textContent = description;
+                copy.append(detail);
             }
-            body.append(outfit);
+            item.append(copy);
         }
+        if (!action) {
+            parent.append(item);
+            item.tabIndex = 0;
+        }
+        const preview = parent.closest('dialog').querySelector('.fab-inventory-preview');
+        const showPreview = () => {
+            if (!image.naturalWidth) return;
+            preview.src = image.src;
+            preview.hidden = false;
+            const rect = item.getBoundingClientRect();
+            window.PositionCardDetail(preview, rect.left + rect.width / 2, rect.top + rect.height / 2,
+                preview.offsetWidth, preview.offsetHeight, item);
+        };
+        const hidePreview = () => { preview.hidden = true; };
+        item.addEventListener('pointerenter', event => { if (event.pointerType !== 'touch') showPreview(); });
+        item.addEventListener('pointerleave', hidePreview);
+        item.addEventListener('focus', () => { if (item.matches(':focus-visible')) showPreview(); });
+        item.addEventListener('blur', hidePreview);
+        image.addEventListener('load', () => { if (item.matches(':hover, :focus-visible')) showPreview(); });
+        return item;
+    }
+
+    function showRunCards(body) {
+        body.closest('dialog').querySelector('.fab-inventory-preview').hidden = true;
+        body.replaceChildren();
+        const equipment = inventorySection(body, '', 'fab-inventory-equipment');
+        if (run.battle) paragraph('Equipment can be changed between battles.', 'fab-inventory-muted', equipment);
+        const equipped = [...run.gear];
+        const entries = run.inventory.map((card, position) => {
+            const index = equipped.indexOf(card);
+            if (index >= 0) equipped.splice(index, 1);
+            return {card, position, equipped: index >= 0, slot: content.gearSlots[card]};
+        });
+        const addGear = (parent, entry) => {
+            const {card, position, slot} = entry;
+            const verb = entry.equipped ? 'Unequip' : 'Equip';
+            const action = run.battle ? null : () => {
+                let gear;
+                if (entry.equipped) {
+                    gear = [...run.gear];
+                    gear.splice(gear.indexOf(card), 1);
+                } else gear = events.equipGear(run.gear, card);
+                saveRun({...run, gear});
+                showRunCards(body);
+                const replacement = body.querySelector(`[data-inventory-position="${position}"]`);
+                replacement.disabled = false;
+                replacement.focus();
+            };
+            inventoryItem(parent, card, content.cardNames[card] || card, action ? `${verb} · ${slot}` : slot, action, true)
+                .dataset.inventoryPosition = position;
+        };
+        const slots = document.createElement('div');
+        slots.className = 'fab-inventory-slots';
+        equipment.append(slots);
+        function addSlot(label, area, entry) {
+            const cell = document.createElement('div');
+            cell.className = 'fab-inventory-slot';
+            cell.dataset.slot = area;
+            cell.setAttribute('role', 'group');
+            cell.setAttribute('aria-label', entry ? label : `${label}, empty`);
+            slots.append(cell);
+            if (entry) addGear(cell, entry);
+            else cell.classList.add('fab-inventory-empty-slot');
+        }
+        const worn = entries.filter(entry => entry.equipped);
+        const addArmor = slot => addSlot(slot, slot.toLowerCase(), worn.find(entry => entry.slot === slot));
+        const twoHanded = worn.find(entry => entry.slot === 'Two hands');
+        const weapons = worn.filter(entry => entry.slot === 'Hand');
+        const offHand = worn.find(entry => entry.slot === 'Off-Hand');
+        addArmor('Head');
+        if (twoHanded) addSlot('Two hands', 'two-hands', twoHanded);
+        else addSlot('Weapon', 'weapon', weapons[0]);
+        addArmor('Chest');
+        addArmor('Arms');
+        addArmor('Legs');
+        if (!twoHanded) addSlot(weapons[1] ? 'Second weapon' : 'Off-hand', 'off-hand', weapons[1] || offHand);
+        setupHeading('Inventory', equipment, 'h4');
+        const inventory = document.createElement('div');
+        inventory.className = 'fab-inventory-tiles';
+        equipment.append(inventory);
+        const spare = entries.filter(entry => !entry.equipped);
+        for (const entry of spare) addGear(inventory, entry);
+        if (!spare.length) paragraph('No spare equipment', 'fab-inventory-muted', equipment);
+
+        const cardSections = document.createElement('div');
+        cardSections.className = 'fab-inventory-card-sections';
+        body.append(cardSections);
+        const powers = inventorySection(cardSections, 'Powers', 'fab-inventory-powers');
+        const powerList = document.createElement('div');
+        powers.append(powerList);
+        for (const [id, count] of countCards(run.powers)) {
+            const name = content.cardNames[id] || id;
+            inventoryItem(powerList, id, count > 1 ? `${name} ×${count}` : name, content.legacy.powers[id]?.text);
+        }
+        if (!run.powers.length) paragraph('No powers collected', 'fab-inventory-muted', powers);
+
+        const deck = inventorySection(cardSections, `Deck · ${run.deck.length} cards`, 'fab-inventory-deck');
+        const list = document.createElement('ul');
+        list.className = 'fab-inventory-tiles';
+        deck.append(list);
+        const cards = [...countCards(run.deck)].sort(([a], [b]) =>
+            (content.cardNames[a] || a).localeCompare(content.cardNames[b] || b));
+        for (const [card, count] of cards) {
+            const row = document.createElement('li');
+            list.append(row);
+            const name = content.cardNames[card] || card;
+            const tile = inventoryItem(row, card, name, '', null, true);
+            if (count > 1) {
+                tile.dataset.copies = count;
+                const stackLabel = `${name}, ${count} copies`;
+                tile.setAttribute('aria-label', stackLabel);
+                tile.querySelector('img').alt = stackLabel;
+                const badge = document.createElement('span');
+                badge.className = 'fab-inventory-copy-count';
+                badge.setAttribute('aria-hidden', 'true');
+                badge.textContent = `×${count}`;
+                tile.append(badge);
+            }
+        }
+        if (!cards.length) paragraph('Empty deck', 'fab-inventory-muted', deck);
+
     }
 
     function previewEncounter(id) {
@@ -587,15 +727,21 @@
             if (type === 'cards') {
                 counter.type = 'button';
                 counter.setAttribute('aria-haspopup', 'dialog');
+                counter.setAttribute('aria-expanded', 'false');
                 counter.addEventListener('click', () => {
-                    if (!pending) showRunCards(openRunDialog(counter, 'Your deck, equipment, and powers'));
+                    if (!pending) showRunCards(openRunDialog(counter, 'Your deck, equipment, and powers', true));
                 });
             } else {
                 counter.setAttribute('role', 'img');
             }
             counter.setAttribute('aria-label', `${label}: ${total}`);
             counter.title = label;
-            counter.textContent = total;
+            if (type === 'cards') {
+                const backpack = document.createElement('span');
+                backpack.className = 'fab-run-backpack';
+                backpack.setAttribute('aria-hidden', 'true');
+                counter.append(backpack, String(total));
+            } else counter.textContent = total;
             stats.append(counter);
         }
         parent.append(stats);

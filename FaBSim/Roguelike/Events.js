@@ -57,9 +57,31 @@
             return selection('add', sample(run, query.slots, query.rarity, query.any), query.reroll === false ? null : query);
         }
 
+        const handSlots = ['Hand', 'Off-Hand', 'Two hands'];
+
+        function equipGear(gear, card, replace = true) {
+            const slot = content.gearSlots[card];
+            if (!slot) return gear;
+            let next;
+            if (slot === 'Two hands') {
+                next = gear.filter(id => !handSlots.includes(content.gearSlots[id]));
+            } else if (handSlots.includes(slot)) {
+                next = gear.filter(id => content.gearSlots[id] !== 'Two hands'
+                    && (slot !== 'Off-Hand' || content.gearSlots[id] !== 'Off-Hand'));
+                const held = next.filter(id => handSlots.includes(content.gearSlots[id]));
+                if (held.length >= 2) next.splice(next.lastIndexOf(held.at(-1)), 1);
+            } else {
+                next = gear.filter(id => content.gearSlots[id] !== slot);
+            }
+            return replace || next.length === gear.length ? [...next, card] : gear;
+        }
+
         function take(run, card) {
             if (legacy.powers[card]) return {...run, powers: [...run.powers, card]};
-            if (content.gearSlots[card]) return {...run, inventory: [...run.inventory, card]};
+            if (content.gearSlots[card]) {
+                return {...run, inventory: [...run.inventory, card],
+                    gear: run.battle ? run.gear : equipGear(run.gear, card, false)};
+            }
             return {...run, deck: [...run.deck, card]};
         }
 
@@ -224,6 +246,6 @@
             }
         }
 
-        return {pick, offer, take, choose, crossroads, market, price, actions, event, rewardSlots, regionalEvents};
+        return {pick, offer, take, equipGear, choose, crossroads, market, price, actions, event, rewardSlots, regionalEvents};
     };
 })();

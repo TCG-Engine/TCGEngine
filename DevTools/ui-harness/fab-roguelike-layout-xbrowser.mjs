@@ -100,6 +100,109 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             }
         };
         await page.route('**/*', routeRequest);
+        await page.setViewportSize({width: 390, height: 800});
+        await loadRun(page, {...run, deck: ['head_jab_blue', 'head_jab_blue', ...Array(3).fill('head_jab_red'),
+            'ancestral_empowerment_red', 'blaze_headlong_red', 'brand_with_cinderclaw_blue', 'brand_with_cinderclaw_red',
+            'breaking_point_red', 'lava_burst_red', 'lava_vein_loyalty_blue', 'lava_vein_loyalty_red', 'leg_tap_yellow',
+            'phoenix_flame_red', 'phoenix_form_red', 'razor_reflex_red', 'rise_from_the_ashes_red', 'wounding_blow_red'], powers: ['rogue603'],
+            gear: ['ironrot_plate'], inventory: ['ironrot_plate'], travel: [],
+            market: {id: 8, stock: ['hope_merchants_hood', 'arcanite_skullcap']}});
+        await page.getByRole('button', {name: /Hope Merchant/}).click();
+        await page.getByRole('button', {name: /Arcanite Skullcap/}).click();
+        const stateAfterPurchases = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        assert.deepEqual(stateAfterPurchases.gear, ['ironrot_plate', 'hope_merchants_hood']);
+        assert.deepEqual(stateAfterPurchases.inventory, ['ironrot_plate', 'hope_merchants_hood', 'arcanite_skullcap']);
+        await page.getByRole('button', {name: /Cards in deck:/}).click();
+        const inventoryDialog = page.getByRole('dialog', {name: 'Your deck, equipment, and powers'});
+        const inventoryBoard = inventoryDialog.locator('.fab-inventory-slots');
+        const equippedHood = inventoryBoard.getByRole('button', {name: /Hope Merchant.*Unequip/});
+        assert.equal(await equippedHood.count(), 1);
+        assert.equal(await inventoryBoard.innerText(), '', 'equipment slots should have no visible labels');
+        assert.equal(await inventoryBoard.getByRole('group', {name: 'Arms, empty'}).count(), 1);
+        assert.equal(await inventoryDialog.getByRole('heading', {name: 'Equipment', exact: true}).count(), 0);
+        assert.equal(await inventoryDialog.getByRole('heading', {name: 'Inventory', exact: true}).count(), 1);
+        assert.equal(await inventoryDialog.getByRole('heading', {name: 'Deck · 19 cards'}).count(), 1);
+        assert.equal(await inventoryDialog.locator('.fab-inventory-deck li').count(), 16);
+        assert.equal(await inventoryDialog.locator('[data-copies="2"] .fab-inventory-copy-count').textContent(), '×2');
+        assert.equal(await inventoryDialog.locator('[data-copies="3"] .fab-inventory-copy-count').textContent(), '×3');
+        assert.equal(await inventoryDialog.locator('.fab-inventory-copy-count').count(), 2);
+        const blueCards = inventoryDialog.getByRole('img', {name: 'Head Jab · Blue, 2 copies', exact: true});
+        assert.equal(await blueCards.count(), 1);
+        assert.equal(await inventoryDialog.getByRole('img', {name: 'Head Jab · Red, 3 copies', exact: true}).count(), 1);
+        assert.equal(await inventoryDialog.locator('[data-copies="2"]').getAttribute('aria-label'), 'Head Jab · Blue, 2 copies');
+        assert.ok(await inventoryDialog.locator('.fab-inventory-powers small').textContent());
+        const scrollBody = inventoryDialog.locator('.fab-run-dialog-body');
+        await scrollBody.evaluate(body => Promise.all(body.getAnimations().map(animation => animation.finished)));
+        const powerPanel = inventoryDialog.locator('.fab-inventory-powers');
+        const deckPanel = inventoryDialog.locator('.fab-inventory-deck');
+        const mobilePowers = await powerPanel.boundingBox();
+        assert.ok(mobilePowers.y + mobilePowers.height < (await deckPanel.boundingBox()).y);
+        assert.ok(await scrollBody.evaluate(body => body.scrollWidth <= body.clientWidth + 1));
+        assert.equal(await scrollBody.evaluate(body => body.scrollTop), 0, 'inventory should open at the top');
+        const closeInventory = inventoryDialog.getByRole('button', {name: 'Close'});
+        const closeStyle = await closeInventory.evaluate(button => {
+            const style = getComputedStyle(button);
+            return [style.backgroundColor, style.borderTopWidth];
+        });
+        assert.deepEqual(closeStyle, ['rgba(0, 0, 0, 0)', '0px']);
+        const closeAtTop = await closeInventory.boundingBox();
+        const closeMark = await closeInventory.locator('.fab-inventory-close-mark').boundingBox();
+        assert.ok(closeAtTop.width >= 44 && closeAtTop.height >= 44);
+        assert.ok(Math.abs(closeAtTop.x + closeAtTop.width / 2 - closeMark.x - closeMark.width / 2) < 1);
+        assert.ok(Math.abs(closeAtTop.y + closeAtTop.height / 2 - closeMark.y - closeMark.height / 2) < 1);
+        await scrollBody.evaluate(body => { body.scrollTop = body.scrollHeight; });
+        assert.ok(await scrollBody.evaluate(body => body.scrollTop > 0));
+        assert.deepEqual(await closeInventory.boundingBox(), closeAtTop);
+        await scrollBody.evaluate(body => { body.scrollTop = 0; });
+        if (process.env.SHOTS_DIR) {
+            await inventoryDialog.screenshot({path: join(process.env.SHOTS_DIR, `fab-inventory-${name}-390.png`)});
+        }
+        await page.setViewportSize({width: 1280, height: 850});
+        const equipment = await inventoryDialog.locator('.fab-inventory-equipment').boundingBox();
+        const deck = await deckPanel.boundingBox();
+        const powersAboveDeck = await powerPanel.boundingBox();
+        assert.ok(equipment.x + equipment.width < deck.x, 'inventory should show equipment and deck side by side');
+        assert.ok(powersAboveDeck.x === deck.x && powersAboveDeck.y + powersAboveDeck.height < deck.y);
+        const desktopClose = await closeInventory.boundingBox();
+        assert.ok(powersAboveDeck.x + powersAboveDeck.width > desktopClose.x, 'Close should not reserve a column');
+        const [head, chest, arms, legs, weapon, offHand] = await Promise.all(['head', 'chest', 'arms', 'legs', 'weapon', 'off-hand']
+            .map(slot => inventoryBoard.locator(`[data-slot="${slot}"]`).boundingBox()));
+        assert.ok(head.y < chest.y && chest.y < legs.y && head.x === chest.x && chest.x === legs.x);
+        assert.ok(chest.y === arms.y && arms.x > chest.x);
+        assert.ok(head.y === weapon.y && legs.y === offHand.y && weapon.x === arms.x && arms.x === offHand.x);
+        const beforePreview = await scrollBody.boundingBox();
+        await blueCards.first().evaluate(image => image.decode());
+        await blueCards.first().hover();
+        const preview = inventoryDialog.locator('.fab-inventory-preview');
+        await preview.waitFor();
+        assert.ok((await preview.boundingBox()).width > (await blueCards.first().boundingBox()).width);
+        assert.deepEqual(await scrollBody.boundingBox(), beforePreview);
+        await closeInventory.hover();
+        await preview.waitFor({state: 'hidden'});
+        if (process.env.SHOTS_DIR) {
+            await inventoryDialog.screenshot({path: join(process.env.SHOTS_DIR, `fab-inventory-${name}-1280.png`)});
+        }
+        await inventoryDialog.getByRole('button', {name: /Arcanite Skullcap.*Equip/}).click();
+        assert.equal(await inventoryBoard.getByRole('button', {name: /Arcanite Skullcap.*Unequip/}).count(), 1);
+        assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).gear, saveKey),
+            ['ironrot_plate', 'arcanite_skullcap']);
+        const handEquipment = await page.evaluate(() => {
+            const content = JSON.parse(document.getElementById('fab-run-content').textContent);
+            const events = window.createFaBRoguelikeEvents(content);
+            const tryEquip = (gear, item) => events.take({gear, inventory: [...gear]}, item).gear;
+            return [
+                tryEquip([], 'voltaire_strike_twice'),
+                tryEquip(['voltaire_strike_twice'], 'steelbraid_buckler'),
+                tryEquip(['spiders_bite'], 'steelbraid_buckler'),
+                tryEquip(['spiders_bite', 'steelbraid_buckler'], 'orbitoclast'),
+                tryEquip(['steelbraid_buckler'], 'voltaire_strike_twice'),
+                tryEquip(['spiders_bite'], 'orbitoclast'),
+            ];
+        });
+        assert.deepEqual(handEquipment, [['voltaire_strike_twice'], ['voltaire_strike_twice'],
+            ['spiders_bite', 'steelbraid_buckler'], ['spiders_bite', 'steelbraid_buckler'],
+            ['steelbraid_buckler'], ['spiders_bite', 'orbitoclast']]);
+
         for (const width of [1280, 768, 390, 320]) {
             await page.setViewportSize({ width, height: 850 });
             for (const market of [false, true]) {
@@ -251,7 +354,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             await story.getByText(/Your search for Ira/).waitFor();
             await deckCounter.click();
             const inventory = page.getByRole('dialog', { name: 'Your deck, equipment, and powers' });
-            await inventory.getByText(/Head Jab/).waitFor();
+            await inventory.getByRole('img', {name: /Head Jab/}).waitFor();
             await page.keyboard.press('Escape');
             await inventory.waitFor({ state: 'hidden' });
             await door.click();
@@ -454,6 +557,8 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.locator('.fab-run-image-choice').first().click();
         await page.getByRole('button', { name: /Cards in deck:/ }).click();
         const loadout = page.getByRole('dialog', { name: 'Your deck, equipment, and powers' });
+        assert.equal(await loadout.locator('[data-slot="weapon"] button').count(), 1);
+        assert.equal(await loadout.locator('[data-slot="off-hand"] button').count(), 1);
         await loadout.getByRole('button', { name: /Ironrot Plate.*Unequip/ }).click();
         await loadout.getByRole('button', { name: /Ironrot Plate.*Equip/ }).click();
         assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).gear, saveKey), arakniRun.gear);
@@ -675,6 +780,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.goto(origin + path);
         await page.getByRole('button', {name: 'Scabskin Leathers'}).click();
         assert.ok(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).inventory.includes('scabskin_leathers'), saveKey));
+        assert.ok(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).gear.includes('scabskin_leathers'), saveKey));
         await localMap.getByRole('img', {name: /Optional hunt: Rek’vas Venomscale, defeated/}).waitFor();
         await page.getByRole('button', {name: /Rhinar, 22 life/}).click();
         const bossEncounter = page.waitForRequest(request => request.postDataJSON()?.action === 'start');
