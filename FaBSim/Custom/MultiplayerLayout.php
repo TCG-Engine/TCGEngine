@@ -24,20 +24,27 @@
   .is-mine [data-zone=Equipment]>div{max-width:240px;margin:auto}
 }
 @media(max-width:700px){.fab-upf-opponents{gap:6px;min-height:0}.fab-upf-seat{padding:8px}.fab-upf-seat-header{flex-wrap:wrap}.fab-upf-seat h2{font-size:12px}.fab-upf-summary{font-size:10px}.fab-upf-seat.is-summary .fab-upf-zone:not([data-zone=Hero]){display:none}.fab-upf-seat.is-mine{padding:12px}.fab-upf-panel{left:10px;top:20vh;width:calc(100vw - 20px)}.fab-upf-panel header small{display:none}}
+#fabLayersWindow{
+  box-sizing:border-box;left:50%;top:30vh;transform:translateX(-50%);width:max-content;
+  min-width:min(220px,calc(100vw - 20px));max-width:min(560px,calc(100vw - 20px));
+}
+#fabLayersWindow header{padding:6px 10px}
+#fabLayersWindow .fab-upf-panel-body{padding:8px 10px;max-height:calc(65vh - 40px)}
+#fabLayersWindow .fab-upf-empty{text-align:center;margin:0}
+body.fab-lunge-active:not(.fab-upf-active) #fabLayersWindow{visibility:hidden;pointer-events:none}
 </style>
 <style><?php readfile(__DIR__ . '/MultiplayerTable.css'); ?></style>
 <main id="fab-upf-board" aria-label="Ultimate Pit Fight">
   <div class="fab-upf-opponents" id="fab-upf-opponents"></div><div id="fab-upf-own"></div>
 </main>
-<section class="fab-upf-panel" id="fab-upf-stack-panel" aria-label="Stack" hidden>
-  <header tabindex="0" aria-label="Move stack panel with arrow keys"><h2>Stack <small>Last in, first out · drag to move</small></h2><button type="button" data-fab-close="stack" aria-label="Hide stack">×</button></header>
-  <div class="fab-upf-panel-body" id="fab-upf-stack"></div>
+<section class="fab-upf-panel" id="fabLayersWindow" aria-label="Active layers" hidden>
+  <header tabindex="0" aria-label="Move active layers panel with arrow keys"><h2>Active Layers <small>Latest resolves first</small></h2></header>
+  <div class="fab-upf-panel-body" id="fabLayers"></div>
 </section>
 <section class="fab-upf-panel" id="fab-upf-chain-panel" aria-label="Combat chain" aria-describedby="fab-upf-chain-status" hidden>
   <header tabindex="0" aria-label="Move combat chain panel with arrow keys">
     <div data-fab-chain-totals></div>
     <?php include __DIR__ . '/CombatProgress.php'; ?>
-    <button type="button" data-fab-close="chain" aria-label="Hide combat chain">×</button>
   </header>
   <div class="fab-upf-panel-body"><p id="fab-upf-chain-status" class="fab-upf-status is-empty">No active combat chain.</p><div id="fab-upf-chain-view"></div></div>
 </section>
@@ -59,7 +66,6 @@
       toggle.addEventListener('click', updateExpanded);
       updateExpanded();
     }
-    panelButtons.stack.setAttribute('aria-controls', active ? 'fab-upf-stack-panel' : 'fabLayersWindow');
     const winner = Number(window.WinnerData);
     const priority = winner ? 0 : Number(window.PriorityPlayerData);
     if (!active) {
@@ -74,7 +80,7 @@
   }
   const label=name=>({CombatChain:'Combat chain',ActionPoints:'Action points',Temp:'Search results',Health:'Life'})[name] || name;
   function raisePanel(panel){document.querySelectorAll('.fab-upf-panel').forEach(p=>p.style.zIndex=p===panel?'151':'150');}
-  function panelToggle(kind,open,focus) {
+  function panelToggle(kind,open) {
     const panel = panelFor(kind);
     const shouldOpen = open ?? panel.hidden;
     if (shouldOpen && !document.body.classList.contains('fab-upf-active')) {
@@ -85,12 +91,12 @@
     if (shouldOpen) {
       raisePanel(panel);
       window.FaBClampPanel(panel);
-      if (focus) panel.querySelector('header').focus();
     }
   }
 
   function updatePanelCount(kind, count, autoOpen = true) {
-    panelButtons[kind].querySelector('span').textContent = count;
+    panelButtons[kind].querySelector('[data-fab-panel-count]').textContent = count;
+    if (kind === 'chain') panelButtons[kind].setAttribute('aria-label', 'Combat chain ' + count);
     if (count > 0 && counts[kind] === 0 && autoOpen) panelToggle(kind, true);
     if (count === 0 && counts[kind] > 0) panelToggle(kind, false);
     counts[kind] = count;
@@ -122,11 +128,11 @@
   function renderStack(multiplayer, cardSize) {
     const data = String(window.StackData || '');
     const count = data.trim() ? data.split('<|>').length : 0;
-    const view = document.getElementById(multiplayer ? 'fab-upf-stack' : 'fabLayers');
-    view.innerHTML = count ? PopulateZone('Stack', data, cardSize, './FaBSim/concat', '0', 'All') : multiplayer
-      ? '<p class="fab-upf-empty">No cards or abilities on the stack.</p>'
-      : '<div><strong>No active layers</strong>Instants, triggers, and resolving abilities appear here.</div>';
+    const view = document.getElementById('fabLayers');
+    view.innerHTML = count ? PopulateZone('Stack', data, cardSize, './FaBSim/concat', '0', 'All')
+      : '<p class="fab-upf-empty">No active layers.</p>';
     updatePanelCount('stack', count, multiplayer || panelFor('chain').hidden);
+    window.FaBClampPanel(panelFor('stack'));
   }
   function focusSeat(seat){focusedSeat=seat;if(lastRender)window.RenderFaBMultiplayer(...lastRender);}
   function makeZone(seat,zone,row){
@@ -309,20 +315,25 @@
     if(event.target.parentElement===event.currentTarget&&event.propertyName==='flex-basis')redrawAfterLayout();
   });
   Object.entries(panelButtons).forEach(([kind, button]) => {
-    button.onclick = () => panelToggle(kind, undefined, true);
-  });
-  document.getElementById('fab-table').addEventListener('click', event => {
-    const button = event.target.closest('[data-fab-close]');
-    if (!button) return;
-    const kind = button.dataset.fabClose;
-    panelToggle(kind, false);
-    panelButtons[kind].focus();
-  });
-  document.querySelectorAll('.fab-upf-panel').forEach(panel=>{
+    const panel = panelFor(kind);
+    const dismiss = event => {
+      if (event.key !== 'Escape' || panel.hidden) return;
+      event.preventDefault();
+      panelToggle(kind, false);
+      button.focus();
+    };
+    button.onclick = () => panelToggle(kind);
+    button.addEventListener('keydown', event => {
+      dismiss(event);
+      if (event.key === 'ArrowDown' && !panel.hidden) {
+        event.preventDefault();
+        panel.querySelector('header').focus();
+      }
+    });
     window.FaBMakeDraggablePanel(panel, panel.querySelector('header'));
     if (panel.querySelector('[data-fab-drag-handle]')) window.FaBMakeDraggablePanel(panel, panel.querySelector('[data-fab-drag-handle]'));
     panel.addEventListener('pointerdown',()=>raisePanel(panel));
-    panel.addEventListener('keydown',event=>{if(event.key==='Escape')panel.querySelector('[data-fab-close]').click();});
+    panel.addEventListener('keydown', dismiss);
   });
 })();
 </script>

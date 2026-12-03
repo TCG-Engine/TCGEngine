@@ -29,7 +29,7 @@ async function seedBoard(page) {
             theirHero: ['rogue018'], myHero: ['fai'], myDeck: ['head_jab_red'], myWeapons: ['searing_emberblade'] })) {
             document.getElementById(zone).innerHTML = cards(zone, ids);
         }
-        window.PopulateZone = (zone, card, size) => cards(zone, [card], size);
+        window.PopulateZone = (zone, card, size) => cards(zone, card.split('<|>'), size);
         window.myArenaData = 'rogue603';
         window.myHealthData = 15;
         window.theirHealthData = 5;
@@ -95,6 +95,45 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             const {left, right} = document.getElementById('fab-upf-chain-panel').getBoundingClientRect();
             return left >= 7 && right <= innerWidth - 7;
         });
+
+        await page.setViewportSize({width: 1440, height: 900});
+        await page.evaluate(() => {
+            window.StackData = 'zap_blue';
+            window.RenderFaBMultiplayer('', 0, [], 82, 1);
+        });
+        const stackToggle = page.getByRole('button', {name: 'Stack 1', exact: true});
+        const stackPanel = page.getByRole('region', {name: 'Active layers'});
+        const stackToggleBox = await stackToggle.boundingBox();
+        await stackToggle.click();
+        assert.equal(await panel.isVisible(), false);
+        const initialStack = await stackPanel.boundingBox();
+        assert.ok(initialStack.width < 320 && initialStack.height < 170, 'one layer should use a compact panel');
+        const stackHeader = stackPanel.locator('header');
+        const grip = await stackHeader.boundingBox();
+        await page.mouse.move(grip.x + 12, grip.y + grip.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(grip.x + 76, grip.y + grip.height / 2 + 34, {steps: 4});
+        await page.mouse.up();
+        const movedStack = await stackPanel.boundingBox();
+        assert.ok(Math.abs(movedStack.x - initialStack.x - 64) < 1);
+        assert.ok(Math.abs(movedStack.y - initialStack.y - 34) < 1);
+        await stackToggle.click();
+        assert.equal(await stackPanel.isVisible(), false);
+        assert.deepEqual(await stackToggle.boundingBox(), stackToggleBox);
+        await stackToggle.click();
+        assert.deepEqual(await stackPanel.boundingBox(), movedStack);
+        await stackToggle.press('ArrowDown');
+        assert.equal(await stackHeader.evaluate(header => header === document.activeElement), true);
+        await stackHeader.press('Escape');
+        assert.equal(await stackPanel.isVisible(), false);
+        assert.equal(await stackToggle.evaluate(button => button === document.activeElement), true);
+        await page.reload();
+        await seedBoard(page);
+        await page.locator('#fabLayersToggle').click();
+        const savedStack = await stackPanel.boundingBox();
+        assert.ok(Math.abs(savedStack.x - movedStack.x) < 1 && Math.abs(savedStack.y - movedStack.y) < 1);
+        await page.locator('#fabLayersToggle').click();
+        await page.setViewportSize({width: 800, height: 700});
 
         const hand = page.locator('#myHand');
         await hand.evaluate(hand => {
@@ -241,11 +280,23 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             await phone.getByRole('button', {name: 'Undo last action'}).tap();
             assert.deepEqual(await phone.evaluate(() => window.undo), [10004, '']);
             assert.equal(await menu.getAttribute('aria-expanded'), 'false');
-            await menu.tap();
-            await phone.getByRole('button', {name: /Combat chain/}).tap();
+            const chainToggle = phone.getByRole('button', {name: /Combat chain/});
+            const chainToggleBox = await chainToggle.boundingBox();
+            await chainToggle.tap();
             await phone.locator('#fab-upf-chain-panel').waitFor();
             assert.equal(await menu.getAttribute('aria-expanded'), 'false');
-            await phone.locator('#fab-upf-chain-panel [data-fab-close]').tap();
+            await chainToggle.tap();
+            assert.equal(await phone.locator('#fab-upf-chain-panel').isVisible(), false);
+            assert.deepEqual(await chainToggle.boundingBox(), chainToggleBox);
+            const mobileStackToggle = phone.locator('#fabLayersToggle');
+            const mobileToggleBox = await mobileStackToggle.boundingBox();
+            await mobileStackToggle.tap();
+            const mobileStack = phone.getByRole('region', {name: 'Active layers'});
+            const mobileStackBox = await mobileStack.boundingBox();
+            assert.ok(mobileStackBox.x >= 7 && mobileStackBox.x + mobileStackBox.width <= width - 7);
+            await mobileStackToggle.tap();
+            assert.equal(await mobileStack.isVisible(), false);
+            assert.deepEqual(await mobileStackToggle.boundingBox(), mobileToggleBox);
             const weapons = phone.locator('#myWeapons img');
             await weapons.first().tap();
             await weapons.last().tap();

@@ -47,7 +47,7 @@
 
 #fab-table-tools {
   position: relative;
-  z-index: 72;
+  z-index: 152;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -56,6 +56,7 @@
 }
 #fab-table-options { display: contents; }
 #fab-table-menu { display: none; }
+.fab-toolbar-short-label { display: none; }
 #fab-table-tools > :is(a, button),
 #fab-table-options > button {
   box-sizing: border-box;
@@ -70,7 +71,12 @@
   cursor: pointer;
 }
 :is(#fab-table-tools > a, #fab-table-tools > button, #fab-table-options > button):hover,
-:is(#fab-table-menu, #fab-table-options > button)[aria-expanded="true"] { background: #b89552; color: #10191e; }
+:is(#fab-table-menu, #fab-table-options > button, #fab-table-tools > [data-fab-panel])[aria-expanded="true"] { background: #b89552; color: #10191e; }
+#fab-table-tools > [data-fab-panel] [data-fab-panel-count] {
+  display: inline-block;
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+}
 :is(#fab-table-tools > a, #fab-table-tools > button, #fab-table-options > button):focus-visible { outline: 2px solid #f6d68b; outline-offset: 3px; }
 
 #fab-selection-prompt {
@@ -217,8 +223,11 @@
   #fab-table-tools { flex-wrap: nowrap; padding: 5px 8px; }
   #fab-table-tools > :is(a, button) { flex: none; min-height: 44px; padding-inline: 8px; }
   #fab-table-tools > a { display: grid; place-items: center; }
+  .fab-toolbar-full-label { display: none; }
+  .fab-toolbar-short-label { display: inline; }
   #fab-table-menu { display: block; width: 44px; margin-inline-start: auto; font-size: 19px; }
-  #fab-events-mount { margin-inline-end: 0; height: 44px; }
+  #fab-events-mount { flex: 0 1 80px; min-width: 0; margin-inline-end: 0; height: 44px; }
+  #fab-events-mount:empty { display: none; }
   #fab-events-mount #macro-card-toast-toggle { height: 44px; }
   #fab-table-options {
     display: none;

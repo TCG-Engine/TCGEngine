@@ -22,13 +22,16 @@ include __DIR__ . '/Playmats.php';
 <link rel="stylesheet" href="./FaBSim/Custom/TableControls.css?v=<?= filemtime(__DIR__ . '/TableControls.css') ?>">
 <div id="fab-table"<?= $fabIsRoguelike ? ' class="fab-roguelike-table"' : '' ?>>
 <nav id="fab-table-tools" aria-label="Table controls">
-  <a href="<?= $fabHomeHref ?>"><?= $fabIsRoguelike ? 'Return to run' : 'Home' ?></a>
+  <a href="<?= $fabHomeHref ?>" aria-label="<?= $fabIsRoguelike ? 'Return to run' : 'Home' ?>">
+    <span class="fab-toolbar-full-label"><?= $fabIsRoguelike ? 'Return to run' : 'Home' ?></span>
+    <span class="fab-toolbar-short-label" aria-hidden="true"><?= $fabIsRoguelike ? 'Run' : 'Home' ?></span>
+  </a>
   <div id="fab-events-mount"></div>
-  <button type="button" id="fab-upf-home" hidden>All opponents</button>
+  <button type="button" id="fab-upf-home" aria-label="All opponents" hidden><span class="fab-toolbar-full-label">All opponents</span><span class="fab-toolbar-short-label" aria-hidden="true">All</span></button>
+  <button type="button" id="fabLayersToggle" data-fab-panel="stack" aria-controls="fabLayersWindow" aria-expanded="false">Stack <span id="fabLayersCount" data-fab-panel-count>0</span></button>
+  <button type="button" id="fabCombatToggle" data-fab-panel="chain" aria-label="Combat chain 0" aria-controls="fab-upf-chain-panel" aria-expanded="false"><span class="fab-toolbar-full-label">Combat chain</span><span class="fab-toolbar-short-label" aria-hidden="true">Chain</span> <span id="fabCombatCount" data-fab-panel-count>0</span></button>
   <button type="button" id="fab-table-menu" aria-label="Table menu" aria-controls="fab-table-options" aria-expanded="false"><span aria-hidden="true">☰</span></button>
   <div id="fab-table-options">
-    <button type="button" id="fabLayersToggle" data-fab-panel="stack" aria-controls="fabLayersWindow" aria-expanded="false">Stack <span id="fabLayersCount">0</span></button>
-    <button type="button" id="fabCombatToggle" data-fab-panel="chain" aria-controls="fab-upf-chain-panel" aria-expanded="false">Combat chain <span id="fabCombatCount">0</span></button>
     <button type="button" data-fab-playmat-open aria-haspopup="dialog">Playmats</button>
     <button type="button" id="fab-undo">Undo last action</button>
     <button type="button" id="bug-report-button" onclick="openBugReportModal()">Report Bug</button>
@@ -157,17 +160,6 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #theirActionPointsSlot{top:calc(4% + (var(--fab-card-size) - 40px)/2)}
 #theirActionPointsSlot .widget-button-pass{display:none}
 
-/* The duel stack window. Both layouts use the same combat-chain panel. */
-.fab-floating-window{position:fixed;z-index:75;left:50%;top:31.5vh;transform:translateX(-50%);width:min(1480px,78vw);height:clamp(230px,34vh,310px);min-height:0;border:1px solid rgba(214,170,77,.48);border-radius:13px;background:linear-gradient(145deg,rgba(25,27,27,.98),rgba(9,12,14,.98));box-shadow:0 22px 70px rgba(0,0,0,.72);overflow:hidden;opacity:1;transition:opacity 120ms ease-out,visibility 0s linear 0s}
-.fab-floating-window[hidden]{display:none}
-body.fab-lunge-active .fab-floating-window:not([hidden]){opacity:0;visibility:hidden;pointer-events:none;transition:opacity 90ms ease-in,visibility 0s linear 90ms}
-.fab-window-header{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;border-bottom:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035)}
-.fab-window-title{font-size:19px;font-weight:800;letter-spacing:.01em}
-.fab-window-subtitle{margin-left:8px;color:#a9a49a;font-size:11px;font-weight:500}
-.fab-window-close{width:27px;height:27px;border:1px solid rgba(255,255,255,.13);border-radius:50%;background:#292b2b;color:#eee;cursor:pointer}
-.fab-empty-layer{display:grid;place-items:center;min-height:142px;padding:20px;color:#9d9b96;text-align:center}
-.fab-empty-layer strong{display:block;color:#ddd4c4;margin-bottom:7px}
-
 @media (max-width:900px){
   :root{--fab-card-size:64px}
   #myHandSlot,#theirHandSlot{left:27%;right:27%}
@@ -175,7 +167,6 @@ body.fab-lunge-active .fab-floating-window:not([hidden]){opacity:0;visibility:hi
   #theirEquipmentSlot{left:4px;transform:scale(.78);transform-origin:left top}
   #myWeaponsSlot,#theirWeaponsSlot{left:calc(50% - 145px);width:290px}
   .fab-duel-arena{left:calc(var(--fab-card-size) + 4px);right:max(55%,calc(50% + 150px))}
-  .fab-floating-window{top:29vh;width:88vw;height:38vh}
 }
 
 @media (max-width:599px){
@@ -272,9 +263,6 @@ body.fab-lunge-active .fab-floating-window:not([hidden]){opacity:0;visibility:hi
   .fab-roguelike-table #fab-their-arena{bottom:calc(50% + 100px)}
 }
 
-@media (prefers-reduced-motion:reduce){
-  .fab-floating-window{transition:none}
-}
 </style>
 
 <div class="fab-board" aria-hidden="true">
@@ -308,13 +296,6 @@ foreach ($zones as $zone => $label) {
 <div id="theirResourcesSlot" class="fab-zone fab-stat" data-label="Pitch"><div id="theirResources"></div></div>
 <div id="theirActionPointsSlot" class="fab-action-points"></div>
 
-<section id="fabLayersWindow" class="fab-floating-window" aria-label="Active layers" hidden>
-  <header class="fab-window-header">
-    <div><span class="fab-window-title">Active Layers</span><span class="fab-window-subtitle">latest resolves first</span></div>
-    <button class="fab-window-close" type="button" aria-label="Close active layers" data-fab-close="stack">×</button>
-  </header>
-  <div id="fabLayers" class="fab-empty-layer"><div><strong>No active layers</strong>Instants, triggers, and resolving abilities appear here.</div></div>
-</section>
 </div>
 </div>
 <?php
