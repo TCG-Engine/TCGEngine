@@ -76,6 +76,9 @@ $initialState['gameMode'] = ($lobby->format ?? '') === 'upf' ? 'UPF'
     : (empty($passiveSeats) ? strtoupper((string)($lobby->format ?? '')) : 'GOLDFISH');
 if ($roguelike !== null) {
     $initialState['roguelikeRun'] = $roguelike['runId'];
+    if (($roguelike['act'] ?? null) !== null) {
+        $initialState['roguelikeEncounter'] = ['act' => $roguelike['act'], 'washedScent' => $roguelike['washedScent']];
+    }
     $initialState['roguelikeSeatKeyHash'] = hash('sha256', $lobby->players[0]->getAuthKey());
 }
 FaBSetState($initialState);
@@ -88,8 +91,13 @@ DecisionQueueController::SuspendAutoAdvance();
 try { foreach(FaBSeatOrder() as $setupSeat) (new DecisionQueueController())->ExecuteStaticMethods($setupSeat); }
 finally { DecisionQueueController::ResumeAutoAdvance(); }
 if (FaBIsPassiveSeat(1)) SetTurnPlayer(FaBNextInteractiveSeat(1));
-StartOfTurnPhase();
-SetCurrentPhase('MAIN');
+if (($roguelike['deck']['hero'] ?? '') === 'dash' && FaBHasPendingDecision()) {
+    // Dash's starting item and opening hand must be in place for the first turn's effects.
+    SetCurrentPhase('ROGUELIKE_SETUP');
+} else {
+    StartOfTurnPhase();
+    SetCurrentPhase('MAIN');
+}
 SetWinner(0);
 SaveUndoVersion(1, 'Start of game');
 WriteGamestate(__DIR__ . '/');

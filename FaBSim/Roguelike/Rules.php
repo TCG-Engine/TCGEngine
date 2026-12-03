@@ -66,6 +66,15 @@ function FaBRoguelikeRegisterCards(): void {
         $healthData[$id] = $health;
         $intelligenceData[$id] = $intellect;
     }
+    if (FaBRoguelikeContentPack1Enabled()) {
+        foreach (FaBRoguelikeWorldData()['opponents'] as $id => $opponent) {
+            if (!isset($opponent['intellect'])) continue;
+            $nameData[$id] = $opponent['name'];
+            $typesData[$id] = [$opponent['class'], 'Hero'];
+            $healthData[$id] = $opponent['health'];
+            $intelligenceData[$id] = $opponent['intellect'];
+        }
+    }
     foreach (['rogue002' => ['Tusk', 2], 'rogue005' => ['Greater Tusk', 4], 'rogue032' => ['Shock and Claw', 2]] as $id => [$name, $power]) {
         $nameData[$id] = $name;
         $typesData[$id] = $id === 'rogue032' ? ['Elemental', 'Draconic', 'Weapon', 'Claw', '2H'] : ['Weapon', 'Horn', '2H'];
@@ -98,6 +107,17 @@ function FaBRoguelikeCost(int $player, string $cardID, bool $ability): int {
 function FaBRoguelikeStartTurn(int $player): void {
     $opponent = FaBDefaultDefender($player);
     switch (FaBRoguelikeHero($player)) {
+        case 'rogue034':
+            if (!empty(FaBGetState()['roguelikeEncounter']['strixScattered'])) FaBWTRAddEffect($player, 'NO_GO_AGAIN');
+            break;
+        case 'rogue035':
+            $state = FaBGetState();
+            $state['roguelikeEncounter']['rekvasTurns'] = ($state['roguelikeEncounter']['rekvasTurns'] ?? 0) + 1;
+            FaBSetState($state);
+            if ($state['roguelikeEncounter']['rekvasTurns'] % 2 === 0 && function_exists('SetFlashMessage')) {
+                SetFlashMessage('The Rek’vas flares its hood. Its first attack is venomous.');
+            }
+            break;
         case 'rogue018':
             FaBHVYToken($player, 'embodiment_of_earth');
             break;
@@ -136,6 +156,23 @@ function FaBRoguelikePlayed(int $player, object $card): void {
 
 function FaBRoguelikeAttack(int $player, object $attack): void {
     $hero = FaBRoguelikeHero($player);
+    $state = FaBGetState();
+    $encounter = $state['roguelikeEncounter'] ?? [];
+    if (($encounter['act'] ?? '') === 'savage_lands') {
+        if (in_array($hero, ['rogue004', 'rogue033'], true) && empty($encounter['opened'])) {
+            $state['roguelikeEncounter']['opened'] = true;
+            FaBSetState($state);
+            if ($hero === 'rogue033') {
+                FaBWTRTag($attack, 'ROGUE_BLOODROT');
+                if (function_exists('SetFlashMessage')) SetFlashMessage('The raider’s opening attack carries Bloodrot.');
+            } elseif (!empty($encounter['washedScent'])) {
+                FaBWTRTag($attack, 'WTR_POWER:-2');
+            }
+        }
+        if ($hero === 'rogue035' && ($encounter['rekvasTurns'] ?? 1) % 2 === 0 && FaBCRUCount($player, 'ATTACKS') === 1) {
+            FaBWTRTag($attack, 'ROGUE_BLOODROT');
+        }
+    }
     if ($hero === 'rogue018' || ($hero === 'rogue008' && FaBCRUCount($player, 'ATTACKS') === 2)) {
         FaBWTRTag($attack, 'WTR_POWER:1');
     }
@@ -163,6 +200,9 @@ function FaBRoguelikeHit(int $player, string $source, object $attack, int $amoun
         if ($choices) AddHand($player, $choices[EngineRandomInt(0, count($choices) - 1)]);
     }
     if (!FaBFaiHeroHit()) return;
+    if (in_array('ROGUE_BLOODROT', (array)$attack->TurnEffects, true)) {
+        FaBHVYToken(FaBDefaultDefender($player), 'bloodrot_pox', 1, null, null, false, $player);
+    }
     if ($hero === 'rogue024') DoDamage($player, $source, intval(FaBGetState()['defender']), 1, 'GENERIC');
     if ($hero === 'rogue028') FaBHVYToken($player, 'spectral_shield', 2);
     if ($hero === 'rogue023' && $amount >= 4) FaBWTRCreateArena($player, 'towering_titan_blue');
@@ -175,6 +215,15 @@ function FaBRoguelikeHit(int $player, string $source, object $attack, int $amoun
 function FaBRoguelikeDamage(int $target, int $amount): void {
     if (!FaBSeatIsLive($target)) return;
     switch (FaBRoguelikeHero($target)) {
+        case 'rogue034':
+            $state = FaBGetState();
+            if ($amount >= 4 && empty($state['roguelikeEncounter']['strixScattered'])) {
+                $state['roguelikeEncounter']['strixScattered'] = true;
+                FaBSetState($state);
+                FaBWTRAddEffect($target, 'NO_GO_AGAIN');
+                if (function_exists('SetFlashMessage')) SetFlashMessage('The strix scatter and lose go again.');
+            }
+            break;
         case 'rogue015':
             $colors = ['red', 'yellow', 'blue'];
             for ($i = 0; $i < $amount; ++$i) AddHand($target, 'nimblism_' . $colors[EngineRandomInt(0, 2)]);

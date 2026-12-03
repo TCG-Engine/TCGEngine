@@ -48,6 +48,37 @@ test('all legacy event actions produce known cards and follow-up events', () => 
     assert(checked > 200);
 });
 
+test('Savage Lands travel choices change life, gold, decks, and the next fight', () => {
+    const {regionalEvents} = createEvents(content, () => .5);
+    const run = starter();
+    const choices = id => regionalEvents[id].choices(run);
+    assert.equal(choices('forward_camp')[0][1]().gold, 12);
+    assert.equal(choices('forward_camp')[0][1]().health, 17);
+    assert.equal(choices('forward_camp')[1][1]().scouted, true);
+    assert.equal(choices('forward_camp')[1][1]().feedback.scouting, true);
+    assert.equal(choices('bloodroot_ford')[0][1]().washedScent, true);
+    const foundGold = choices('bloodroot_ford')[1][1]();
+    assert.equal(foundGold.gold, 17);
+    assert.equal(foundGold.feedback.art, 'gold');
+    const emptyFord = createEvents(content, () => 0).regionalEvents.bloodroot_ford;
+    const emptyPack = emptyFord.choices(run)[1][1]();
+    assert.equal(emptyPack.gold, undefined);
+    assert.equal(emptyPack.feedback.art, null);
+    assert.equal(choices('haldor_warren')[0][1]().health, 16);
+    assert.equal(choices('haldor_warren')[1][1]().steps[0].mode, 'remove');
+    assert.equal(choices('wintergold')[0][1]().health, 18);
+    const poultice = choices('wintergold')[1][1]();
+    assert.equal(poultice.health, 14);
+    assert.equal(poultice.deck.at(-1), 'sigil_of_solace_red');
+    assert.match(poultice.feedback.text, /recover 2 life/);
+    assert.equal(choices('boneyard_tribute')[0][1]().health, 15);
+    const [tribute, blessing] = choices('boneyard_tribute')[1][1]().steps;
+    assert.equal(tribute.mode, 'remove');
+    assert.equal(tribute.mandatory, true);
+    assert.equal(blessing.stock.length, 3);
+    assert.ok(blessing.stock.every(id => content.legacy.powers[id].rarity === 'Rare'));
+});
+
 test('original shops, rarities, and deck-changing events', () => {
     const events = createEvents(content, () => 0.5);
     const run = starter();
@@ -99,7 +130,30 @@ test("Kano's backgrounds receive Wizard rewards and event choices", () => {
     assert(!events.offer(starter(), equipment).stock.includes('storm_striders'));
 });
 
-test('Content Pack 1 disabled excludes Kano and his reward and event entries', () => {
+test("Dash's backgrounds receive Mechanologist rewards and event choices", () => {
+    const hero = content.heroes.dash;
+    assert.equal(hero.startHealth, 20);
+    const mechCards = new Set(content.legacy.pools.Class.filter(row => row.includes('Dash')).map(([card]) => card));
+    for (const [background, loadout] of Object.entries(hero.backgrounds)) {
+        const run = {...starter(), hero: 'dash', background, deck: [...hero.core, ...loadout.cards]};
+        assert.equal(run.deck.length, 13);
+        for (const die of [0, 0.5, 0.99]) {
+            const events = createEvents(content, () => die);
+            const reward = events.offer(run, {slots: events.rewardSlots});
+            assert.equal(reward.stock.length, 4);
+            assert(reward.stock.slice(0, 3).every(card => mechCards.has(card)), background);
+            const stock = events.market(run, 8).stock;
+            assert.equal(stock.length, 8);
+            assert(stock.slice(0, 3).every(card => mechCards.has(card)), background);
+            const [ownFace] = events.actions(run, {id: 216});
+            assert.deepEqual(Array.from(ownFace[1]().steps, step => step.stock[0]), ['spark_of_genius_yellow', 'spark_of_genius_yellow']);
+            const [salvage] = events.actions(run, {id: 233});
+            assert(salvage[1]().steps.some(step => step.stock.includes(loadout.gear[0])));
+        }
+    }
+});
+
+test('Content Pack 1 disabled excludes its heroes and their reward and event entries', () => {
     const base = JSON.parse(loadCatalog(false));
     assert(!base.heroes.kano);
     assert(!base.legacy.backgroundTags.aether_apprentice);
@@ -109,6 +163,14 @@ test('Content Pack 1 disabled excludes Kano and his reward and event entries', (
     assert(!base.legacy.pools.Equipment.some(row => row.includes('Kano')));
     assert(!base.cardNames.blazing_aether_red);
     assert(!base.gearSlots.storm_striders);
+    assert(!base.heroes.dash);
+    assert(!base.legacy.backgroundTags.workshop_tinkerer);
+    assert(!base.legacy.special.specialization.dash);
+    assert(!base.legacy.special.weapon.dash);
+    assert(!base.legacy.pools.Class.some(row => row.includes('Dash')));
+    assert(!base.legacy.pools.Equipment.some(row => row.includes('Dash')));
+    assert(!base.cardNames.spark_of_genius_yellow);
+    assert(!base.gearSlots.teklo_foundry_heart);
 });
 
 test('converts a browser save from the combat-only port', async () => {

@@ -19,12 +19,14 @@ $runId = str_repeat('1', 32);
 $suite = 0;
 
 if (!FaBRoguelikeContentPack1Enabled()) {
-    try {
-        FaBRoguelikeEncounter(['runId' => $runId, 'hero' => 'kano', 'background' => 'aether_apprentice',
-            'opponent' => 'rogue020', 'round' => 0, 'deck' => ['zap_red'], 'gear' => [], 'powers' => [], 'health' => 15]);
-        throw new RuntimeException('Kano encounter accepted with Content Pack 1 disabled');
-    } catch (InvalidArgumentException $e) {
-        checkRoguelike($e->getMessage() === 'Invalid encounter setup.', 'Unexpected Kano encounter rejection');
+    foreach (['kano' => 'aether_apprentice', 'dash' => 'workshop_tinkerer'] as $hero => $background) {
+        try {
+            FaBRoguelikeEncounter(['runId' => $runId, 'hero' => $hero, 'background' => $background,
+                'opponent' => 'rogue020', 'round' => 0, 'deck' => [], 'gear' => [], 'powers' => [], 'health' => 20]);
+            throw new RuntimeException("$hero encounter accepted with Content Pack 1 disabled");
+        } catch (InvalidArgumentException $e) {
+            checkRoguelike($e->getMessage() === 'Invalid encounter setup.', "Unexpected $hero encounter rejection");
+        }
     }
 }
 
@@ -54,7 +56,14 @@ $fights = 0;
 $encountersByRound = $content['rounds'];
 $encountersByRound[0] += $content['archive'];
 $encountersByRound[$content['cave']['round']][$content['cave']['id']] = $content['cave']['enemy'];
-foreach ($encountersByRound as $round => $opponents) {
+$groups = [[$encountersByRound, null]];
+if ($content['world'] !== null) {
+    $savageLands = $content['world']['regions']['savage_lands']['act'];
+    $regionalRounds = $savageLands['rounds'];
+    $regionalRounds[count($regionalRounds) - 1] += $savageLands['detours'];
+    $groups[] = [$regionalRounds, 'savage_lands'];
+}
+foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
     foreach ($opponents as $opponent => $enemyData) {
         InitializeGamestate();
         SetSeatOrder('12');
@@ -64,8 +73,12 @@ foreach ($encountersByRound as $round => $opponents) {
         AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
         AddHealth(1, 20);
 
-        $plan = FaBRoguelikeEncounter(['runId' => $runId, 'hero' => 'bravo', 'background' => 'everfest_showman',
-            'opponent' => $opponent, 'round' => $round, 'rewards' => array_fill(0, $round, 'skip'), 'purchases' => [], 'removed' => [], 'health' => 20]);
+        $loadout = $act === null ? ['rewards' => array_fill(0, $round, 'skip'), 'purchases' => [], 'removed' => []]
+            : ['act' => $act, 'deck' => ['head_jab_red'], 'gear' => ['ironrot_plate'], 'powers' => [], 'washedScent' => true];
+        $plan = FaBRoguelikeEncounter($loadout + ['runId' => $runId, 'hero' => 'bravo', 'background' => 'everfest_showman',
+            'opponent' => $opponent, 'round' => $round, 'health' => 20]);
+        checkRoguelike($plan['health'][2] === $enemyData['health'], "Wrong health for $opponent");
+        checkRoguelike($plan['washedScent'] === ($act !== null && $opponent === 'rogue004'), "Wrong ford modifier for $opponent");
         $deck = $plan['opponentDeck'];
         AddHero(2, CardID: $deck['hero'], Owner: 2, Controller: 2);
         AddHealth(2, $enemyData['health']);
@@ -73,7 +86,8 @@ foreach ($encountersByRound as $round => $opponents) {
         foreach ($deck['equipment'] as $piece) AddEquipment(2, CardID: $piece, Owner: 2, Controller: 2);
         foreach ($deck['mainDeck'] as $card) AddDeck(2, $card);
         DoDrawCard(2, intval(CardIntelligence($opponent)));
-        FaBSetState(FaBGetState() + ['roguelikeRun' => $runId, 'roguelikeSeatKeyHash' => hash('sha256', 'test')]);
+        FaBSetState(FaBGetState() + ['roguelikeRun' => $runId, 'roguelikeSeatKeyHash' => hash('sha256', 'test'),
+            'roguelikeEncounter' => ['act' => $act, 'washedScent' => $plan['washedScent']]]);
         $state = FaBGetState();
         $state['botProfiles'] = [2 => $plan['botProfile']];
         FaBSetState($state);
@@ -91,6 +105,28 @@ foreach ($encountersByRound as $round => $opponents) {
         if ($opponent === 'rogue031') {
             $claw = FaBChoiceRefs(2, 'Weapons', ['base' => 'rogue032'])[0];
             checkRoguelike(FaBWTRCanActivate(2, $claw), 'Azvolai cannot attack with its claw');
+        }
+        if ($act !== null && in_array($opponent, ['rogue004', 'rogue033', 'rogue035'], true)) {
+            if ($opponent === 'rogue035') FaBRoguelikeStartTurn(2);
+            FaBCRUAdd(2, 'ATTACKS');
+            $attack = (object)['CardID' => 'head_jab_red', 'TurnEffects' => []];
+            FaBRoguelikeAttack(2, $attack);
+            $expectedTag = $opponent === 'rogue004' ? 'WTR_POWER:-2' : 'ROGUE_BLOODROT';
+            checkRoguelike(in_array($expectedTag, $attack->TurnEffects, true), "Missing signature attack for $opponent");
+            if ($expectedTag === 'ROGUE_BLOODROT') {
+                FaBRoguelikeHit(2, '', $attack, 1);
+                checkRoguelike(count(FaBChoiceRefs(1, 'Arena', ['base' => 'bloodrot_pox'])) === 1,
+                    "Signature hit failed to create Bloodrot for $opponent");
+            }
+            $state = FaBGetState();
+            unset($state['roguelikeEncounter']['opened']);
+            FaBSetState($state);
+        }
+        if ($opponent === 'rogue034') {
+            FaBRoguelikeDamage(2, 3);
+            checkRoguelike(empty(FaBGetState()['roguelikeEncounter']['strixScattered']), 'A small hit scattered the strix');
+            FaBRoguelikeDamage(2, 4);
+            checkRoguelike(in_array('NO_GO_AGAIN', array_column(FaBWTREffects(2), 'type'), true), 'Strix kept go again after scattering');
         }
         checkRoguelike(FaBBotAct(2), "Bot did not take its opening step for $opponent");
         ++$fights;
@@ -142,6 +178,30 @@ checkRoguelike(FaBRoguelikeAttackPower(1, $attack) === 3 && FaBCurrentDefense($a
     'Whetstone and Teachings of War did not modify power and defense');
 checkRoguelike(FaBRoguelikeCost(1, 'harmonized_kodachi', true) === -1, 'Mountain Shard did not discount a weapon ability');
 echo "Validated legacy rewards, all power assets, cave setup, and runtime power choices.\n";
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(1);
+SetTurnNumber(1);
+SetCurrentPhase('ROGUELIKE_SETUP');
+AddHero(1, CardID: 'dash', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue020', Owner: 2, Controller: 2);
+AddDeck(1, 'teklo_core_blue');
+foreach (range(1, 5) as $unused) AddDeck(1, 'zero_to_sixty_red');
+FaBSetState(FaBGetState() + ['roguelikeRun' => $runId, 'roguelikeSeatKeyHash' => hash('sha256', 'test')]);
+FaBRoguelikeEquipPowers(1, ['rogue606', 'rogue601']);
+DecisionQueueController::AddDecision(1, 'CUSTOM', 'FAB_ARC_SETUP', 1);
+$queue->ExecuteStaticMethods(1);
+$itemChoice = $queue->PopDecision(1);
+checkRoguelike($itemChoice?->Type === 'MZMAYCHOOSE' && FaBHandCount(1) === 0, 'Dash did not get her pregame item choice');
+$queue->ExecuteStaticMethods(1, $itemChoice->Param);
+checkRoguelike(GetResources(1) === 2 && FaBHandCount(1) === 4 && FaBARCEffect(1, 'ROGUE_WHETSTONE') === 0,
+    'Dash skipped the first Teklo Core trigger or counted her opening hand as a draw during the turn');
+$choice = $queue->PopDecision(1);
+checkRoguelike($choice?->Type === 'MZMAYCHOOSE' && FaBGetState()['dtdStarting'], 'Missing opening Knapsack choice');
+$queue->ExecuteStaticMethods(1, 'PASS');
+checkRoguelike(!FaBGetState()['dtdStarting'], 'Declining Knapsack did not finish the start of turn');
 
 InitializeGamestate();
 SetSeatOrder('12');

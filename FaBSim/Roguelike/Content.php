@@ -13,16 +13,25 @@ function FaBRoguelikeLegacyContent(): array {
     static $base;
     if ($base === null) {
         $base = $data;
-        $base['backgroundTags'] = array_diff($data['backgroundTags'], ['Kano']);
-        unset($base['special']['specialization']['kano'], $base['special']['weapon']['kano']);
-        $base['pools']['Class'] = array_values(array_filter($data['pools']['Class'], fn($row) => !in_array('Kano', $row, true)));
-        $base['pools']['Equipment'] = array_values(array_filter($data['pools']['Equipment'], fn($row) => !in_array('Kano', $row, true)));
+        $packHeroes = FaBRoguelikeContentPack1Heroes();
+        $packTags = array_map('ucfirst', $packHeroes);
+        $base['backgroundTags'] = array_diff($data['backgroundTags'], $packTags);
+        foreach ($packHeroes as $hero) {
+            unset($base['special']['specialization'][$hero], $base['special']['weapon'][$hero]);
+        }
+        foreach (['Class', 'Equipment'] as $pool) {
+            $base['pools'][$pool] = array_values(array_filter($data['pools'][$pool], fn($row) => !array_intersect($packTags, $row)));
+        }
     }
     return $base;
 }
 
 function FaBRoguelikeContentPack1Enabled(): bool {
     return getenv('FAB_ROGUELIKE_CONTENT_PACK_1') === '1';
+}
+
+function FaBRoguelikeContentPack1Heroes(): array {
+    return ['kano', 'dash'];
 }
 
 function FaBRoguelikeWorldData(): array {
@@ -42,6 +51,7 @@ function FaBRoguelikeGearSlot(string $card): string {
 function FaBRoguelikeAvailableCards(array $campaign): array {
     $legacy = FaBRoguelikeLegacyContent();
     $cards = ['ironrot_plate'];
+    if ($campaign['world'] !== null) $cards[] = 'scabskin_leathers';
     foreach ($legacy['pools'] as $pool) $cards = array_merge($cards, array_column($pool, 0));
     foreach ($legacy['special'] as $pool) foreach ($pool as $entry) {
         $cards = array_merge($cards, (array)$entry);
@@ -94,10 +104,12 @@ function FaBRoguelikeContent(): array {
             'electrify_blue', 'lightning_press_red', 'read_the_glide_path_red', 'searing_shot_red'],
         'kano' => ['aether_flare_red', 'aether_spindle_red', 'aether_wildfire_red', 'blazing_aether_red',
             'emeritus_scolding_blue', 'lesson_in_lava_yellow', 'sonic_boom_yellow', 'zap_blue'],
+        'dash' => ['boom_grenade_red', 'hyper_driver_red', 'induction_chamber_red', 'maximum_velocity_red',
+            'spark_of_genius_yellow', 't_bone_red', 'teklo_core_blue', 'zero_to_sixty_red'],
     ];
     $heroes = [];
     foreach ($source['starters'] as $id => [$hero, $cards]) {
-        if ($id === 'kano' && !$packEnabled) continue;
+        if (!$packEnabled && in_array($id, FaBRoguelikeContentPack1Heroes(), true)) continue;
         $heroBackgrounds = [];
         foreach ($backgrounds[$id] as $key => [$name, $gear, $extra]) {
             $heroBackgrounds[$key] = ['name' => $name, 'gear' => $gear, 'cards' => $extra];
@@ -129,7 +141,11 @@ function FaBRoguelikeContent(): array {
             $encounters[$id] = ['name' => $opponent['name'], 'health' => $opponent['health']];
         }
         foreach ($world['regions'] as &$region) {
-            if (isset($region['act'])) $region['act']['rounds'] = FaBRoguelikeRounds($region['act']['rounds'], $encounters);
+            if (!isset($region['act'])) continue;
+            $region['act']['rounds'] = FaBRoguelikeRounds($region['act']['rounds'], $encounters);
+            if (isset($region['act']['detours'])) {
+                [$region['act']['detours']] = FaBRoguelikeRounds([$region['act']['detours']], $encounters);
+            }
         }
         unset($region, $world['opponents']);
     }
@@ -173,7 +189,11 @@ function FaBRoguelikeEncounter(array $input): array {
     $round = $input['round'];
     if ($act !== null) {
         if ($content['world'] === null) throw new InvalidArgumentException('Content Pack 1 is not enabled.');
-        $opponent = $content['world']['regions'][$act]['act']['rounds'][$round][$enemy] ?? null;
+        $actContent = $content['world']['regions'][$act]['act'] ?? null;
+        $opponent = $actContent['rounds'][$round][$enemy] ?? null;
+        if ($actContent !== null && $round === count($actContent['rounds']) - 1) {
+            $opponent ??= $actContent['detours'][$enemy] ?? null;
+        }
         if (!isset($input['deck'], $input['gear'], $input['powers'])) throw new InvalidArgumentException('Missing run loadout.');
     } else {
         $opponent = $round === $cave['round'] && $enemy === $cave['id'] ? $cave['enemy']
@@ -226,6 +246,8 @@ function FaBRoguelikeEncounter(array $input): array {
     }
     return [
         'runId' => $input['runId'],
+        'act' => $act,
+        'washedScent' => $act === 'savage_lands' && $enemy === 'rogue004' && ($input['washedScent'] ?? false) === true,
         'powers' => $powers,
         'botProfile' => match ($enemy) {
             'rogue008', 'rogue015', 'rogue017', 'rogue019' => 'ira',

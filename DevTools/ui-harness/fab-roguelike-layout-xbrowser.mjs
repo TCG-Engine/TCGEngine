@@ -294,7 +294,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             const chooseIra = page.getByRole('button', { name: 'The bounty for Ira', exact: true });
             const chooseBack = page.getByRole('button', { name: 'Back', exact: true });
             await page.getByText(/Blackjack's Tavern is a lively space/).waitFor();
-            assert.equal(await setupCards.count(), 6);
+            assert.equal(await setupCards.count(), 7);
             await setupCards.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
             assert.deepEqual(await layoutErrors(setupCards), [], `${name} hero choices at ${width}px`);
             await chooseFai.press('Enter');
@@ -420,6 +420,27 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.waitForURL('**/NextTurn.php?*');
 
         await loadRun(page, null);
+        await page.getByRole('button', { name: 'Dash', exact: true }).click();
+        await page.getByRole('button', { name: 'The bounty for Ira', exact: true }).click();
+        const dashWeapons = page.locator('.fab-run-backgrounds img');
+        await dashWeapons.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+        assert.deepEqual(await dashWeapons.evaluateAll(images => images.map(image => image.src.split('/').at(-1))),
+            ['teklo_plasma_pistol.webp', 'plasma_barrel_shot.webp', 'symbiosis_shot.webp']);
+        await page.getByRole('button', { name: 'The Metrix Racer', exact: true }).click();
+        await page.locator('.fab-run-image-choice').first().click();
+        const dashRun = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        const dashEncounter = page.waitForRequest(request => request.url().endsWith('/Roguelike/api.php'));
+        await page.locator('button.fab-run-map-marker').first().click();
+        const dashSetup = (await dashEncounter).postDataJSON();
+        assert.equal(dashSetup.hero, 'dash');
+        assert.equal(dashSetup.background, 'metrix_racer');
+        assert.equal(dashSetup.health, 20);
+        assert.deepEqual(dashSetup.gear, ['plasma_barrel_shot', 'ironrot_plate']);
+        assert.equal(dashSetup.deck.length, 13);
+        assert.ok(dashSetup.deck.includes('hyper_driver_red'));
+        await page.waitForURL('**/NextTurn.php?*');
+
+        await loadRun(page, null);
         await page.getByRole('button', { name: 'Arakni', exact: true }).click();
         await page.getByRole('button', { name: 'The bounty for Ira', exact: true }).click();
         const weapons = page.locator('.fab-run-backgrounds img');
@@ -529,6 +550,10 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await continueToMap.press('Enter');
         await localMap.waitFor();
         assert.equal(await arrival.count(), 0);
+        assert.equal(await localMap.locator('.fab-run-map-field [data-kind="event"]').count(), 5);
+        assert.equal(await localMap.locator('.fab-run-map-field [data-kind="hunt"]').count(), 2);
+        assert.equal(await localMap.locator('.fab-run-map-field [data-kind="combat"]').count(), 5);
+        assert.equal(await localMap.locator('.fab-run-map-story button').count(), 0);
         await page.reload();
         await localMap.waitFor();
         assert.equal(await arrival.count(), 0);
@@ -546,8 +571,64 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
                 await localMap.screenshot({path: join(process.env.SHOTS_DIR, `fab-savage-route-${name}-${width}.png`)});
             }
         }
+        const openingMapSave = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        const riverbank = localMap.getByRole('button', {name: /^Follow the riverbank/});
+        const brawnhide = localMap.getByRole('button', {name: /^Cross the brawnhide trail/});
+        const woottonhogNote = localMap.getByText(/The Woottonhog hits harder/);
+        const bigHornNote = localMap.getByText(/Big Horn can go again/);
+        await riverbank.hover();
+        assert.equal(await woottonhogNote.count(), 0);
+        await localMap.getByRole('button', {name: 'Scarborough’s Forward Camp'}).click();
+        await page.getByRole('button', {name: 'Study the expedition notes'}).click();
+        const campResult = page.getByRole('region', {name: 'Scarborough’s Forward Camp'});
+        assert.equal(await campResult.locator('.fab-run-map-story p').count(), 1);
+        await campResult.getByText('Scarborough’s notes reveal what to expect on both trails', {exact: true}).waitFor();
+        const campArt = campResult.locator('.fab-run-card-scene img');
+        assert.ok((await campArt.getAttribute('src')).endsWith('/seek_horizon_red.webp'));
+        await campArt.evaluate(image => image.decode());
+        for (const width of [320, 900]) {
+            await page.setViewportSize({width, height: 850});
+            assert.deepEqual(await layoutErrors(campResult.getByRole('button')), []);
+            if (process.env.SHOTS_DIR) {
+                await campResult.screenshot({path: join(process.env.SHOTS_DIR, `fab-camp-notes-${name}-${width}.png`)});
+            }
+        }
+        await page.reload();
+        await campResult.getByRole('button', {name: 'Continue to map'}).click();
+        await woottonhogNote.waitFor({state: 'hidden'});
+        await bigHornNote.waitFor({state: 'hidden'});
+        for (const width of [320, 900]) {
+            await page.setViewportSize({width, height: 850});
+            await riverbank.hover();
+            await woottonhogNote.waitFor();
+            await bigHornNote.waitFor({state: 'hidden'});
+            await brawnhide.hover();
+            await bigHornNote.waitFor();
+            await woottonhogNote.waitFor({state: 'hidden'});
+        }
+        await page.mouse.move(0, 0);
+        await bigHornNote.waitFor({state: 'hidden'});
+        await page.keyboard.press('Tab');
+        await riverbank.focus();
+        await woottonhogNote.waitFor();
+
+        const fordResult = page.getByRole('region', {name: 'Bloodroot Ford'});
+        await loadRun(page, {...openingMapSave, travel: [
+            {kind: 'regionalResult', id: 'bloodroot_ford', text: 'You find 3 gold in the abandoned pack.', art: 'gold'}
+        ]});
+        await fordResult.getByText('You find 3 gold in the abandoned pack.').waitFor();
+        const goldArt = fordResult.locator('img[src$="/gold.webp"]');
+        await goldArt.evaluate(image => image.decode());
+        await loadRun(page, openingMapSave);
+
+        await localMap.locator('.fab-run-map-field').getByRole('button', {name: 'Bloodroot Ford'}).click();
+        await page.getByRole('button', {name: 'Wade across and wash away your scent'}).click();
+        await fordResult.getByText(/its first attack has 2 less power/).waitFor();
+        await fordResult.getByRole('button', {name: 'Continue to map'}).click();
+        await localMap.getByRole('img', {name: 'Travel event: Bloodroot Ford, visited'}).waitFor();
         await page.getByRole('button', {name: /Barraging Brawnhide, 14 life, 5 gold/}).click();
         await page.getByText('14 life · 5 gold on victory', {exact: true}).waitFor();
+        await page.getByText(/weakens the Brawnhide/).waitFor();
         const regionalEncounter = page.waitForRequest(request => request.postDataJSON()?.action === 'start');
         await page.getByRole('button', {name: 'Play Encounter'}).click();
         const regionalStart = (await regionalEncounter).postDataJSON();
@@ -555,15 +636,46 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.equal(regionalStart.round, 0);
         assert.equal(regionalStart.opponent, 'rogue004');
         assert.equal(regionalStart.health, 14);
+        assert.equal(regionalStart.washedScent, true);
         await page.waitForURL('**/NextTurn.php?*');
         await page.goto(origin + path);
         await page.getByText('You defeated the Barraging Brawnhide.', {exact: true}).waitFor();
         assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).gold, saveKey), run.gold + 5);
         await page.getByRole('button', {name: 'Skip', exact: true}).click();
-        await page.getByText('During your journey, something quite interesting happens.', {exact: true}).waitFor();
-        const afterReward = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
-        assert.equal(afterReward.round, 1);
-        await loadRun(page, {...afterReward, travel: []});
+        await localMap.getByRole('button', {name: 'Wintergold in Bloom'}).click();
+        await page.getByRole('button', {name: 'Recover 2 life and pack a Sigil of Solace'}).click();
+        const bloomResult = page.getByRole('region', {name: 'Wintergold in Bloom'});
+        await bloomResult.getByText('You add a Sigil of Solace to your deck. You recover 2 life.', {exact: true}).waitFor();
+        await bloomResult.getByRole('button', {name: 'Continue to map'}).click();
+        await page.getByRole('button', {name: /Hecklers at Dawn, 15 life/}).click();
+        const hecklerRequest = page.waitForRequest(request => request.postDataJSON()?.action === 'start');
+        await page.getByRole('button', {name: 'Play Encounter'}).click();
+        const hecklerStart = (await hecklerRequest).postDataJSON();
+        assert.equal(hecklerStart.round, 1);
+        assert.equal(hecklerStart.opponent, 'rogue033');
+        assert.equal(hecklerStart.health, 16);
+        assert.ok(hecklerStart.deck.includes('sigil_of_solace_red'));
+        await page.waitForURL('**/NextTurn.php?*');
+        await page.goto(origin + path);
+        await page.getByText(/raiders vanish into the undergrowth/).waitFor();
+        await page.getByRole('button', {name: 'Skip', exact: true}).click();
+        await localMap.getByRole('button', {name: /Rhinar, 22 life/}).click();
+        await page.getByRole('heading', {name: 'Rhinar', exact: true}).waitFor();
+        await page.getByRole('button', {name: 'Back', exact: true}).click();
+        await localMap.getByRole('button', {name: 'The Boneyard Tribute'}).click();
+        await page.getByRole('button', {name: /Pay 2 gold for safe passage/}).click();
+        await page.getByRole('region', {name: 'The Boneyard Tribute'}).getByRole('button', {name: 'Continue to map'}).click();
+        await localMap.getByRole('button', {name: /Follow the shed scales/}).click();
+        const detourRequest = page.waitForRequest(request => request.postDataJSON()?.action === 'start');
+        await page.getByRole('button', {name: 'Play Encounter'}).click();
+        const detourStart = (await detourRequest).postDataJSON();
+        assert.equal(detourStart.round, 2);
+        assert.equal(detourStart.opponent, 'rogue035');
+        await page.waitForURL('**/NextTurn.php?*');
+        await page.goto(origin + path);
+        await page.getByRole('button', {name: 'Scabskin Leathers'}).click();
+        assert.ok(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).inventory.includes('scabskin_leathers'), saveKey));
+        await localMap.getByRole('img', {name: /Optional hunt: Rek’vas Venomscale, defeated/}).waitFor();
         await page.getByRole('button', {name: /Rhinar, 22 life/}).click();
         const bossEncounter = page.waitForRequest(request => request.postDataJSON()?.action === 'start');
         await page.getByRole('button', {name: 'Play Encounter'}).click();
@@ -624,7 +736,16 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await picker.selectOption({label: 'Savage Lands arrival'});
         await loadPoint.click();
         await page.getByRole('button', {name: 'Continue to map'}).waitFor();
-        await picker.selectOption({label: 'Round 2 · Rhinar'});
+        await picker.selectOption({label: 'Haldor Root Warren'});
+        await loadPoint.click();
+        await page.getByRole('button', {name: 'Remove a card from your deck'}).click();
+        const warrenResult = page.getByRole('region', {name: 'Haldor Root Warren'});
+        await warrenResult.getByRole('button', {name: 'Continue', exact: true}).click();
+        await page.locator('.fab-run-card-choices > button').first().click();
+        await warrenResult.getByText(/was removed from your deck/).waitFor();
+        await warrenResult.getByRole('button', {name: 'Continue to map'}).click();
+        await localMap.waitFor();
+        await picker.selectOption({label: 'Round 3 · Rhinar'});
         await loadPoint.click();
         await page.getByRole('heading', {name: 'Rhinar', exact: true}).waitFor();
         await tools.getByRole('button', {name: 'Exit test run'}).click();
@@ -651,11 +772,14 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await loadRun(page, null, localOrigin, '?pack-disabled');
         await page.getByRole('heading', {name: 'Choose a hero'}).waitFor();
         assert.equal(await page.getByRole('button', {name: 'Kano', exact: true}).count(), 0);
-        await loadRun(page, kanoRun, localOrigin, '?pack-disabled');
-        await page.getByText('This run is paused until Content Pack 1 is enabled.', {exact: true}).waitFor();
-        assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), kanoRun);
-        await page.goto(localOrigin + path);
-        await page.locator('button.fab-run-map-marker').first().waitFor();
+        assert.equal(await page.getByRole('button', {name: 'Dash', exact: true}).count(), 0);
+        for (const packRun of [kanoRun, dashRun]) {
+            await loadRun(page, packRun, localOrigin, '?pack-disabled');
+            await page.getByText('This run is paused until Content Pack 1 is enabled.', {exact: true}).waitFor();
+            assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), packRun);
+            await page.goto(localOrigin + path);
+            await page.locator('button.fab-run-map-marker').first().waitFor();
+        }
         console.log(`${name}: hover, keyboard and touch previews passed, along with campaign layout and choices`);
     } finally {
         await browser.close();

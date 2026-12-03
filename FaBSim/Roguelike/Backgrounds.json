@@ -30,5 +30,10 @@
     "aether_apprentice": ["The Aether Apprentice",["crucible_of_aetherweave"],["aether_flare_red","aether_spindle_red","reverberate_blue","stir_the_aetherwinds_blue","zap_blue"]],
     "midnight_scholar": ["The Midnight Scholar",["waning_moon"],["snapback_red","zap_red","cindering_foresight_blue","emeritus_scolding_blue","foreboding_bolt_blue"]],
     "tide_seer": ["The Tide Seer",["krakens_aethervein"],["aether_spindle_red","scalding_rain_red","aether_spindle_blue","index_blue","zap_blue"]]
+  },
+  "dash": {
+    "workshop_tinkerer": ["The Workshop Tinkerer",["teklo_plasma_pistol"],["induction_chamber_red","plasma_purifier_red","under_loop_blue","locked_and_loaded_red","payload_red"]],
+    "metrix_racer": ["The Metrix Racer",["plasma_barrel_shot"],["hyper_driver_red","hyper_driver_yellow","jump_start_red","zero_to_sixty_red","pedal_to_the_metal_blue"]],
+    "demolitionist": ["The Demolitionist",["symbiosis_shot"],["boom_grenade_red","boom_grenade_blue","fuel_injector_blue","fast_and_furious_red","t_bone_red"]]
   }
 }

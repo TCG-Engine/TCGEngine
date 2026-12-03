@@ -8,6 +8,9 @@ include __DIR__ . '/Playmats.php';
 <?php if ($fabIsRoguelike):
     $fabRunNames = [];
     foreach (FaBRoguelikeLegacyDecks()['encounters'] as $id => [$name]) $fabRunNames[$id] = $name;
+    if (FaBRoguelikeContentPack1Enabled()) {
+        foreach (FaBRoguelikeWorldData()['opponents'] as $id => $opponent) $fabRunNames[$id] = $opponent['name'];
+    }
     foreach (FaBRoguelikeLegacyContent()['powers'] as $id => $power) $fabRunNames[$id] = $power['name'];
     $fabRunNames += ['rogue002' => 'Tusk', 'rogue005' => 'Greater Tusk', 'rogue032' => 'Shock and Claw'];
 ?>

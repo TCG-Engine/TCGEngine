@@ -92,6 +92,68 @@
             return id === 211 ? base / 2 : base - ({213: 2, 230: 1}[id] || 0);
         }
 
+        const outcome = (text, changes = {}, art) => ({...changes, feedback: {text, art}});
+        const recover = (run, amount, intro, changes = {}) => {
+            const health = heal(run, amount);
+            const recovered = health - run.health;
+            return outcome(`${intro} ${recovered ? `You recover ${recovered} life.` : 'Your life is already full.'}`, {...changes, health});
+        };
+        const regionalEvents = {
+            forward_camp: {
+                name: 'Scarborough’s Forward Camp',
+                art: 'seek_horizon_red',
+                text: 'A field medic tends the expedition’s wounded. Scarborough has left his notes beside a map of the two trails.',
+                scoutingResult: 'Scarborough’s notes reveal what to expect on both trails',
+                choices: run => [
+                    ['Pay 2 gold to recover 5 life', () => recover(run, 5, 'The field medic dresses your wounds for 2 gold.', {gold: run.gold - 2}), run.gold >= 2],
+                    ['Study the expedition notes', () => ({scouted: true, feedback: {scouting: true}})]
+                ]
+            },
+            bloodroot_ford: {
+                name: 'Bloodroot Ford',
+                art: 'barraging_brawnhide_red',
+                text: 'The water will wash your scent away. On the dry bank, a dropped pack lies among the tracks.',
+                choices: run => [
+                    ['Wade across and wash away your scent', () => outcome('The current washes away your scent. If you fight the Brawnhide, its first attack has 2 less power.', {washedScent: true})],
+                    ['Search for supplies on the dry bank', () => roll(1, 3) === 1
+                        ? outcome('The pack is empty. You leave the bank without any supplies.', {}, null)
+                        : outcome('You find 3 gold in the abandoned pack.', {gold: run.gold + 3}, 'gold')]
+                ]
+            },
+            haldor_warren: {
+                name: 'Haldor Root Warren',
+                art: 'evergreen_red',
+                text: 'The high roots leave a sheltered hollow large enough to sleep in or sort your pack.',
+                choices: run => [
+                    ['Rest and recover 4 life', () => recover(run, 4, 'You rest in the shelter of the roots.')],
+                    ['Remove a card from your deck', () => outcome('You make room in your pack. Choose a card to leave behind.',
+                        {steps: [offer(run, {mode: 'remove', all: true})]}), run.deck.length > 1]
+                ]
+            },
+            wintergold: {
+                name: 'Wintergold in Bloom',
+                art: 'spring_tidings_yellow',
+                text: 'A rare blue flower catches the light. Its petals wilt as soon as they leave the stem.',
+                choices: run => [
+                    ['Use the flower to recover 6 life', () => recover(run, 6, 'You use the Wintergold before it wilts.')],
+                    ['Recover 2 life and pack a Sigil of Solace', () => recover(run, 2, 'You add a Sigil of Solace to your deck.',
+                        {deck: [...run.deck, 'sigil_of_solace_red']})]
+                ]
+            },
+            boneyard_tribute: {
+                name: 'The Boneyard Tribute',
+                art: 'visit_the_boneyard_blue',
+                text: 'Chief Ruk’utan watches from the ribs of a fallen beast. His shaman asks for a tribute before you cross the clearing.',
+                choices: run => [
+                    ['Pay 2 gold for safe passage and recover 3 life', () => recover(run, 3, 'The shaman accepts 2 gold and gives you a place to rest.', {gold: run.gold - 2}), run.gold >= 2],
+                    ['Offer a card for a blessing', () => outcome('Choose a card to give up. In return, the shaman will offer you a rare power.', {steps: [
+                        {...offer(run, {mode: 'remove', all: true}), reroll: null, mandatory: true},
+                        offer(run, {slots: ['Power', 'Power', 'Power'], rarity: 'Rare'})
+                    ]}), run.deck.length > 1]
+                ]
+            }
+        };
+
         function actions(run, frame) {
             const {id, level = 0} = frame;
             const reward = (rarity = '', any = false) => offer(run, {slots: rewardSlots, rarity, any});
@@ -162,6 +224,6 @@
             }
         }
 
-        return {pick, offer, take, choose, crossroads, market, price, actions, event, rewardSlots};
+        return {pick, offer, take, choose, crossroads, market, price, actions, event, rewardSlots, regionalEvents};
     };
 })();

@@ -107,6 +107,15 @@ echo RenderHead($def);
   width:46px;height:46px;border-color:#fff2c8;background:#593018;color:#fff2d5;cursor:pointer;
   box-shadow:0 0 0 3px #743619,0 3px 8px #2d1a11aa
 }
+.fab-run .fab-run-map .fab-run-map-marker[data-kind="event"]{
+  border-color:#536d40;background:#dce7bd;color:#284622
+}
+.fab-run .fab-run-map .fab-run-map-marker[data-kind="event"]:is([data-state="available"],[data-state="visited"]){
+  border-color:#e6efc8;background:#385232;color:#f0f5dd
+}
+.fab-run .fab-run-map .fab-run-map-marker[data-kind="event"][data-state="available"]{
+  box-shadow:0 0 0 3px #536d40,0 3px 8px #243918aa
+}
 /* Encounter thumbnails are 450px squares with the illustration centered between the title and footer. */
 .fab-run-map-marker img{
   position:absolute;top:50%;left:50%;translate:-50% -50%;
@@ -123,6 +132,7 @@ echo RenderHead($def);
   font-size:.875rem;line-height:1.25;box-shadow:0 4px 10px #2717085c
 }
 .fab-run-map-tooltip strong{display:block;margin-bottom:2px}
+.fab-run-map-scouting-note{display:block;margin-top:5px}
 .fab-run-map-tooltip-below{translate:-50% 30px}
 .fab-run-map-marker:focus-visible + .fab-run-map-tooltip{display:block}
 @media(hover:hover){.fab-run-map-marker:hover + .fab-run-map-tooltip{display:block}}
@@ -136,6 +146,10 @@ echo RenderHead($def);
 }
 .fab-run-act-arrival h2{padding:12px 16px;color:inherit}
 .fab-run-act-arrival img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.fab-run-card-scene{position:relative;overflow:hidden;aspect-ratio:2/1}
+.fab-run-card-scene img{
+  position:absolute;top:50%;left:50%;translate:-50% -50%;width:125%;max-width:none;aspect-ratio:auto
+}
 .fab-run .fab-run-act-arrival .fab-run-button{min-height:44px;margin:4px 0 0;padding-inline:16px}
 .fab-run-world-location{color:var(--gold);font-weight:600}
 /* Legend Story Studios lore asset: https://cdn.fabtcg.com/uploads/2025/12/map_of_rathe_orig_v1.jpg */

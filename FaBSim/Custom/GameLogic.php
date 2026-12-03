@@ -259,6 +259,7 @@ function FaBResetWindowState(): array {
     if (isset($previous['roguelikeRun'], $previous['roguelikeSeatKeyHash'])) {
         $state['roguelikeRun'] = $previous['roguelikeRun'];
         $state['roguelikeSeatKeyHash'] = $previous['roguelikeSeatKeyHash'];
+        if (isset($previous['roguelikeEncounter'])) $state['roguelikeEncounter'] = $previous['roguelikeEncounter'];
     }
     if ($state['gameMode'] === '' && !empty($passiveSeats)) $state['gameMode'] = 'GOLDFISH';
     foreach (['mpgDurations', 'botProfiles', 'turnEffects', 'nextTurnEffects', 'hitsThisTurn', 'cardsPlayedThisTurn', 'intimidated', 'weaponHits', 'attackActionHits', 'arcNames', 'arcaneDealt', 'arcCards', 'arcActions'] as $key) {
@@ -3235,11 +3236,20 @@ function StartOfTurnPhase() {
         try { (new DecisionQueueController())->ExecuteStaticMethods($player); }
         finally { DecisionQueueController::ResumeAutoAdvance(); }
     }
-    if(FaBHasPendingDecision())DecisionQueueController::AddDecision($player,'CUSTOM','FAB_DTD_ACTION_PHASE',1);else FaBDTDBeginActionPhase();
+    if (FaBHasPendingDecision()) {
+        DecisionQueueController::AddDecision($player, 'CUSTOM', 'FAB_DTD_ACTION_PHASE', 1, dontSkipOnPass: 1);
+    } else {
+        FaBDTDBeginActionPhase();
+    }
     SetPriorityPlayer($player); SetConsecutivePasses(0);
 }
 
 function MainPhase() {}
+
+function EngineTransitionOverride($phase, $input): ?string {
+    // The turn controller evaluates transitions only after all setup decisions finish.
+    return $phase === 'ROGUELIKE_SETUP' && $input === 'AUTO' ? 'SOT' : null;
+}
 
 $customDQHandlers['FAB_DTD_ACTION_PHASE']=function($player,$parts,$lastDecision){FaBDTDBeginActionPhase();};
 $customDQHandlers['FAB_ARC_SETUP']=function($player,$parts,$lastDecision){

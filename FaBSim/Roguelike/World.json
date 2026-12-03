@@ -10,7 +10,10 @@
       "name": "Savage Lands",
       "x": 29.5,
       "y": 57,
-      "labelBox": [8.7, 3.2],
+      "labelBox": [
+        8.7,
+        3.2
+      ],
       "act": {
         "title": "Act II · Savage Lands",
         "background": "/TCGEngine/FaBSim/Roguelike/SavageLandsRoute-v3.webp",
@@ -21,8 +24,21 @@
         },
         "rounds": [
           {
-            "rogue001": {"route": "Follow the riverbank", "health": 10, "gold": 3},
-            "rogue004": {"route": "Cross the brawnhide trail", "gold": 5}
+            "rogue001": {
+              "route": "Follow the riverbank",
+              "health": 10,
+              "gold": 3,
+              "threat": "The Woottonhog hits harder if fewer than two non-equipment cards defend."
+            },
+            "rogue004": {
+              "route": "Cross the brawnhide trail",
+              "gold": 5,
+              "threat": "Big Horn can go again if fewer than two non-equipment cards defend."
+            }
+          },
+          {
+            "rogue033": "Investigate the abandoned camp",
+            "rogue034": "Pass the scavengers' kill"
           },
           {
             "rhinar": "Enter Rhinar’s hunting ground"
@@ -30,21 +46,52 @@
         ],
         "story": [
           null,
+          "An empty camp and a fresh kill mark two ways deeper into the jungle. Something stirs on both trails.",
           "The birds go quiet. A brute with a bone club steps out of the canopy and waits for you to cross into his hunting ground."
-        ]
+        ],
+        "travel": [
+          [
+            "forward_camp",
+            "bloodroot_ford"
+          ],
+          [
+            "haldor_warren",
+            "wintergold"
+          ],
+          [
+            "boneyard_tribute"
+          ]
+        ],
+        "detours": {
+          "rogue035": {
+            "route": "Follow the shed scales",
+            "gold": 6,
+            "reward": "scabskin_leathers"
+          },
+          "kayo_berserker_runt": {
+            "route": "Follow the ash line",
+            "gold": 6
+          }
+        }
       }
     },
     "metrix": {
       "name": "Metrix",
       "x": 41.4,
       "y": 32.1,
-      "labelBox": [5.3, 3.2]
+      "labelBox": [
+        5.3,
+        3.2
+      ]
     },
     "volcor": {
       "name": "Volcor",
       "x": 59.2,
       "y": 66.7,
-      "labelBox": [4.8, 3.2]
+      "labelBox": [
+        4.8,
+        3.2
+      ]
     }
   },
   "opponents": {
@@ -55,7 +102,13 @@
         "intro": "The brute raises his bone club. There will be no slipping past him.",
         "victory": "Rhinar retreats into the canopy. The hunting trail is open again."
       },
-      "gear": ["romping_club", "ironrot_helm", "ironrot_plate", "ironrot_gauntlet", "ironrot_legs"],
+      "gear": [
+        "romping_club",
+        "ironrot_helm",
+        "ironrot_plate",
+        "ironrot_gauntlet",
+        "ironrot_legs"
+      ],
       "cards": {
         "alpha_rampage_red": 2,
         "barraging_beatdown_red": 3,
@@ -66,6 +119,95 @@
         "wrecker_romp_blue": 3,
         "pack_hunt_blue": 3,
         "smash_instinct_blue": 3
+      }
+    },
+    "rogue004": {
+      "name": "Barraging Brawnhide",
+      "health": 14,
+      "gear": [
+        "rogue005"
+      ],
+      "cards": {
+        "barraging_brawnhide_red": 6,
+        "barraging_big_horn_red": 4,
+        "barraging_brawnhide_blue": 6,
+        "pack_hunt_blue": 4
+      }
+    },
+    "rogue033": {
+      "name": "Hecklers at Dawn",
+      "health": 15,
+      "intellect": 4,
+      "class": "Assassin",
+      "dialogue": {
+        "intro": "A leather-clad raider drops from the trees. Their first attack leaves Bloodrot Pox if it hits.",
+        "victory": "The raiders vanish into the undergrowth, leaving their supplies behind."
+      },
+      "gear": [],
+      "cards": {
+        "feisty_locals_red": 4,
+        "snatch_red": 4,
+        "scar_for_a_scar_red": 4,
+        "head_jab_red": 4,
+        "head_jab_blue": 5
+      }
+    },
+    "rogue034": {
+      "name": "Strix at the Kill",
+      "health": 14,
+      "intellect": 3,
+      "class": "Generic",
+      "dialogue": {
+        "intro": "Long-legged scavengers dart around a carcass. Their attacks chain together until you deal at least four damage in one blow and scatter the flock.",
+        "victory": "The last of the strix abandons the carcass and races into the trees."
+      },
+      "gear": [],
+      "cards": {
+        "ravenous_rabble_red": 6,
+        "scar_for_a_scar_red": 4,
+        "head_jab_red": 4,
+        "ravenous_rabble_blue": 4
+      }
+    },
+    "rogue035": {
+      "name": "Rek’vas Venomscale",
+      "health": 19,
+      "intellect": 4,
+      "class": "Generic",
+      "dialogue": {
+        "intro": "A bright hood unfurls above the river stones. On every second turn, the Rek’vas coats its first attack in venom. A hit leaves Bloodrot Pox.",
+        "victory": "The venomscale falls. Its shed skin lies intact among the stones."
+      },
+      "gear": [],
+      "cards": {
+        "predatory_assault_red": 4,
+        "scar_for_a_scar_red": 4,
+        "ravenous_rabble_red": 4,
+        "wounded_bull_red": 3,
+        "pack_hunt_blue": 4,
+        "head_jab_blue": 5
+      }
+    },
+    "kayo_berserker_runt": {
+      "name": "Kayo, Berserker Runt",
+      "health": 19,
+      "dialogue": {
+        "intro": "The jungle gives way to ash. Kayo blocks the trail. His largest attacks can hit at half strength or double.",
+        "victory": "Kayo laughs, claws up a handful of ash, and lets you pass."
+      },
+      "gear": [
+        "mandible_claw",
+        "mandible_claw",
+        "hide_tanner",
+        "ironrot_plate"
+      ],
+      "cards": {
+        "wild_ride_red": 4,
+        "pulping_red": 4,
+        "smash_instinct_red": 4,
+        "pack_hunt_blue": 5,
+        "wrecker_romp_blue": 5,
+        "barraging_big_horn_blue": 4
       }
     }
   }
