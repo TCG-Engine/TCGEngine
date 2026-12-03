@@ -10,7 +10,7 @@ const engines = { chromium, firefox, webkit };
 const fixture = roguelike => `<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body>
 ${execFileSync('php', ['-r', `
     function FaBGetState() { return ${roguelike ? "['roguelikeRun' => 'fixture']" : '[]'}; }
-    require 'FaBSim/Roguelike/Content.php';
+    require 'FaBSim/Roguelike/Rules.php';
     require 'FaBSim/Custom/GameLayout.php';
 `], { encoding: 'utf8' })}
 <script src="/FaBSim/Custom/CombatChainUI.js"></script>
@@ -121,6 +121,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             document.body.append(viewer);
             window.myTempData = 'wounding_blow_red 0 -<|>zap_blue 0 -';
             window.GetZoneData = () => ({ Visibility: 'Self', DisplayMode: 'All' });
+            window.GetZoneWidgets = () => ({});
             window.RenderCardHTML = card => `<img src="/FaBSim/concat/${card}.webp" alt="${card}">`;
             window.SubmitInput = (mode, params) => { window.choice = [mode, new URLSearchParams(params.slice(1)).get('cardID')]; };
             window.SelectionMode = {};
@@ -131,6 +132,28 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.equal(await popup.locator('.mzchoose-popup-card').count(), 2);
         await popup.getByRole('img', { name: 'zap_blue' }).click();
         assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'p2Temp-1']);
+        await page.evaluate(() => {
+            window.myArsenalData = 'electrify_red 0 {"FaceDown":1}';
+            window.theirArsenalData = 'CardBack 0 -';
+            window.myPitchData = 'zap_blue 0 -<|>head_jab_red 0 -';
+            window.myHandData = 'zap_blue 0 {"SelectionMetadata":"var(--fab-action-pitch)"}';
+            window.RenderFaBMultiplayer('', 0, [], 82, 2);
+        });
+        assert.equal(await page.locator('#myPitch > [data-mzid]').count(), 2);
+        assert.equal(await page.locator('#fab-pitch-prompt').isVisible(), true);
+        const concealed = page.locator('#myArsenal .fab-facedown-arsenal');
+        assert.equal(await concealed.count(), 1);
+        assert.match(await concealed.evaluate(card => getComputedStyle(card, '::after').backgroundImage), /CardBack\.webp/);
+        await concealed.focus();
+        assert.equal(await concealed.evaluate(card => getComputedStyle(card, '::after').content), 'none');
+        assert.equal(await page.locator('#theirArsenal .fab-facedown-arsenal').count(), 0);
+        await page.evaluate(() => {
+            window.myHandData = '';
+            window.myArsenalData = '';
+            window.myPitchData = '';
+            window.RenderFaBMultiplayer('', 0, [], 82, 2);
+        });
+        assert.equal(await page.locator('#fab-pitch-prompt').isVisible(), false);
         for (const [zone, card, tooltip] of [
             ['Temp', 'phoenix_flame_red', 'Find_Phoenix_Flame'],
             ['Weapons', 'dawnblade', 'Sword_may_attack_an_additional_time'],
@@ -261,8 +284,9 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
                     `<span data-mzid="${zone}-${index}"><img src="/FaBSim/concat/${card}.webp" width="64" height="64" alt=""></span>`;
                 document.getElementById('myWeapons').innerHTML = cardHTML('myWeapons', 'titans_fist', 0);
                 document.getElementById('myEquipment').innerHTML =
-                    ['seasoned_saviour', 'ironrot_plate', 'crown_of_dominion', 'ironrot_legs'].map((card, index) =>
+                    ['CardBack', 'ironrot_plate', 'crown_of_dominion', 'ironrot_legs'].map((card, index) =>
                         cardHTML('myEquipment', card, index)).join('');
+                window.myEquipmentData = 'CardBack 0 {"CardID":"steelbraid_buckler"}';
                 window.FaBArrangeEquipment('myEquipment');
             });
             for (const width of widths) {

@@ -640,6 +640,10 @@ function FaBWTRResolveCard(int $player, object $source, ?object $resolved): void
         }
         return;
     }
+    if ($id === 'clearing_bellow_blue') {
+        if (!HasNoAbilities($source)) FaBRequestIntimidate($player);
+        return;
+    }
     $buffs = [
         'awakening_bellow'=>['NEXT_BRUTE_ACTION',[3,2,1]], 'barraging_beatdown'=>['NEXT_BRUTE',[4,3,2]],
         'primeval_bellow'=>['NEXT_BRUTE',[5,4,3]], 'nimblism'=>['NEXT_AA_LOW',[3,2,1]],
@@ -1053,8 +1057,7 @@ function FaBRemapPendingCardChoiceForSave(array $queue, int $seat): array {
                 && str_starts_with($choice->Param, '0|1|')) {
                 $prefix = '0|1|';
             } elseif (!match ($choice->Type) {
-                'MZMAYCHOOSE' => in_array($choice->Tooltip,
-                    ['Reload', 'Reload_a_card_face_down', 'Load_an_arrow_face_up', 'Load_arrow', 'Seeker_Knapsack_bottom_a_card'], true),
+                'MZMAYCHOOSE' => FaBArsenalHandChoice($choice) || $choice->Tooltip === 'Seeker_Knapsack_bottom_a_card',
                 'MZCHOOSE' => in_array($choice->Tooltip,
                     ['Load_arrow', 'Load_arrow_face_up', 'Choose_a_card_to_put_back', 'Deck_of_Cards_copy_a_card', 'Pitch_for_heave'], true),
                 default => false,

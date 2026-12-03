@@ -35,10 +35,10 @@ function FaBRoguelikeRangerStalemate(): bool {
         || FaBELEArsenalSpace(1)) return false;
 
     $support = ['weave_lightning', 'over_flex', 'read_the_glide_path', 'electrify', 'lightning_press',
-        'release_the_tension', 'take_aim'];
+        'release_the_tension', 'take_aim', 'ice_quake'];
     foreach ([1, 2] as $seat) {
-        $permanents = ['Weapons' => [$seat === 1 ? 'voltaire_strike_twice' : 'red_liner'],
-            'Equipment' => ['ironrot_plate'], 'Arena' => ['rogue705']];
+        $permanents = ['Weapons' => $seat === 1 ? ['voltaire_strike_twice', 'death_dealer'] : ['red_liner'],
+            'Equipment' => ['ironrot_plate'], 'Arena' => ['rogue701', 'rogue705', 'rogue807']];
         foreach ($permanents as $zone => $inertCards) {
             foreach (FaBChoiceRefs($seat, $zone) as $ref) {
                 if (!in_array(FaBIdentityFromMZ($ref)['object']->CardID, $inertCards, true)) return false;

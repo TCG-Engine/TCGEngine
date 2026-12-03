@@ -16,7 +16,7 @@ function FaBELEAbilityRows(): array {return [
     'amulet_of_ice_blue'=>[['INSTANT',0,true,false,false,0,'Tax a hero']],
     'amulet_of_lightning_blue'=>[['INSTANT',0,true,false,false,0,'Grant go again']],
     'shiver'=>[['INSTANT',1,false,false,true,0,'Load arrow']],
-    'voltaire_strike_twice'=>[['INSTANT',1,false,false,true,0,'Load arrow (first use)'],['INSTANT',1,false,false,true,0,'Load arrow (second use)']],
+    'voltaire_strike_twice'=>[['INSTANT',1,false,false,true,0,'Load arrow'],['INSTANT',1,false,false,true,0,'Load arrow']],
     'sutcliffes_suede_hides'=>[['REACTION',1,true,false,false,0,'Grant go again']],
     'spellbound_creepers'=>[['INSTANT',1,false,false,true,0,'Play a non-attack as an instant']],
 ];}

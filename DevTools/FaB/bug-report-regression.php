@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../FaBSim/ZoneAccessors.php';
 require_once __DIR__ . '/../../FaBSim/ZoneClasses.php';
 require_once __DIR__ . '/../../Core/CoreZoneModifiers.php';
 require_once __DIR__ . '/../../Core/DecisionQueueController.php';
+require_once __DIR__ . '/../../FaBSim/Custom/CustomInput.php';
 
 function checkReportRegression(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
@@ -157,5 +158,61 @@ FaBWTRTag($attack, 'WTR_POWER:1');
 checkReportRegression(FaBAttackPower(FaBGetState()) === 7, 'Magnifying Glass combined two separate power gains.');
 FaBCRUAdd(1, 'CHOKESLAM');
 checkReportRegression(FaBAttackPower(FaBGetState()) === 3, 'Magnifying Glass bypassed Chokeslam.');
+
+resetReportGame();
+$hand = AddHand(1, 'glint_the_quicksilver_blue');
+$top = AddDeck(1, 'head_jab_blue');
+$sink = AddCombatChain(1, CardID: 'sink_below_red', Owner: 1, Controller: 1);
+FaBRunSourceMacro('ResolveCard', 1, $sink->CardID, ['mzID' => 'p1CombatChain-0']);
+checkReportRegression(GetDecisionQueue(1)[0]->Type === 'MZMAYCHOOSE', 'Sink Below did not offer an optional prompt.');
+CustomWidgetInput(1, '', 'Pass');
+checkReportRegression(!FaBHasPendingDecision() && FaBFindUID($hand->UniqueID)['zone'] === 'Hand'
+    && FaBFindUID($top->UniqueID)['zone'] === 'Deck', 'Pass performed Sink Below’s optional bottom and draw.');
+DecisionQueueController::AddDecision(1, 'MZCHOOSE', 'p1Hand-0', 1, 'Choose_card');
+CustomWidgetInput(1, '', 'Pass');
+checkReportRegression(GetDecisionQueue(1)[0]->Type === 'MZCHOOSE', 'Pass dismissed a mandatory choice.');
+
+resetReportGame('rhinar');
+$victim = AddHand(2, 'head_jab_red');
+AddHand(1, 'clearing_bellow_blue');
+checkReportRegression(DoPlayCard(1, 'p1Hand-0') && DoResolveCard(1, 'Stack-0'), 'Could not resolve Clearing Bellow.');
+$banished = FaBFindUID($victim->UniqueID);
+checkReportRegression($banished['zone'] === 'Banish' && $banished['object']->FaceDown
+    && $banished['object']->ReturnAtEndTurn, 'Clearing Bellow did not intimidate a card until end of turn.');
+
+foreach (['polar_blast_red' => 3, 'polar_blast_yellow' => 2, 'polar_blast_blue' => 1] as $card => $cost) {
+    foreach (['0', '1'] as $answer) {
+        resetReportGame('lexi');
+        AddResources(1, 3);
+        AddResources(2, $cost);
+        AddHand(1, $card);
+        checkReportRegression(DoPlayCard(1, 'p1Hand-0') && DoResolveCard(1, 'Stack-0'), 'Could not play Polar Blast.');
+        answerReportChoice(1, 'p2Hero-0');
+        checkReportRegression(GetDecisionQueue(2)[0]->Type === 'MZMODAL', 'Polar Blast did not offer the opponent payment.');
+        answerReportChoice(2, $answer);
+        $hasDominate = static fn(int $p) => count(array_filter(FaBWTREffects($p),
+            static fn(array $effect) => in_array('DOMINATE', $effect['tags'] ?? [], true))) > 0;
+        checkReportRegression(!$hasDominate(2) && $hasDominate(1) === ($answer === '0')
+            && intval(GetResources(2)) === ($answer === '0' ? $cost : 0),
+            'Polar Blast gave Dominate to the wrong seat or ignored payment.');
+    }
+}
+
+resetReportGame('lexi');
+$arsenal = AddArsenal(1, 'electrify_red', FaceDown: 1);
+checkReportRegression(FaBWTRActivate(1, 'p1Hero-0') && !FaBHasPendingDecision()
+    && intval($arsenal->FaceDown) === 0, 'Lexi asked which card to turn face up with one legal arsenal card.');
+
+resetReportGame('lexi');
+$GLOBALS['playerID'] = 1;
+AddWeapons(1, 'voltaire_strike_twice');
+AddResources(1, 2);
+for ($use = 0; $use < 2; ++$use) {
+    checkReportRegression(ActionMap('p1Weapons-0') && FaBStackTop()?->CardID === 'voltaire_strike_twice'
+        && !FaBHasPendingDecision(), 'Voltaire prompted for a use counter instead of activating.');
+    DoResolveCard(1, 'Stack-0');
+    DecisionQueueController::CleanupRemovedCards();
+}
+checkReportRegression(!FaBWTRCanActivate(1, 'p1Weapons-0'), 'Voltaire allowed a third activation.');
 
 echo "FaBSim bug report regression checks passed.\n";

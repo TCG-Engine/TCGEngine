@@ -3036,6 +3036,8 @@ function ActionMap($actionCard) {
     if (CanPlayCard($player, $mzID)) $actions['PLAY'] = FaBHasType(FaBIdentityFromMZ($mzID)['object']->CardID ?? '', 'Defense Reaction') ? 'Play defense reaction' : 'Play';
     $f=FaBIdentityFromMZ($mzID);
     $arc=$f===null?[]:FaBARCAbilityActions($player,$f);
+    // Voltaire's two internal slots share one printed activation and one menu entry.
+    if (($f['object']->CardID ?? '') === 'voltaire_strike_twice') $arc = array_slice($arc, 0, 1, true);
     foreach($arc as $index=>$spec)$actions['ARC_'.$index]=$spec['label'];
     if($f&&(FaBSEAWeaponCanAttack($player,$f)||FaBMONArenaCanAttack($player,$f)))$actions['ACTIVATE']='Attack';
     if (!$arc && function_exists('FaBWTRCanActivate') && FaBWTRCanActivate($player, $mzID)) $actions['ACTIVATE'] = 'Activate';

@@ -218,6 +218,21 @@ function FaBPrepareSnapShotAttackCode(string $code,string $cardID): string {
 }
 
 function FaBPrepareHeroCreationCode(string $code,string $cardID): string {
+ if (in_array($cardID, ['polar_blast_red', 'polar_blast_yellow', 'polar_blast_blue'], true)
+     && str_contains($code, "FaBWTRAddEffect(\$player, 'ELE_NEXT_ATTACK', 0, ['tags'=>['DOMINATE']]);")) {
+  // The payment decision resumes on the opposing seat. Retain the caster across that await.
+  $code = '$polarCaster = intval($player);' . "\n" . str_replace(
+   "FaBWTRAddEffect(\$player, 'ELE_NEXT_ATTACK'", "FaBWTRAddEffect(intval(\$polarCaster ?? GetTurnPlayer()), 'ELE_NEXT_ATTACK'", $code);
+ }
+ if (in_array($cardID, ['lexi', 'lexi_livewire'], true)
+     && str_contains($code, 'await $player.MZChoose($targets, "Reveal_arsenal_as_cost");')) {
+  // Preserve the continuation's shape so an already queued arsenal choice can still resume.
+  $code = str_replace(
+   'if ($targets !== "") {' . "\n" . ' $chosen = await $player.MZChoose($targets, "Reveal_arsenal_as_cost");',
+   '$chosen = $targets !== "" ? $targets : "PASS";' . "\n"
+    . 'if (str_contains($targets, "&")) {' . "\n" . ' $chosen = await $player.MZChoose($targets, "Reveal_arsenal_as_cost");',
+   str_replace("\r\n", "\n", $code));
+ }
  if (in_array($cardID, ['codex_of_frailty_yellow', 'codex_of_inertia_yellow'], true)
      && str_contains($code, 'FaBOUTCodexTokens($player,')) {
   // The player passed to a continuation may be the opponent who made the choice.

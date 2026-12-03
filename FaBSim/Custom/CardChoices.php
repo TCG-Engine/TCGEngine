@@ -244,8 +244,8 @@ function FaBChoiceRefs(int $player, string $zone, array $filter = []): array {
 // Prompts can be queued while a card that just moved is still a tombstone.
 // Keep the choices aligned with the live zone during cleanup and after reload.
 function FaBRemapDecisionChoices(object $decision, callable $remap): ?string {
-    if (!in_array($decision->Tooltip, ['Put_card_fifth_from_top', 'Bottom_hand_cards',
-        'Pitch_for_equipment', 'Reload', 'Find_small_attack'], true)) return null;
+    if (!FaBArsenalHandChoice($decision) && !in_array($decision->Tooltip,
+        ['Put_card_fifth_from_top', 'Bottom_hand_cards', 'Pitch_for_equipment', 'Find_small_attack'], true)) return null;
     $param = (string)$decision->Param;
     $prefix = '';
     if ($decision->Type === 'MZMULTICHOOSE') {
@@ -277,6 +277,9 @@ function GameOnZoneElementSpliced($zoneName, $index): void {
 function FaBRemapPositionalChoicesForSave(array $zone): array {
     $maps = [];
     foreach ($zone as $index => $decision) {
+        // Save-time handling for these prompts validates the original Hand references below
+        // in FaBRemapPendingCardChoiceForSave. Applying both maps would shift them twice.
+        if (FaBArsenalHandChoice($decision)) continue;
         $param = FaBRemapDecisionChoices($decision, function ($ref) use (&$maps) {
             if (!preg_match('/^(?:(p[1-4])([A-Za-z]+)|(Stack))-(\d+)$/D', $ref, $match)) return $ref;
             $name = $match[1] . $match[2] . $match[3];
@@ -294,6 +297,11 @@ function FaBRemapPositionalChoicesForSave(array $zone): array {
         }
     }
     return $zone;
+}
+
+function FaBArsenalHandChoice(object $decision): bool {
+    return in_array($decision->Tooltip, ['Reload', 'Reload_a_card_face_down', 'Reload_face_down',
+        'Load_arrow', 'Load_an_arrow_face_up'], true);
 }
 
 function FaBMoveChoice(int $player, string $choice, string $fromZone, string $toZone): ?object {

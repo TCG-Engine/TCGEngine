@@ -34,7 +34,7 @@ include __DIR__ . '/Playmats.php';
     <button type="button" id="bug-report-button" onclick="openBugReportModal()">Report Bug</button>
   </div>
 </nav>
-<div id="fab-selection-prompt"></div>
+<div id="fab-selection-prompt"><span id="fab-pitch-prompt" role="status" hidden>Choose a card to pitch</span></div>
 <p id="fab-priority-announcement" role="status"></p>
 <?php include __DIR__ . '/MultiplayerLayout.php'; ?>
 <div id="fab-duel-layout">
@@ -91,7 +91,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #myEquipment>[data-mzid],#theirEquipment>[data-mzid]{position:absolute!important;margin:0!important}
 #myEquipment>[data-mzid],#theirEquipment>[data-mzid]{color:#f3eee5;font-size:initial}
 #myEquipment>[data-equipment-slot="head"]{top:0;left:0}
-#myEquipment>[data-equipment-slot="off-hand"]{top:0;left:calc(var(--fab-card-size) + 12px)}
+#myEquipment>[data-equipment-slot="off-hand"]{top:calc(var(--fab-card-size)*2 + 16px);left:calc(var(--fab-card-size) + 12px)}
 #myEquipment>[data-equipment-slot="chest"]{top:calc(var(--fab-card-size) + 8px);left:0}
 #myEquipment>[data-equipment-slot="arms"]{top:calc(var(--fab-card-size) + 8px);left:calc(var(--fab-card-size) + 12px)}
 #myEquipment>[data-equipment-slot="legs"]{top:calc(var(--fab-card-size)*2 + 16px);left:0}
@@ -99,7 +99,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #theirEquipment>[data-equipment-slot="chest"]{top:calc(var(--fab-card-size) + 8px);left:0}
 #theirEquipment>[data-equipment-slot="arms"]{top:calc(var(--fab-card-size) + 8px);left:calc(var(--fab-card-size) + 12px)}
 #theirEquipment>[data-equipment-slot="head"]{top:calc(var(--fab-card-size)*2 + 16px);left:0}
-#theirEquipment>[data-equipment-slot="off-hand"]{top:calc(var(--fab-card-size)*2 + 16px);left:calc(var(--fab-card-size) + 12px)}
+#theirEquipment>[data-equipment-slot="off-hand"]{top:0;left:calc(var(--fab-card-size) + 12px)}
 
 /* Hero in the middle, weapons flanking it, arsenal immediately beneath/above. */
 #myHeroSlot,#theirHeroSlot{left:calc(50% - (var(--fab-card-size) + 10px)/2);z-index:23}
@@ -370,10 +370,16 @@ function FaBArrangeEquipment(zoneID) {
   var zone = document.getElementById(zoneID);
   if (!zone) return;
   var cards = Array.prototype.slice.call(zone.querySelectorAll(':scope > [data-mzid]'));
+  var records = String(window[zoneID + 'Data'] || '').split('<|>');
   var fallback = ['head', 'arms', 'chest', 'legs'];
   cards.forEach(function(card, index) {
+    var record = records[Number(card.dataset.mzid.split('-').pop())] || '';
+    var cardID = record.trim().split(' ')[0].toLowerCase();
+    try {
+      cardID = JSON.parse(record.split(' ')[2]).CardID.toLowerCase();
+    } catch {}
     var image = card.querySelector('img');
-    var slot = FaBEquipmentSlotFromImage(image ? image.src : '') || fallback[index] || 'legs';
+    var slot = FaBEquipmentSlotByCardID[cardID] || FaBEquipmentSlotFromImage(image ? image.src : '') || fallback[index] || 'legs';
     card.dataset.equipmentSlot = slot;
     card.setAttribute('aria-label', slot.charAt(0).toUpperCase() + slot.slice(1) + ' equipment');
   });

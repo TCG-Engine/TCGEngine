@@ -73,7 +73,36 @@
 :is(#fab-table-menu, #fab-table-options > button)[aria-expanded="true"] { background: #b89552; color: #10191e; }
 :is(#fab-table-tools > a, #fab-table-tools > button, #fab-table-options > button):focus-visible { outline: 2px solid #f6d68b; outline-offset: 3px; }
 
-#fab-selection-prompt:not(:empty) { padding: 6px 12px 0; }
+#fab-selection-prompt:has(#selection-message, #fab-pitch-prompt:not([hidden])) { padding: 6px 12px 0; }
+#fab-pitch-prompt:not([hidden]) {
+  display: block;
+  padding: 5px 12px;
+  color: #f3eee5;
+  text-align: center;
+}
+#fab-selection-prompt:has(#selection-message) #fab-pitch-prompt { display: none; }
+
+.fab-facedown-arsenal:not(:hover):not(:focus-within)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 5px;
+  background: url("../concat/CardBack.webp") center / 100% 100% no-repeat;
+}
+
+.fab-pitch-pile > [id$="Pitch"] {
+  display: flex !important;
+  flex-direction: column;
+  flex-wrap: nowrap !important;
+  max-height: 100%;
+  overflow: auto;
+  justify-content: flex-start !important;
+}
+.fab-pitch-pile > [id$="Pitch"] > [data-mzid] { flex: none; }
+.fab-pitch-pile > [id$="Pitch"] > [data-mzid] + [data-mzid] { margin-top: calc(12px - 100%) !important; }
+.fab-pitch-pile > [id$="Pitch"] > [data-mzid]:hover { z-index: 1; }
 #fab-selection-prompt #selection-message {
   position: static !important;
   transform: none !important;

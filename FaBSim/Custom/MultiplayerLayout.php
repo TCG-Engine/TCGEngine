@@ -142,6 +142,34 @@
     slot.innerHTML = data.trim() ? PopulateZone(zone, data, size, './FaBSim/concat', '0', 'Single') : '';
     const counter = slot.querySelector('.counter-bubble');
     if (counter?.textContent === '1') counter.remove();
+    slot.querySelectorAll('[data-mzid]').forEach(card => {
+      const record = data.split('<|>')[Number(card.dataset.mzid.split('-').pop())];
+      if (Number(cardRecord(record).FaceDown) !== 1) return;
+      card.classList.add('fab-facedown-arsenal');
+      card.tabIndex = 0;
+    });
+  }
+
+  function cardRecord(record) {
+    try { return JSON.parse(record?.trim().split(' ')[2]) || {}; }
+    catch { return {}; }
+  }
+
+  function renderPitch(slot, zone, data, size) {
+    slot.classList.add('fab-pitch-pile');
+    if (data.trim()) {
+      slot.innerHTML = PopulateZone(zone, data, size, './FaBSim/concat', '0', 'All');
+    } else {
+      const empty = document.createElement('span');
+      empty.id = zone;
+      slot.replaceChildren(empty);
+    }
+  }
+
+  function renderPitchPrompt(handData) {
+    const prompt = document.getElementById('fab-pitch-prompt');
+    if (prompt) prompt.hidden = !String(handData || '').split('<|>').some(record =>
+      String(cardRecord(record).SelectionMetadata || '').includes('--fab-action-pitch'));
   }
 
   function renderDuelCompactZones() {
@@ -155,6 +183,12 @@
       arena.onclick = () => ZoneClickHandler(arenaZone);
       const cardSize = arsenal.clientWidth;
       renderArsenal(arsenal, arsenalZone, String(window[arsenalZone + 'Data'] || ''), cardSize);
+      const pitchZone = side + 'Pitch';
+      const pitch = document.getElementById(pitchZone + 'Slot');
+      if (pitch) {
+        const size = Number(pitch.querySelector('img')?.width) || cardSize;
+        renderPitch(pitch, pitchZone, String(window[pitchZone + 'Data'] || ''), size);
+      }
       arena.innerHTML = arenaData.trim() ? PopulateZone(arenaZone, arenaData, cardSize, './FaBSim/concat', '0', 'All') : '';
     }
   }
@@ -167,6 +201,7 @@
     if(!active){
       if(typeof FaBRefreshOptionalCounters==='function')FaBRefreshOptionalCounters();
       renderDuelCompactZones();
+      renderPitchPrompt(window.myHandData);
       renderCombatChain(seats, false);
       renderStack(false, size);
       return;
@@ -230,6 +265,7 @@
         const cardSize=zone.name==='Hero'||zone.name==='Weapons'?combatCardSize
           :zone.name==='Arsenal'||zone.name==='Arena'?compactCardSize:seatCardSize;
         if(zone.name==='Arsenal')renderArsenal(slot,name,data,cardSize);
+        else if(zone.name==='Pitch')renderPitch(slot,name,data,cardSize);
         else slot.innerHTML=data.trim()?PopulateZone(name,data,cardSize,'./FaBSim/concat','0',zone.mode):'';
         if(zone.name==='Equipment'&&typeof FaBArrangeEquipment==='function')FaBArrangeEquipment(name);
         if(!mine)slot.querySelectorAll('button').forEach(button=>button.remove());
@@ -238,6 +274,7 @@
         if(zone.name==='Soul')slot.parentElement.hidden=!data.split('<|>').some(record=>{const card=record.trim().split(' ')[0];return card&&card!=='-';});
         if(zone.name==='ActionPoints')slot.parentElement.classList.toggle('fab-ap-inactive',Number(seat)!==Number(window.TurnPlayerData));
       });
+      if (mine) renderPitchPrompt(dataByName.Hand);
       // A private pile is one CardBack record whose counter carries its size.
       const count=name=>{
         const data=(dataByName[name] || '').trim();
