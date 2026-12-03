@@ -33,8 +33,8 @@ include __DIR__ . '/Playmats.php';
     <button type="button" id="fab-undo">Undo last action</button>
     <button type="button" id="bug-report-button" onclick="openBugReportModal()">Report Bug</button>
   </div>
+  <div id="fab-selection-prompt"><span id="fab-pitch-prompt" role="status" hidden>Choose a card to pitch</span></div>
 </nav>
-<div id="fab-selection-prompt"><span id="fab-pitch-prompt" role="status" hidden>Choose a card to pitch</span></div>
 <p id="fab-priority-announcement" role="status"></p>
 <?php include __DIR__ . '/MultiplayerLayout.php'; ?>
 <div id="fab-duel-layout">

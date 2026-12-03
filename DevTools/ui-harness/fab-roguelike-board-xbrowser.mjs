@@ -132,6 +132,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.equal(await popup.locator('.mzchoose-popup-card').count(), 2);
         await popup.getByRole('img', { name: 'zap_blue' }).click();
         assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'p2Temp-1']);
+        const boardBeforePrompt = await box(page, '#fab-duel-layout');
         await page.evaluate(() => {
             window.myArsenalData = 'electrify_red 0 {"FaceDown":1}';
             window.theirArsenalData = 'CardBack 0 -';
@@ -141,6 +142,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         });
         assert.equal(await page.locator('#myPitch > [data-mzid]').count(), 2);
         assert.equal(await page.locator('#fab-pitch-prompt').isVisible(), true);
+        assert.deepEqual(await box(page, '#fab-duel-layout'), boardBeforePrompt, 'pitch prompt shifted the board');
         const concealed = page.locator('#myArsenal .fab-facedown-arsenal');
         assert.equal(await concealed.count(), 1);
         assert.match(await concealed.evaluate(card => getComputedStyle(card, '::after').backgroundImage), /CardBack\.webp/);
@@ -154,6 +156,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             window.RenderFaBMultiplayer('', 0, [], 82, 2);
         });
         assert.equal(await page.locator('#fab-pitch-prompt').isVisible(), false);
+        assert.deepEqual(await box(page, '#fab-duel-layout'), boardBeforePrompt, 'clearing the pitch prompt shifted the board');
         for (const [zone, card, tooltip] of [
             ['Temp', 'phoenix_flame_red', 'Find_Phoenix_Flame'],
             ['Weapons', 'dawnblade', 'Sword_may_attack_an_additional_time'],
@@ -179,6 +182,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             window.choice = null;
             window.CheckAndShowDecisionQueue([{Type: 'MZMAYCHOOSE', Param: 'p2Hand-0', Tooltip: 'Put_a_card_on_the_bottom_of_your_deck'}]);
         });
+        assert.deepEqual(await box(page, '#fab-duel-layout'), boardBeforePrompt, 'inline card choice shifted the board');
         await page.locator('#fab-selection-prompt').getByRole('button', {name: 'Pass', exact: true}).click();
         assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'PASS']);
 
@@ -186,6 +190,12 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await phone.route(`${origin}/**`, respond);
         await phone.goto(`${origin}/roguelike`);
         await seedBoard(phone);
+        const phoneBoard = await box(phone, '#fab-duel-layout');
+        const phonePitch = phone.locator('#fab-pitch-prompt');
+        await phonePitch.evaluate(prompt => { prompt.hidden = false; });
+        assert.equal(await phonePitch.isVisible(), true);
+        assert.deepEqual(await box(phone, '#fab-duel-layout'), phoneBoard, 'pitch prompt shifted the mobile board');
+        await phonePitch.evaluate(prompt => { prompt.hidden = true; });
         await phone.evaluate(() => {
             const cards = (zone, ids) => ids.map((card, index) =>
                 window.createCardHTML(zone, '', './FaBSim/concat', 64, [card], index)).join('');
