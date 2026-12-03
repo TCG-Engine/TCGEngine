@@ -1,4 +1,11 @@
 /* Styles shared by the duel and multiplayer boards. */
+:root {
+  --fab-window-surface: #1c1916;
+  --fab-window-header: #29231d;
+  --fab-window-border: #7f6948;
+  --fab-window-text: #f5e6cc;
+  --fab-window-muted: #d0c0a5;
+}
 #fab-table {
   --fab-arsenal-gap: 6px;
   position: fixed;
@@ -76,6 +83,83 @@
   display: inline-block;
   min-width: 2ch;
   font-variant-numeric: tabular-nums;
+}
+
+body:has(#fab-table) .mzrearrange-overlay {
+  --mz-rearrange-overlay-bg: #090807c9;
+  --mz-rearrange-overlay-filter: blur(4px);
+  --mz-rearrange-font: system-ui, sans-serif;
+  --mz-rearrange-modal-bg: var(--fab-window-surface);
+  --mz-rearrange-modal-border: var(--fab-window-border);
+  --mz-rearrange-modal-shadow: 0 22px 65px #000a;
+  --mz-rearrange-minimized-overflow: hidden;
+  --mz-rearrange-header-bg: var(--fab-window-header);
+  --mz-rearrange-header-text: var(--fab-window-text);
+  --mz-rearrange-divider: #7f694899;
+  --mz-rearrange-title-text: var(--fab-window-text);
+  --mz-rearrange-title-shadow: none;
+  --mz-rearrange-instructions-text: var(--fab-window-muted);
+  --mz-rearrange-pile-bg: #141210;
+  --mz-rearrange-pile-border: #584733;
+  --mz-rearrange-pile-divider: #584733;
+  --mz-rearrange-pile-title: #ead4ad;
+  --mz-rearrange-empty-text: #b9ab96;
+  --mz-rearrange-card-bg: #272019;
+  --mz-rearrange-card-hover-shadow: 0 6px 16px #0009;
+  --mz-rearrange-accent: #d6aa4d;
+  --mz-rearrange-drag-bg: #322619;
+  --mz-rearrange-drag-shadow: 0 0 16px #d6aa4d44;
+  --mz-rearrange-placeholder-bg: #d6aa4d22;
+  --mz-rearrange-placeholder-active-bg: #d6aa4d44;
+  --mz-rearrange-selectable-border: #b89552;
+  --mz-rearrange-select-button-border: #7f6948;
+  --mz-rearrange-select-button-bg: #292d30;
+  --mz-rearrange-select-button-text: #eee4cf;
+  --mz-rearrange-order-bg: #b89552;
+  --mz-rearrange-order-text: #10191e;
+  --mz-rearrange-order-shadow: 0 2px 8px #0009;
+  --mz-rearrange-control-border: #b28c4555;
+  --mz-rearrange-control-bg: #292d30;
+  --mz-rearrange-control-text: #eee4cf;
+}
+
+body:has(#fab-table) .mzrearrange-modal.is-minimized .mzrearrange-header {
+  position: relative;
+  border-radius: inherit;
+}
+body:has(#fab-table) .mzrearrange-overlay :is(.mzrearrange-btn, .mzrearrange-minimize-btn) {
+  --btn-el-bg: #292d30;
+  --btn-bw: 1px;
+  --btn-border: #b28c4555;
+  --btn-text: #eee4cf;
+  --btn-hover-surface: #b89552;
+  --btn-chamfer-content: none;
+  --btn-clip: none;
+  --btn-shadow: none;
+  --btn-hover-transform: none;
+  --btn-radius: 6px;
+  font-family: var(--mz-rearrange-font);
+}
+body:has(#fab-table) .mzrearrange-overlay .mzrearrange-btn-submit {
+  --btn-el-bg: #b89552;
+  --btn-text: #10191e;
+  --btn-hover-surface: #d6aa4d;
+}
+body:has(#fab-table) .mzrearrange-overlay .mzrearrange-btn-reset:hover {
+  color: #10191e;
+}
+body:has(#fab-table) .mzrearrange-overlay .mzrearrange-minimize-btn {
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+body:has(#fab-table) .mzrearrange-overlay .mzrearrange-minimize-btn:hover {
+  background: #b89552;
+  color: #10191e;
+}
+body:has(#fab-table) .mzrearrange-overlay button:focus-visible {
+  outline: 2px solid #f6d68b;
+  outline-offset: 2px;
 }
 :is(#fab-table-tools > a, #fab-table-tools > button, #fab-table-options > button):focus-visible { outline: 2px solid #f6d68b; outline-offset: 3px; }
 

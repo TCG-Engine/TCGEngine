@@ -38,7 +38,6 @@
 
     .mzrearrange-modal {
       position: relative;
-      width: min(1080px, calc(100vw - 24px));
       background: var(--mz-rearrange-modal-bg, linear-gradient(145deg, #1a2a3a, #0d1b2a));
       border: 2px solid var(--mz-rearrange-modal-border, #3a5a7a);
       border-radius: 16px;
@@ -49,6 +48,13 @@
       box-shadow: var(--mz-rearrange-modal-shadow, 0 0 60px rgba(0, 100, 200, 0.3), inset 0 1px 0 rgba(255,255,255,0.1));
       animation: mzrearrange-slide-up 0.4s ease-out;
       pointer-events: auto;
+    }
+
+    .mzrearrange-modal:not(.is-minimized) {
+      box-sizing: border-box;
+      width: max-content;
+      min-width: min(340px, calc(100vw - 24px));
+      max-width: min(1080px, calc(100vw - 24px));
     }
 
     .mzrearrange-header {
@@ -347,7 +353,7 @@
     }
 
     @media (max-width: 600px) {
-      .mzrearrange-modal { width: calc(100vw - 12px); max-height: 90vh; }
+      .mzrearrange-modal { max-height: 90vh; }
       .mzrearrange-header { gap: 6px; padding: 10px; }
       .mzrearrange-header-label { font-size: 9px; letter-spacing: 0.12em; }
       .mzrearrange-btn { padding: 6px 8px; font-size: 10px; }
@@ -743,9 +749,10 @@
       overlay.style.pointerEvents = isMinimized ? 'none' : 'auto';
       modal.style.pointerEvents = 'auto';
       modal.style.maxHeight = isMinimized ? 'none' : '92vh';
-      modal.style.overflow = isMinimized ? 'visible' : 'auto';
+      modal.style.overflow = isMinimized ? 'var(--mz-rearrange-minimized-overflow, visible)' : 'auto';
       modal.style.width = isMinimized ? 'min(440px, calc(100vw - 24px))' : '';
       modal.style.borderRadius = isMinimized ? '999px' : '16px';
+      modal.classList.toggle('is-minimized', isMinimized);
       headerDivider.style.display = isMinimized ? 'none' : 'block';
       minimizeBtn.textContent = isMinimized ? '+' : '−';
       minimizeBtn.title = isMinimized ? 'Expand' : 'Minimize';

@@ -100,6 +100,22 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             }
         };
         await page.route('**/*', routeRequest);
+        for (const width of [1280, 320]) {
+            await page.setViewportSize({width, height: 850});
+            await loadRun(page, {...run, travel: [], battle: {opponent: 'rogue001', gameName: '998', authKey: 'test'}}, localOrigin);
+            const testTools = page.locator('#fab-run-dev-tools');
+            await testTools.locator('summary').click();
+            const testPoint = testTools.getByLabel('Test point');
+            const buttons = [
+                testTools.getByRole('button', {name: 'Load test point'}),
+                page.getByRole('button', {name: 'Resume match'}),
+                page.getByRole('button', {name: 'Check result'}),
+            ];
+            assert.equal(await testPoint.evaluate(select => getComputedStyle(select).backgroundColor), 'rgb(33, 27, 22)');
+            for (const button of buttons) {
+                assert.equal(await button.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(41, 35, 29)');
+            }
+        }
         await page.setViewportSize({width: 390, height: 800});
         await loadRun(page, {...run, deck: ['head_jab_blue', 'head_jab_blue', ...Array(3).fill('head_jab_red'),
             'ancestral_empowerment_red', 'blaze_headlong_red', 'brand_with_cinderclaw_blue', 'brand_with_cinderclaw_red',

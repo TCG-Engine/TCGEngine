@@ -108,6 +108,12 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.equal(await panel.isVisible(), false);
         const initialStack = await stackPanel.boundingBox();
         assert.ok(initialStack.width < 320 && initialStack.height < 170, 'one layer should use a compact panel');
+        for (const windowPanel of [stackPanel, panel]) {
+            assert.deepEqual(await windowPanel.evaluate(el => {
+                const style = getComputedStyle(el);
+                return [style.backgroundColor, getComputedStyle(el.querySelector('header')).backgroundColor, style.overflow];
+            }), ['rgb(28, 25, 22)', 'rgb(41, 35, 29)', 'hidden']);
+        }
         const stackHeader = stackPanel.locator('header');
         const grip = await stackHeader.boundingBox();
         await page.mouse.move(grip.x + 12, grip.y + grip.height / 2);
@@ -224,6 +230,74 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.deepEqual(await box(page, '#fab-duel-layout'), boardBeforePrompt, 'inline card choice shifted the board');
         await page.locator('#fab-selection-prompt').getByRole('button', {name: 'Pass', exact: true}).click();
         assert.deepEqual(await page.evaluate(() => window.choice), ['DECISION', 'PASS']);
+
+        await page.addStyleTag({url: `${origin}/SharedUI/css/button.css`});
+        await page.addScriptTag({url: `${origin}/Core/MZRearrangePopup.js`});
+        await page.evaluate(() => {
+            window.assetImageFolder = './FaBSim/concat';
+            window.ShowMZRearrangePopup('Bottom=pummel_red,pummel_yellow', 'Order pitched cards on the bottom of your deck', 0);
+        });
+        const rearrange = page.locator('.mzrearrange-modal');
+        const pitchWidth = await rearrange.evaluate(el => el.offsetWidth);
+        assert.ok(pitchWidth < 700, 'an end-of-turn pitch pile should fit its contents');
+        assert.equal(await rearrange.locator('.mzrearrange-card').count(), 2);
+        await page.evaluate(() => window.HideMZRearrangePopup());
+        await rearrange.waitFor({state: 'detached'});
+        await page.evaluate(() => {
+            window.ShowMZRearrangePopup('Bottom=' + Array(12).fill('zap_blue').join(','), 'Arrange the cards', 0);
+        });
+        const largeWidth = await rearrange.evaluate(el => el.offsetWidth);
+        assert.ok(largeWidth > pitchWidth && largeWidth <= 1080, 'a larger pile should grow to the viewport cap');
+        await page.evaluate(() => window.HideMZRearrangePopup());
+        await rearrange.waitFor({state: 'detached'});
+        await page.evaluate(() => {
+            window.ShowMZRearrangePopup('Top=zap_blue;Bottom=', 'Arrange the cards', 0,
+                (result, index) => { window.rearranged = [result, index]; });
+        });
+        const piles = await rearrange.locator('.mzrearrange-pile').evaluateAll(items =>
+            items.map(item => [item.offsetLeft, item.offsetTop]));
+        assert.ok(piles[0][0] < piles[1][0] && piles[0][1] === piles[1][1], 'two piles should fit side by side');
+        const confirm = rearrange.getByRole('button', {name: 'Confirm', exact: true});
+        const reset = rearrange.getByRole('button', {name: 'Reset', exact: true});
+        assert.equal(await rearrange.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(28, 25, 22)');
+        assert.equal(await reset.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(41, 45, 48)');
+        assert.equal(await confirm.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(184, 149, 82)');
+        await rearrange.getByRole('button', {name: 'Minimize rearrange popup'}).click();
+        assert.deepEqual(await rearrange.evaluate(el => {
+            const style = getComputedStyle(el);
+            return [style.overflowX, style.overflowY, style.borderTopLeftRadius];
+        }), ['hidden', 'hidden', '999px']);
+        assert.equal(await rearrange.locator('.mzrearrange-body').isVisible(), false);
+        await page.setViewportSize({width: 320, height: 665});
+        await page.waitForFunction(() => {
+            const {left, right} = document.querySelector('.mzrearrange-modal').getBoundingClientRect();
+            return left >= 0 && right <= innerWidth;
+        });
+        await rearrange.getByRole('button', {name: 'Expand rearrange popup'}).click();
+        assert.equal(await rearrange.evaluate(el => getComputedStyle(el).overflowY), 'auto');
+        await reset.click();
+        await confirm.click();
+        assert.deepEqual(await page.evaluate(() => window.rearranged), ['Top=zap_blue;Bottom=', 0]);
+        await rearrange.waitFor({state: 'detached'});
+        await page.setViewportSize({width: 1440, height: 900});
+        const sharedRearrange = await page.evaluate(() => {
+            const table = document.getElementById('fab-table');
+            table.removeAttribute('id');
+            try {
+                window.ShowMZRearrangePopup('Bottom=pummel_red,pummel_yellow', 'Order pitched cards on the bottom of your deck', 0);
+                const modal = document.querySelector('.mzrearrange-modal');
+                const expandedWidth = modal.offsetWidth;
+                modal.querySelector('.mzrearrange-minimize-btn').click();
+                const style = getComputedStyle(modal);
+                return {expandedWidth, overflow: style.overflow, background: style.backgroundImage};
+            } finally {
+                window.HideMZRearrangePopup();
+                table.id = 'fab-table';
+            }
+        });
+        assert.ok(sharedRearrange.expandedWidth < 700, 'the shared popup should fit small piles without the FaBSim theme');
+        assert.equal(sharedRearrange.overflow, 'visible');
+        assert.match(sharedRearrange.background, /rgb\(26, 42, 58\)/);
 
         const phone = await browser.newPage({viewport: {width: 375, height: 665}, hasTouch: true});
         await phone.route(`${origin}/**`, respond);

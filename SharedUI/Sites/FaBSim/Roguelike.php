@@ -10,7 +10,16 @@ echo RenderHead($def);
 ?>
 <body class="fab-menu-page">
 <style>
-.fab-run{--btn-hover-transform:none;max-width:860px;margin:0 auto}
+.fab-run{
+  --btn-hover-transform:none;
+  --btn-el-bg:#29231d;--btn-hover-surface:#493825;
+  --btn-border:#8a714a;--btn-hover-border:#c49a56;--btn-text:#fff3db;
+  max-width:860px;margin:0 auto;
+}
+.fab-run :where(button){
+  background:var(--btn-el-bg);border-color:var(--btn-border);color:var(--btn-text);
+}
+.fab-run :where(button):hover{background:var(--btn-hover-surface);border-color:var(--btn-hover-border)}
 .fab-run .fab-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .fab-run h2,.fab-run h3,.fab-run p{margin:0}
 .fab-run :is(h2,h3)[tabindex="-1"]:focus{outline:none}
@@ -348,7 +357,8 @@ echo RenderHead($def);
 .fab-run details p{margin:8px 0}
 .fab-run-dev-tools{padding:10px 12px;border:1px solid #a78a5f;border-radius:6px}
 .fab-run-dev-tools form{display:grid;gap:8px;margin-top:10px}
-.fab-run-dev-tools select{width:100%;min-width:0;max-width:100%}
+.fab-run-dev-tools select{width:100%;min-width:0;max-width:100%;background-color:#211b16;color:#fff3db;border-color:#8a714a}
+.fab-run-dev-tools select option{background-color:#31271e;color:#fff3db}
 .fab-run-dev-tools button{min-height:44px}
 </style>
 <main class="fab-home">
