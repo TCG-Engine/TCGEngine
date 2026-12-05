@@ -3328,6 +3328,10 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
         $attacker->TurnEffects = $keptTE;
     }
     // One floor, after every addition and subtraction (CR 8.15.4) — Cantina Braggart 0 −2 +Raid 2 attacks for 0.
+    // $attackFloorLoss = how much that floor removed (1 -4 = -3 → 3). A power that GROWS later in this same combat (LAW_086 The Stranger's
+    // defender-first hit raises Grit) is still ONE sum — it must pay back this loss before it adds anything (Petranaki P-45: the -4/-0 of
+    // TWI_072 was floored at 0 first, then Grit's +4 was added to the 0 and the Stranger dealt 4 instead of 1).
+    $attackFloorLoss = max(0, -intval($attackPower));
     $attackPower = max(0, intval($attackPower));
     // IC27_126 Saw Gerrera's phase-long double — multiplicative, so after Raid and every "+N for this attack" above.
     // Not when the attack deals its remaining HP INSTEAD of its power (LOF_206): that replaces power outright.
@@ -3575,7 +3579,8 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
             $attackerRemainingHP = intval(ObjectCurrentHP($attacker)) - intval($attacker->Damage);
             if ($attackerRemainingHP > 0) {
                 // Grit delta, measured before the IC27_126 double (as $attackBasePower is) and then doubled with it.
-                $attackPower += max(0, max(0, intval(ObjectCurrentPowerRaw($attacker))) - $attackBasePower)
+                // …minus what the single floor already removed ($attackFloorLoss — one sum, one floor, CR 8.15.4).
+                $attackPower += max(0, max(0, max(0, intval(ObjectCurrentPowerRaw($attacker))) - $attackBasePower) - $attackFloorLoss)
                               * _SWUPowerMultiplier($attacker);
                 if (_SWUDamageUnpreventable($attacker)) {   // ASH_196 — bypass Shield + all prevention
                     $target->Damage = intval($target->Damage) + $attackPower;

@@ -41,7 +41,8 @@ function _SWUBotShippedLevers(): array {
                        defined('SWU_BOT_PART69_FEATURES') ? SWU_BOT_PART69_FEATURES : [],    // + p69 (twelve team-read levers, levers/teamread_*.php)
                        defined('SWU_BOT_PART70_FEATURES') ? SWU_BOT_PART70_FEATURES : [],    // + p70 (beastearly + spacepitch, levers/beastpitch_*.php)
                        defined('SWU_BOT_PART72_FEATURES') ? SWU_BOT_PART72_FEATURES : [],    // + p72 (shipwait, levers/survival_shipwait.php)
-                       defined('SWU_BOT_PART74_FEATURES') ? SWU_BOT_PART74_FEATURES : []);   // + p74 (spaceanswer, levers/postban_spaceanswer.php)
+                       defined('SWU_BOT_PART74_FEATURES') ? SWU_BOT_PART74_FEATURES : [],
+                       defined('SWU_BOT_PART78_FEATURES') ? SWU_BOT_PART78_FEATURES : []);   // + p74 (spaceanswer, levers/postban_spaceanswer.php) + p78 (debuffready, levers/pricing_debuffready.php)
 }
 
 function SWUBotLeverRegister(string $theme, string $name, array $hooks): void {

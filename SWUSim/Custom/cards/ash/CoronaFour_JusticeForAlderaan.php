@@ -14,7 +14,9 @@ $onAttackAbilities["ASH_043:0"] = function($player, $mzID) {
 
 $whenDefeatedAbilities["ASH_043:0"] = function($player, $mzID) {
     SWUOfferUnitTarget($player, $mzID, [
-        'continuation' => 'DEFEAT_UNIT', 'nonLeader' => true,
+        // "You MAY defeat…" — optional. Without 'may' a single legal target auto-resolves, which forced a controller whose only 0-power
+        // target was their OWN unit to defeat it (Petranaki P-46).
+        'continuation' => 'DEFEAT_UNIT', 'nonLeader' => true, 'may' => true,
         'extraFilter' => fn($o) => intval(ObjectCurrentPower($o)) === 0,
         'question' => "Defeat_a_non-leader_unit_with_0_power?", 'prompt' => "Choose_a_unit",
     ]);

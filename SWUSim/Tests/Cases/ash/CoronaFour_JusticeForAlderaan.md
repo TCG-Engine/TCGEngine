@@ -49,3 +49,49 @@ P1OnlyActions: true
 ## EXPECT
 P2GROUNDARENAUNIT:0:POWER:4
 P2BASEDMG:2
+
+---
+
+# WhenDefeated_OwnUnitIsTheOnlyZeroPowerTarget_CanBeDeclined
+#// Petranaki P-46 (game 11674). "When Defeated: You MAY defeat a non-leader unit with 0 power." Corona Four dies attacking; the ONLY 0-power
+#// unit on the board is the controller's own Spy token. The offer was queued without `may`, so a lone legal target auto-resolved and the
+#// controller's own unit was defeated with no chance to decline (the bot "defeated its own unit"). The offer must be declinable.
+
+## GIVEN
+CommonSetup: byk/byk
+WithP1SpaceArena: ASH_043:1:2
+WithP1GroundArena: SEC_T01:1:0
+WithP2SpaceArena: SOR_237:1:0
+P1OnlyActions: true
+
+## WHEN
+- P1>AttackSpaceArena:0:0
+- P1>AnswerDecision:-
+- P1>AnswerDecision:-
+
+## EXPECT
+P1SPACEARENACOUNT:0
+P1GROUNDARENACOUNT:1
+P1GROUNDARENAUNIT:0:CARDID:SEC_T01
+P1NODECISION
+
+---
+
+# WhenDefeated_OwnUnitIsTheOnlyZeroPowerTarget_CanStillBeTaken
+#// The other half: the same lone own-unit target, accepted. Declinable must not mean "never offered" — answering with the unit defeats it.
+
+## GIVEN
+CommonSetup: byk/byk
+WithP1SpaceArena: ASH_043:1:2
+WithP1GroundArena: SEC_T01:1:0
+WithP2SpaceArena: SOR_237:1:0
+P1OnlyActions: true
+
+## WHEN
+- P1>AttackSpaceArena:0:0
+- P1>AnswerDecision:-
+- P1>AnswerDecision:myGroundArena-0
+
+## EXPECT
+P1SPACEARENACOUNT:0
+P1GROUNDARENACOUNT:0

@@ -20,4 +20,569 @@
 //   imageUrl, imageUrlBack,
 //   leaderUnitTitle, leaderUnitSubtitle, leaderUnitTrait[], leaderUnitArena, leaderUnitType
 return array (
+  'SKY_003' => 
+  array (
+    'title' => 'Kylo Ren',
+    'subtitle' => 'Force Majeure',
+    'type' => 'Leader',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 6,
+    'power' => 3,
+    'hp' => 7,
+    'aspect' => 
+    array (
+      0 => 'Vigilance',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'First Order',
+      2 => 'Official',
+    ),
+    'text' => 'Action [1 resource, Exhaust]: Attack with a unit. For this attack, it deals combat damage equal to its remaining HP instead of its power.',
+    'epicAction' => 'Epic Action: If you control 6 or more resources, deploy this leader.',
+    'deployText' => 'While a friendly unit is attacking, you may have it deal combat damage equal to its remaining HP instead of its power.',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/003.png',
+    'imageUrlBack' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/003-back.png',
+    'leaderUnitTitle' => '',
+    'leaderUnitSubtitle' => '',
+    'leaderUnitTrait' => 
+    array (
+    ),
+    'leaderUnitArena' => '',
+    'leaderUnitType' => '',
+  ),
+  'SKY_014' => 
+  array (
+    'title' => 'Rey',
+    'subtitle' => 'All The Jedi',
+    'type' => 'Leader',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 7,
+    'power' => 5,
+    'hp' => 8,
+    'aspect' => 
+    array (
+      0 => 'Aggression',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'Jedi',
+      2 => 'Resistance',
+    ),
+    'text' => 'Action [Exhaust]: Play a unit (paying its cost). If you do, search the top 3 cards of your deck for a Jedi card and discard it. (Put the other cards on the bottom of your deck in a random order.)',
+    'epicAction' => 'Epic Action: If you control 7 or more resources, deploy this leader.',
+    'deployText' => 'When Deployed: You may inherit Jedi. This unit uses the "When Played" abilities of the inherited card as if she were just played.
+On Attack: You may inherit Jedi. This unit uses the "On Attack" abilities of the inherited card.',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/014.png',
+    'imageUrlBack' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/014-back.png',
+    'leaderUnitTitle' => '',
+    'leaderUnitSubtitle' => '',
+    'leaderUnitTrait' => 
+    array (
+    ),
+    'leaderUnitArena' => '',
+    'leaderUnitType' => '',
+  ),
+  'SKY_044' => 
+  array (
+    'title' => 'Thrawn\'s Legionnaire',
+    'subtitle' => '',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Uncommon',
+    'set' => 'SKY',
+    'cost' => 2,
+    'power' => 3,
+    'hp' => 2,
+    'aspect' => 
+    array (
+      0 => 'Vigilance',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'Imperial',
+      1 => 'Night',
+      2 => 'Undead',
+      3 => 'Trooper',
+    ),
+    'text' => 'When Defeated: You may inherit Trooper (purge another Trooper card from your discard pile). If you do, return this unit from your discard pile to your hand.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => false,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/044.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_046' => 
+  array (
+    'title' => 'Albrekh',
+    'subtitle' => 'Sith Alchemist',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Rare',
+    'set' => 'SKY',
+    'cost' => 4,
+    'power' => 3,
+    'hp' => 5,
+    'aspect' => 
+    array (
+      0 => 'Vigilance',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'First Order',
+      1 => 'Sith',
+    ),
+    'text' => 'When Played: Search the top 8 cards of your deck for an upgrade, reveal it, and draw it. The next copy of that card you play this phase costs [2 resources] less.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/046.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_049' => 
+  array (
+    'title' => 'Supporting UA-TT',
+    'subtitle' => '',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 5,
+    'power' => 4,
+    'hp' => 7,
+    'aspect' => 
+    array (
+      0 => 'Vigilance',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'First Order',
+      1 => 'Vehicle',
+      2 => 'Walker',
+    ),
+    'text' => 'When Played: Heal up to 5 damage from among friendly units.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => false,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/049.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_053' => 
+  array (
+    'title' => 'Kylo Ren\'s Lightsaber',
+    'subtitle' => 'Watch Your Fingers',
+    'type' => 'Upgrade',
+    'arena' => '',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 2,
+    'upgradePower' => 0,
+    'upgradeHp' => 3,
+    'aspect' => 
+    array (
+      0 => 'Vigilance',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'Item',
+      1 => 'Weapon',
+      2 => 'Lightsaber',
+    ),
+    'text' => 'Attach to a non-Vehicle unit.
+Attached unit gains: "While defending, you may have this unit deal combat damage equal to its remaining HP instead of its power."',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/053.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_058' => 
+  array (
+    'title' => 'Anakin Skywalker',
+    'subtitle' => 'Small Fry',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Uncommon',
+    'set' => 'SKY',
+    'cost' => 2,
+    'power' => 2,
+    'hp' => 3,
+    'aspect' => 
+    array (
+      0 => 'Vigilance',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+    ),
+    'text' => 'When Played: If you control another Unique unit, give an Experience token to this unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/058.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_067' => 
+  array (
+    'title' => 'Luke Skywalker',
+    'subtitle' => 'Like My Father Before Me',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Legendary',
+    'set' => 'SKY',
+    'cost' => 8,
+    'power' => 6,
+    'hp' => 7,
+    'aspect' => 
+    array (
+      0 => 'Vigilance',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'Jedi',
+      2 => 'Rebel',
+    ),
+    'text' => 'Restore 5
+When Played: You may inherit Jedi. If you do, defeat a non-leader unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/067.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_098' => 
+  array (
+    'title' => 'General Hux',
+    'subtitle' => 'Malicious Compliance',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 4,
+    'power' => 4,
+    'hp' => 5,
+    'aspect' => 
+    array (
+      0 => 'Command',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'First Order',
+      1 => 'Official',
+    ),
+    'text' => 'While you control First Order leader, this unit gets +0/+2 and gains Overwhelm.
+While an opponent controls a ground unit, this unit can\'t attack bases.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/098.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_139' => 
+  array (
+    'title' => 'Bash',
+    'subtitle' => '',
+    'type' => 'Event',
+    'arena' => '',
+    'rarity' => 'Common',
+    'set' => 'SKY',
+    'cost' => 3,
+    'aspect' => 
+    array (
+      0 => 'Command',
+    ),
+    'trait' => 
+    array (
+      0 => 'Tactic',
+    ),
+    'text' => 'A friendly unit deals damage equal to its remaining HP to another unit in its arena.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => false,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/139.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_149' => 
+  array (
+    'title' => 'Darth Vader',
+    'subtitle' => 'Fueled By Hate',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Rare',
+    'set' => 'SKY',
+    'cost' => 6,
+    'power' => 4,
+    'hp' => 8,
+    'aspect' => 
+    array (
+      0 => 'Aggression',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'Sith',
+    ),
+    'text' => 'This unit gets +2/+0 for each card named Anakin Skywalker in your discard pile.
+While this unit has 10 or more power, he gains Saboteur.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/149.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_154' => 
+  array (
+    'title' => 'Anakin Skywalker',
+    'subtitle' => 'I\'m Taking Him Now!',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Legendary',
+    'set' => 'SKY',
+    'cost' => 6,
+    'power' => 7,
+    'hp' => 5,
+    'aspect' => 
+    array (
+      0 => 'Aggression',
+      1 => 'Aggression',
+      2 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'Jedi',
+      2 => 'Republic',
+    ),
+    'text' => 'Overwhelm
+When Played: Choose one: Either deal 5 damage to an enemy unit or deal 2 damage to each enemy unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/154.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_165' => 
+  array (
+    'title' => 'Mace Windu',
+    'subtitle' => 'Double Whammy',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 7,
+    'power' => 4,
+    'hp' => 8,
+    'aspect' => 
+    array (
+      0 => 'Aggression',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'Jedi',
+      2 => 'Republic',
+    ),
+    'text' => 'Overwhelm (When attacking an enemy unit, deal excess damage to the opponent\'s base.)
+On Attack: If this unit is attacking a unit, double his power for this attack.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/165.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_167' => 
+  array (
+    'title' => 'The Skywalker Lightsaber',
+    'subtitle' => 'Legacy Ignited',
+    'type' => 'Upgrade',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 4,
+    'upgradePower' => 2,
+    'upgradeHp' => 2,
+    'aspect' => 
+    array (
+      0 => 'Aggression',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Item',
+      1 => 'Weapon',
+      2 => 'Lightsaber',
+    ),
+    'text' => 'Attach to a non-Vehicle unit.
+When Played: You may inherit Jedi (purge a Jedi card from your discard pile). If you do, deal 4 damage to a unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/167.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_206' => 
+  array (
+    'title' => 'Aayla Secura',
+    'subtitle' => 'Let It Guide You',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 2,
+    'power' => 3,
+    'hp' => 3,
+    'aspect' => 
+    array (
+      0 => 'Cunning',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'Jedi',
+      2 => 'Republic',
+      3 => 'Twi\'lek',
+    ),
+    'text' => 'On Attack: The next Jedi unit you play this phase enters play ready.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/206.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_210' => 
+  array (
+    'title' => 'Ezra Bridger',
+    'subtitle' => 'Follow the Light',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 3,
+    'power' => 3,
+    'hp' => 4,
+    'aspect' => 
+    array (
+      0 => 'Cunning',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'Jedi',
+      2 => 'New Republic',
+      3 => 'Spectre',
+    ),
+    'text' => 'When Played: You may discard a card from your hand. If you do, return a non-leader unit that costs the same as the discarded card to its owner\'s hand.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/210.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_212' => 
+  array (
+    'title' => 'Luke Skywalker',
+    'subtitle' => 'See You Around, Kid',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Rare',
+    'set' => 'SKY',
+    'cost' => 3,
+    'power' => 1,
+    'hp' => 3,
+    'aspect' => 
+    array (
+      0 => 'Cunning',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'Jedi',
+    ),
+    'text' => 'Bolster 2
+When Played: Choose an arena. Exhaust each other unit in that arena.
+When the regroup phase starts: Defeat this unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/212.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_215' => 
+  array (
+    'title' => 'Leia Organa',
+    'subtitle' => 'Strong In the Force',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Uncommon',
+    'set' => 'SKY',
+    'cost' => 5,
+    'power' => 3,
+    'hp' => 3,
+    'aspect' => 
+    array (
+      0 => 'Cunning',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+    ),
+    'text' => 'When Played: You may inherit Force (purge another Force card from your discard pile). If you do, return a non-leader unit to its owner\'s hand.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/215.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_250' => 
+  array (
+    'title' => 'Kylo Ren\'s Helmet',
+    'subtitle' => 'Reforged',
+    'type' => 'Upgrade',
+    'arena' => '',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 1,
+    'upgradePower' => 0,
+    'upgradeHp' => 2,
+    'aspect' => 
+    array (
+      0 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'Item',
+      1 => 'Armor',
+    ),
+    'text' => 'Attach to a non-Vehicle unit.
+Action: Play this upgrade from your discard pile (paying its cost)on the unit named Kylo Ren.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/250.png',
+    'imageUrlBack' => '',
+  ),
 );

@@ -223,3 +223,80 @@ WithP2GroundArena: LAW_086:1:0
 P1GROUNDARENACOUNT:0
 P2GROUNDARENAUNIT:0:CARDID:LAW_086
 P2GROUNDARENAUNIT:0:DAMAGE:3
+
+---
+
+# DefenderFirst_HighGround_GritAddsBeforeTheFloor
+#// Petranaki P-45 (game 11532). The Stranger (1/7, Grit) attacks a unit protected by TWI_072 I Have the High Ground ("each enemy unit gets
+#// -4/-0 while attacking that unit") and chooses defender-first. The Industrial Team (power 4) deals 4 first, so Grit raises the Stranger
+#// from 1 to 5 — and -4 makes it 1. It must deal 1. The bug: the -4 had already been FLOORED at 0 (1 - 4 -> 0) before combat started, and Grit's
+#// +4 was then added to that 0, so the Stranger dealt 4. One floor, applied AFTER every addition and subtraction (CR 8.15.4).
+
+## GIVEN
+CommonSetup: bbk/bbk/{
+  myLeader:JTL_002;
+  myBase:SOR_021;
+  theirBase:SOR_021
+}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1GroundArena: LAW_086:1:0
+WithP2GroundArena: LAW_124:1:0:TWI_072
+
+## WHEN
+- P1>AttackGroundArena:0:0
+- P1>AnswerDecision:YES
+
+## EXPECT
+P1GROUNDARENAUNIT:0:DAMAGE:4
+P2GROUNDARENAUNIT:0:DAMAGE:1
+
+---
+
+# DefenderFirst_HighGround_GritCannotOutgrowTheDebuff_DealsNothing
+#// Same board with a 3-power defender: Grit takes the Stranger to 1 + 3 = 4, and -4 leaves exactly 0 — it deals nothing. (The old code floored first
+#// and then added Grit's 3, dealing 3.)
+
+## GIVEN
+CommonSetup: bbk/bbk/{
+  myLeader:JTL_002;
+  myBase:SOR_021;
+  theirBase:SOR_021
+}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1GroundArena: LAW_086:1:0
+WithP2GroundArena: SOR_046:1:0:TWI_072
+
+## WHEN
+- P1>AttackGroundArena:0:0
+- P1>AnswerDecision:YES
+
+## EXPECT
+P1GROUNDARENAUNIT:0:DAMAGE:3
+P2GROUNDARENAUNIT:0:DAMAGE:0
+
+---
+
+# DefenderFirst_NoHighGround_ControlGritStillFullyCounts
+#// CONTROL for the two sections above: with no -4/-0 in play nothing is floored, and the Stranger deals its full Grit-boosted power
+#// (1 + 4 = 5) to the Industrial Team — so the fix must not weaken plain Grit.
+
+## GIVEN
+CommonSetup: bbk/bbk/{
+  myLeader:JTL_002;
+  myBase:SOR_021;
+  theirBase:SOR_021
+}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1GroundArena: LAW_086:1:0
+WithP2GroundArena: LAW_124:1:0
+
+## WHEN
+- P1>AttackGroundArena:0:0
+- P1>AnswerDecision:YES
+
+## EXPECT
+P1GROUNDARENAUNIT:0:DAMAGE:4
+P2GROUNDARENAUNIT:0:DAMAGE:5
