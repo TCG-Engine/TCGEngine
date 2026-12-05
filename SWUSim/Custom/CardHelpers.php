@@ -1205,3 +1205,87 @@ $customDQHandlers["HIDDEN_DISCARD_PICK"] = function ($player, $parts, $lastDecis
     AddGlobalEffects($caster, "SWU_HDISC|{$batch}|{$left}|" . implode(',', $state['seats']));
     if ($left === 0) _SWUHiddenDiscardFinish($caster, $batch);
 };
+
+// ── PURGE (SKY) ───────────────────────────────────────────────────────────────────────────────────────────────
+// SWUPurgeFromDiscard — move ONE entry of $player's discard pile to their Purged pile (spec 2026-12-05). The ONLY writer
+// of the Purged zone: Inherit (SWUQueueInherit) calls it, and so will any later "purge" card.
+//   $discardIndex — the RAW array index in the discard zone (the `myDiscard-N` mzID's N), NOT the live-count index the
+//                   test DSL uses; removed entries still occupy a slot.
+//   $why          — shown in the game log, e.g. "Inherit Jedi".
+// Returns the purged CardID, or null for a bad / already-removed index (nothing happens).
+// Purged is permanent and public; the card stops being "in your discard pile" the moment it is purged (call 6).
+// SWU-PGN: nothing is written — games that can hold a preview-set card are not recorded (Recorder.php).
+if (!function_exists('SWUPurgeFromDiscard')) {
+    function SWUPurgeFromDiscard(int $player, int $discardIndex, string $why = ''): ?string {
+        global $gTurnNumber;
+        $discard = &GetDiscard($player);
+        if ($discardIndex < 0 || !isset($discard[$discardIndex]) || $discard[$discardIndex] === null || !empty($discard[$discardIndex]->removed)) return null;
+        $cardID = strval($discard[$discardIndex]->CardID ?? '');
+        if ($cardID === '') return null;
+        $discard[$discardIndex]->Remove();
+        AddPurged($player, $cardID, intval($gTurnNumber));
+        if (function_exists('AddGameLogEntry')) {
+            AddGameLogEntry('PURGE', 'P' . $player . ' purges ' . GameLogCardRef($cardID) . ($why !== '' ? ' (' . $why . ')' : ''), 'ALL');
+        }
+        return $cardID;
+    }
+}
+
+// ── INHERIT <trait> (SKY) ─────────────────────────────────────────────────────────────────────────────────────
+// "You may inherit <trait>" = "you may purge a <trait> card from your discard pile" (Magic's exile). Every printing is
+// optional, and an "If you do, …" payoff follows — so the payoff runs ONLY after a card was actually purged (spec
+// 2026-12-05; no CR text yet — the printed card text and the owner's rulings are the source).
+//
+// SWUInheritPool       — the offered pool: "myDiscard-N" (RAW discard index) of the player's OWN live discard entries carrying
+//                        the trait, minus $excludeDiscardIndex. "Another <trait> card" (SKY_044 Thrawn's Legionnaire, whose own
+//                        card is already in the discard when its When Defeated resolves) passes that card's index.
+// SWUQueueInherit      — queues the optional pick; returns false and queues NOTHING when the pool is empty (no empty prompt, and
+//                        the payoff is not reached). $continuation is a CUSTOM handler spec "NAME" or "NAME|p1|p2" (NO spaces —
+//                        the DQ param is split on spaces) run INLINE as the "If you do" payoff with $lastDecision = 'INHERITED'.
+// SWU_INHERIT_PICK     — the answer handler: a decline does nothing; a pick is RE-VALIDATED against the pool (the answer is
+//                        client input), purged through SWUPurgeFromDiscard, then the payoff runs.
+if (!function_exists('SWUInheritPool')) {
+    function SWUInheritPool(int $player, string $trait, int $excludeDiscardIndex = -1): array {
+        $out = [];
+        $discard = GetDiscard($player);
+        for ($i = 0; $i < count($discard); $i++) {
+            $o = $discard[$i];
+            if ($i === $excludeDiscardIndex || SWUObjGone($o)) continue;
+            if (HasTrait(strval($o->CardID ?? ''), $trait)) $out[] = "myDiscard-$i";
+        }
+        return $out;
+    }
+}
+if (!function_exists('SWUQueueInherit')) {
+    // $exclude = "ANOTHER <trait> card": an int discard index, OR the NAME of a resolver `_SWUInheritSelf_*(int $player): int` returning the
+    // index of the source card's own entry. A raw index must not outlive the request: tombstoned entries are compacted away at save, so an
+    // index frozen in a CUSTOM param goes stale across the pick (and two copies defeated together would claim the same one — final review #1).
+    // A resolver is re-evaluated at queue time, at pick time, and by the payoff.
+    function _SWUInheritResolveExclude($exclude, int $player): int {
+        if (is_string($exclude) && strpos($exclude, '_SWUInheritSelf_') === 0 && function_exists($exclude)) return intval($exclude($player));
+        return is_numeric($exclude) ? intval($exclude) : -1;
+    }
+    function SWUQueueInherit(int $player, string $trait, string $continuation, $exclude = -1): bool {
+        global $playerID; $playerID = intval($player);
+        $pool = SWUInheritPool(intval($player), $trait, _SWUInheritResolveExclude($exclude, intval($player)));
+        if (empty($pool)) return false;
+        $t = str_replace(' ', '_', $trait);
+        $tip = "Inherit_{$t}_(purge_a_{$t}_card_from_your_discard_pile)?";
+        SWUQueueMayChooseTarget(intval($player), $pool, $tip, $tip,
+            "SWU_INHERIT_PICK|{$t}|{$exclude}|{$continuation}");
+        return true;
+    }
+}
+$customDQHandlers["SWU_INHERIT_PICK"] = function ($player, $parts, $lastDecision) {
+    global $playerID, $customDQHandlers;
+    $playerID = intval($player);
+    if (SWUDecisionDeclined($lastDecision)) return;
+    $trait = str_replace('_', ' ', strval($parts[0] ?? ''));
+    $excl  = _SWUInheritResolveExclude(strval($parts[1] ?? '-1'), intval($player));   // re-resolved NOW, never a frozen index
+    $cont  = strval($parts[2] ?? '');
+    if (!preg_match('/^myDiscard-(\d+)$/', strval($lastDecision), $m)) return;
+    $idx = intval($m[1]);
+    if (!in_array("myDiscard-$idx", SWUInheritPool(intval($player), $trait, $excl), true)) return;
+    if (SWUPurgeFromDiscard(intval($player), $idx, "Inherit {$trait}") === null) return;
+    if ($cont !== '' && isset($customDQHandlers[$cont])) $customDQHandlers[$cont](intval($player), array_slice($parts, 3), 'INHERITED');
+};

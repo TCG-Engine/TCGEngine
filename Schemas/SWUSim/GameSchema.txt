@@ -13,7 +13,7 @@ ServerInclude: /GeneratedCode/GeneratedKeywordCode.php
 ServerInclude: /GeneratedCode/GeneratedAbilityStubs.php
 ServerInclude: /Custom/KeywordEffects.php
 AssetReflection: SWUSim
-Module: Versions=TurnPlayer,FirstPlayer,CurrentPhase,TurnNumber,PhaseParameters,DecisionQueueVariables,EffectStack,MacroTurnIndex,MacroGameIndex,InitiativeCounter,SeatOrder,LiveSeats,BlastCounter,PlanCounter,GameLog,p1DecisionQueue,p1GlobalEffects,p1Hand,p1Discard,p1Deck,p1Leader,p1Base,p1Resources,p1GroundArena,p1SpaceArena,p1TempZone,p2DecisionQueue,p2GlobalEffects,p2Hand,p2Discard,p2Deck,p2Leader,p2Base,p2Resources,p2GroundArena,p2SpaceArena,p2TempZone,p3DecisionQueue,p3GlobalEffects,p3Hand,p3Discard,p3Deck,p3Leader,p3Base,p3Resources,p3GroundArena,p3SpaceArena,p3TempZone,p4DecisionQueue,p4GlobalEffects,p4Hand,p4Discard,p4Deck,p4Leader,p4Base,p4Resources,p4GroundArena,p4SpaceArena,p4TempZone
+Module: Versions=TurnPlayer,FirstPlayer,CurrentPhase,TurnNumber,PhaseParameters,DecisionQueueVariables,EffectStack,MacroTurnIndex,MacroGameIndex,InitiativeCounter,SeatOrder,LiveSeats,BlastCounter,PlanCounter,GameLog,p1DecisionQueue,p1GlobalEffects,p1Hand,p1Discard,p1Purged,p1Deck,p1Leader,p1Base,p1Resources,p1GroundArena,p1SpaceArena,p1TempZone,p2DecisionQueue,p2GlobalEffects,p2Hand,p2Discard,p2Purged,p2Deck,p2Leader,p2Base,p2Resources,p2GroundArena,p2SpaceArena,p2TempZone,p3DecisionQueue,p3GlobalEffects,p3Hand,p3Discard,p3Purged,p3Deck,p3Leader,p3Base,p3Resources,p3GroundArena,p3SpaceArena,p3TempZone,p4DecisionQueue,p4GlobalEffects,p4Hand,p4Discard,p4Purged,p4Deck,p4Leader,p4Base,p4Resources,p4GroundArena,p4SpaceArena,p4TempZone
 Module: UniqueID=GroundArena,SpaceArena,UniqueID,UniqueIDCounter
 Module: MatchReplay=MatchReplayInitialState,MatchReplayCommands
 
@@ -134,6 +134,18 @@ BeforeAdd: TokenCeaseBeforeAdd
 # The parameter is consumed only inside the Single branch (ShouldShowLatestInSingleZone in
 # Core/UILibraries*.js); guarded by DevTools/tests/discard_pile_shows_latest_test.php.
 Display: Visibility=Public, Mode=Single(Latest), BindTo=DiscardSlot
+Click: FSM()
+
+# Purged ───────────────────────────────────────────────────────────────────────
+# Cards PURGED from the owner's discard pile by SKY's "Inherit <trait>" ("purge a <trait> card from your discard
+# pile" — Magic's exile). Public and face-up, like Discard; permanent — nothing leaves it (spec 2026-12-05, call 4).
+# A purged card is NOT "in your discard pile" any more (call 6). Only SWUPurgeFromDiscard writes it.
+#
+# Fields:
+#   Turn — TurnNumber when the card was purged (cheap, and what a future "purged this phase" card would read).
+Purged - CardID:string, Turn:number=0
+BeforeAdd: TokenCeaseBeforeAdd
+Display: Visibility=Public, Mode=Single(Latest), BindTo=PurgedSlot
 Click: FSM()
 
 # Resources ────────────────────────────────────────────────────────────────────

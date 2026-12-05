@@ -23,6 +23,7 @@ $bar = function (int $seat, string $row) {
         . '<div class="swu-m-piles-right">'
         . '<div class="swu-m-pile"><div class="swu-m-pile-label">Deck</div><div id="p' . $seat . 'DeckSlot"></div></div>'
         . '<div class="swu-m-pile"><div class="swu-m-pile-label">Discard</div><div id="p' . $seat . 'DiscardSlot"></div></div>'
+        . '<div class="swu-m-pile"><div class="swu-m-pile-label">Purged</div><div id="p' . $seat . 'PurgedSlot"></div></div>'
         . '</div></div>';
 };
 $arenas = function (int $seat, string $row, string $cls) {

@@ -27,6 +27,7 @@ $customDQHandlers["ASH_094#0"] = function ($player, $parts, $lastDecision) {
     SWUCreateCreditToken(intval($player), $count, false);   // create $count MORE Credits (net 2×); no re-offer
     return;
   }
+  _SWUTokenBatchBegin();   // the doubled tokens are ONE instruction too — one Bolster ordering window
   for ($i = 0; $i < $count; $i++) {
     $uid = _SWUCreateOneToken(intval($player), $tokenID, $ready);
     $mz = ($turnEffect !== '' || $upgradeToken !== '') ? SWUFindMzByUID($uid) : null;
@@ -35,6 +36,7 @@ $customDQHandlers["ASH_094#0"] = function ($player, $parts, $lastDecision) {
     if ($upgradeToken !== '' && $mz !== null)
       _SWUApplyTokenRider(intval($player), $mz, $upgradeToken);
   }
+  _SWUTokenBatchEnd(intval($player));
   _SWUAfterTokensCreated();   // the doubled tokens meet any continuous shrink too (SHD_037 / HMW_065)
 };
 

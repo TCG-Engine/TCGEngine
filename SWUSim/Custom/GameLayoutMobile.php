@@ -108,6 +108,7 @@
     #swuMobileRoot [id$="Arena"]   > span:only-child:not([id]):not(:has(img)),
     #swuMobileRoot [id$="Hand"]    > span:only-child:not([id]):not(:has(img)),
     #swuMobileRoot [id$="Discard"] > span:only-child:not([id]):not(:has(img)),
+    #swuMobileRoot [id$="Purged"]  > span:only-child:not([id]):not(:has(img)),
     #swuMobileRoot [id$="Deck"]    > span:only-child:not([id]):not(:has(img)) { display: none; }
 
     /* On-card badges/icons shrunk to ~70% on mobile (power/HP/damage/keywords + shield
@@ -859,6 +860,7 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
         <div class="swu-m-piles-right">
             <div class="swu-m-pile"><div class="swu-m-pile-label">Deck</div><div id="theirDeckSlot"></div></div>
             <div class="swu-m-pile"><div class="swu-m-pile-label">Discard</div><div id="theirDiscardSlot"></div></div>
+            <div class="swu-m-pile"><div class="swu-m-pile-label">Purged</div><div id="theirPurgedSlot"></div></div>
         </div>
     </div>
 
@@ -913,6 +915,7 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
         </div>
         <div class="swu-m-pile"><div class="swu-m-pile-label">Deck</div><div id="myDeckSlot"></div></div>
         <div class="swu-m-pile"><div class="swu-m-pile-label">Discard</div><div id="myDiscardSlot"></div></div>
+        <div class="swu-m-pile"><div class="swu-m-pile-label">Purged</div><div id="myPurgedSlot"></div></div>
         <div id="swuPassControl" class="swu-init-pass is-idle">
             <!-- Take/Keep the Initiative — stacks directly above Pass in the same control; updateInitiative() unhides it when legal -->
             <div id="swuMobileTakeInit" class="swu-m-takeinit swu-take-init" hidden>

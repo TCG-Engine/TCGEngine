@@ -411,6 +411,14 @@ class GameTestAdapter {
         $playerID = $saved;
     }
 
+    /** TEST-ONLY (WHEN `DevPurgeDiscard:<rawIdx>`): open an action, then run the production purge. */
+    public function devPurgeDiscard(int $player, int $discardIndex): void {
+        global $playerID; $saved = $playerID; $playerID = $player;
+        ob_start(); SaveUndoVersion($player);   // what CustomInput does at the start of every user action: opens it AND snapshots
+        SWUPurgeFromDiscard($player, $discardIndex, 'test'); $this->_drainDQ($player); ob_end_clean();
+        $playerID = $saved;
+    }
+
     /** Multi-step undo: revert one action (or, kind='phase', jump to the start of the current phase). */
     public function undo(int $player, string $kind = 'step'): void {
         global $playerID; $saved = $playerID; $playerID = $player;

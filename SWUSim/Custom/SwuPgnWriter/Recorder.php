@@ -457,7 +457,30 @@ function SwuPgnLedgerAdopt(array &$ledger, array $snap): void {
 // Limited or Dualing Suns game, which record nothing anywhere (SWU Forge included; spec 2026-11-04-swusim-limited §3.9).
 function SwuPgnRecShouldRecord(): bool {
     return SWUGameMode() === '' && !SWUHasBotSeats() && SeatCountForGame() === 2
-        && !SWUFormatRecordsNothing(strval(SWUGameCardPool()));
+        && !SWUFormatRecordsNothing(strval(SWUGameCardPool()))
+        && !SWUFormatIsPreview(strval(SWUGameCardPool())) && !_SwuPgnDecksUsePreviewSets();
+}
+
+// A game that can hold a PREVIEW-set card (AppCore/SWU/PreviewSets.php — SKY since 2026-12-05) is not recorded (owner,
+// 2026-12-05): SKY's Purged zone has no SWU-PGN representation (the spec's zone list is closed and keyframes are checked
+// against the rebuilt discard), so it records nothing until the spec owner settles it. The FORMAT test above covers the
+// *-preview formats; this scan covers a wildcard pool (Open) — whose '*' lists every set — when a deck actually holds one.
+function _SwuPgnDecksUsePreviewSets(): bool {
+    static $preview = null;
+    if ($preview === null) {
+        $p = require __DIR__ . '/../../../AppCore/SWU/PreviewSets.php';
+        $preview = is_array($p) ? array_flip(array_map('strtoupper', $p)) : [];
+    }
+    if ($preview === []) return false;
+    for ($seat = 1; $seat <= SeatCountForGame(); $seat++) {
+        foreach ([GetDeck($seat), GetHand($seat), GetResources($seat), GetLeader($seat), GetBase($seat)] as $zone) {
+            foreach ($zone ?? [] as $c) {
+                $d = DecomposeCardID(strval($c->CardID ?? ''));
+                if ($d !== null && isset($preview[$d['set']])) return true;
+            }
+        }
+    }
+    return false;
 }
 
 // Called by SWUSetupGame after the decks are loaded (shuffled) and the seats, first player and phase are set, before

@@ -1,0 +1,22 @@
+# Self-play SMOKE fixture — SKY Bolster stress. NOT a meta deck: the Boba Blue Burn list
+# (SWUSim/BotFixtures/force-fam-IC27-predictions/boba-fett_jtl_blue_endor.txt) with the whole main deck replaced by 14 Luke (Bolster 2) + cheap units, so a bot sweep exercises the Bolster / Inherit prompts and the Purged pile end to end (spec
+# docs/superpowers/specs/2026-12-05-swusim-sky-purged-bolster-inherit-design.md). Aspect penalties are expected and irrelevant.
+# Added 2026-12-05.
+# Style: midrange
+
+Leader
+1 SOR_017
+
+Base
+1 SOR_030
+
+Deck
+14 SKY_212
+10 SOR_207
+8 SOR_095
+8 SOR_237
+5 SKY_215
+5 SKY_067
+
+Sideboard
+1 ASH_148

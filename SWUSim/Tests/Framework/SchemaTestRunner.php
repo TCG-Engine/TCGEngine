@@ -219,6 +219,8 @@ class SchemaTestRunner {
                              'WithP3Hand',                'WithP4Hand',
                              'WithP1Discard',             'WithP2Discard',
                              'WithP3Discard',             'WithP4Discard',
+                             'WithP1Purged',              'WithP2Purged',
+                             'WithP3Purged',              'WithP4Purged',
                              'WithP1BaseUpgrade',         'WithP2BaseUpgrade',
                              'WithP3BaseUpgrade',         'WithP4BaseUpgrade',
                              'WithP1BaseCaptive',         'WithP2BaseCaptive',
@@ -253,6 +255,7 @@ class SchemaTestRunner {
         // so whitespace-splitting is safe for them too (a bare single spec splits to one token).
         static $listKeys = ['WithP1Hand', 'WithP2Hand', 'WithP3Hand', 'WithP4Hand',
                             'WithP1Discard', 'WithP2Discard', 'WithP3Discard', 'WithP4Discard',
+                            'WithP1Purged', 'WithP2Purged', 'WithP3Purged', 'WithP4Purged',
                             'WithP1Deck', 'WithP2Deck', 'WithP3Deck', 'WithP4Deck',
                             'WithP1GroundArena', 'WithP2GroundArena', 'WithP1SpaceArena', 'WithP2SpaceArena',
                             'WithP3GroundArena', 'WithP4GroundArena', 'WithP3SpaceArena', 'WithP4SpaceArena',
@@ -346,7 +349,7 @@ class SchemaTestRunner {
             'WithGameLog', 'WithChat', 'WithHouseRules', 'WithCardPool',
         ];
         static $perSeat = [
-            'Deck', 'Hand', 'Discard', 'Resources', 'Credits', 'Force', 'Base', 'Leader', 'Leader2',
+            'Deck', 'Hand', 'Discard', 'Purged', 'Resources', 'Credits', 'Force', 'Base', 'Leader', 'Leader2',
             'GlobalEffect', 'BaseUpgrade', 'BaseCaptive', 'ControlledUnit', 'ResourceControlled',
             'GroundArena', 'SpaceArena',
             'GroundArenaUpgrade', 'SpaceArenaUpgrade', 'GroundArenaPilot', 'SpaceArenaPilot',
@@ -772,6 +775,7 @@ class SchemaTestRunner {
         foreach ([1, 2, 3, 4] as $pn) {
             foreach ($given["WithP{$pn}Hand"] ?? [] as $cid) $b->WithCardInHandForPlayer($pn, trim($cid));
             foreach ($given["WithP{$pn}Discard"] ?? [] as $cid) $b->WithCardInDiscardForPlayer($pn, trim($cid));
+            foreach ($given["WithP{$pn}Purged"] ?? [] as $cid) $b->WithCardInPurgedForPlayer($pn, trim($cid));
             foreach ($given["WithP{$pn}Deck"] ?? [] as $cid) $b->WithCardInDeckForPlayer($pn, trim($cid));
         }
 
@@ -1399,6 +1403,9 @@ class SchemaTestRunner {
                 $g->simulateRequestBoundary();
                 break;
 
+            // TEST-ONLY: open an action and run the production SWUPurgeFromDiscard($player, <raw discard index>) — the
+            // Purged zone's own tests (core/Purged.md) need a purge before any Inherit card exists.
+            case 'DevPurgeDiscard': $g->devPurgeDiscard($player, intval($args)); break;
             case 'Undo':        $g->undo($player); break;         // multi-step: revert one action
             case 'UndoPhase':   $g->undoPhase($player); break;    // jump to start of current phase
             case 'ApproveUndo': $g->approveUndo($player); break;  // opponent approves a pending request
@@ -1839,6 +1846,12 @@ class SchemaTestRunner {
                 $actual = count(array_filter(GetDiscard($p), fn($o) => empty($o->removed)));
                 if ($actual !== $expected)
                     $failures[] = "{$line}: expected {$expected} discard cards, got {$actual}";
+
+            } elseif (preg_match('/^P(\d+)PURGEDCOUNT:(\d+)$/', $line, $m)) {
+                $p = intval($m[1]); $expected = intval($m[2]);
+                $actual = count(array_filter(GetPurged($p), fn($o) => empty($o->removed)));
+                if ($actual !== $expected)
+                    $failures[] = "{$line}: expected {$expected} purged cards, got {$actual}";
 
             } elseif (preg_match('/^P(\d+)HANDGLOW(NOT)?:(\d+)$/', $line, $m)) {
                 // Does the hand card at index N light up as playable? Asserts the REAL transport value
@@ -2296,6 +2309,16 @@ class SchemaTestRunner {
                         $val = implode(',', array_column(SWUDiscardGrantList((string)$val), 'mod'));
                     if ($val !== $expected)
                         $failures[] = "{$line}: expected {$field} {$expected}, got {$val}";
+                }
+
+            } elseif (preg_match('/^P(\d+)PURGEDUNIT:(\d+):(CARDID|TURN):(.*)$/', $line, $m)) {
+                $p = intval($m[1]); $idx = intval($m[2]); $expected = $m[4];
+                $live = array_values(array_filter(GetPurged($p), fn($o) => empty($o->removed)));
+                if (!isset($live[$idx])) {
+                    $failures[] = "P{$p}PURGEDUNIT:{$idx} not found";
+                } else {
+                    $val = strval($m[3] === 'CARDID' ? $live[$idx]->CardID : $live[$idx]->Turn);
+                    if ($val !== $expected) $failures[] = "{$line}: expected {$m[3]} {$expected}, got {$val}";
                 }
 
             } elseif (preg_match('/^P(\d+)HANDCARD:(\d+):(\S+)$/', $line, $m)) {

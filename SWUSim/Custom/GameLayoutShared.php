@@ -2131,9 +2131,9 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                             e.preventDefault(); e.stopPropagation();
                             window.swuShowUnitActionMenu(act.getAttribute('data-swu-act-mz'), act, true); return;
                         }
-                        var pile = e.target.closest('[id$="DiscardSlot"]'), pm = pile && /^p(\d)DiscardSlot$/.exec(pile.id);
+                        var pile = e.target.closest('[id$="DiscardSlot"], [id$="PurgedSlot"]'), pm = pile && /^p(\d)(Discard|Purged)Slot$/.exec(pile.id);
                         if (pm && col.contains(pile) && typeof ShowZonePopup === 'function') {
-                            e.preventDefault(); e.stopPropagation(); ShowZonePopup('p' + pm[1] + 'Discard'); return;
+                            e.preventDefault(); e.stopPropagation(); ShowZonePopup('p' + pm[1] + pm[2]); return;
                         }
                     }
                     if (!el || !col.contains(el)) return;
@@ -3772,7 +3772,7 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
     // ⚠ PUBLIC ZONES ONLY — the allowlist below is deliberate; do not add a hidden zone to it.
     // Unchanged (byte-identical) for 2 seats and for the home view's own opponent, which keeps the
     // playable-from-popup discard flow on its `theirDiscard-N` ids.
-    var SWU_POPUP_REMAP_PUBLIC = { Discard: 1 };
+    var SWU_POPUP_REMAP_PUBLIC = { Discard: 1, Purged: 1 };   // Purged is as public as the discard (SKY)
     window.SimRemapPopupZone = function (zoneName) {
         var v = window.swuView, home = (window.swuViews || [])[0];
         if (!v || !home) return zoneName;
@@ -4679,13 +4679,16 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
         return html;
     }
 
-    // Read a seat's zones from the cached responseArr (stride-31 blocks). Offsets: Leader=5, Base=6,
-    // GroundArena=7, SpaceArena=8 (per NextTurnRender's window.*Data bindings). Units are parsed to
+    // Read a seat's zones from the cached responseArr (stride-32 blocks). Offsets: Purged=4, Resources=5, Leader=6, Base=7,
+    // GroundArena=8, SpaceArena=9 (per NextTurnRender's window.*Data bindings).
+    // ⚠ POSITIONAL, so a per-seat zone added to the schema shifts every later offset AND the stride (the Purged zone, 2026-12-05,
+    // took the block from 31 to 32 and moved Resources..SpaceArena up one). Re-derive from the generated NextTurnRender.php
+    // (`responseArr[<off> + (seat-1)*<stride>]`) whenever a zone is added — a stale offset reads another zone, silently. Units are parsed to
     // {CardID, Status, Damage} so the mini-board can render art + exhaust + damage; counts derive from
     // the parsed arrays.
     function swuReadSeatBlock(seat) {
         var arr = window.swuLastResponseArr; if (!arr) return null;
-        var b = (seat - 1) * 31;
+        var b = (seat - 1) * 32;
         function zone(off) { return String(arr[off + b] || '').trim(); }
         function units(s) {
             if (!s.length) return [];
@@ -4714,14 +4717,14 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                 return u;
             });
         }
-        var leaderData = zone(5);
-        var ground = units(zone(7)), space = units(zone(8));
+        var leaderData = zone(6);
+        var ground = units(zone(8)), space = units(zone(9));
         // Offsets, for the next person counting on their fingers: the payload's first field is the
-        // update number, so a seat's zones start at 1 — 1 Deck, 2 Hand, 3 Discard, 4 Resources,
-        // 5 Leader, 6 Base, 7 GroundArena, 8 SpaceArena.
-        var deckRaw = zone(1), discardRaw = zone(3), handRaw = zone(2);
+        // update number, so a seat's zones start at 1 — 1 Deck, 2 Hand, 3 Discard, 4 Purged, 5 Resources,
+        // 6 Leader, 7 Base, 8 GroundArena, 9 SpaceArena.
+        var deckRaw = zone(1), discardRaw = zone(3), handRaw = zone(2), purgedRaw = zone(4);
         return {
-            baseObj: swuParseZoneCard(zone(6)),
+            baseObj: swuParseZoneCard(zone(7)),
             leaders: leaderData.length ? leaderData.split('<|>') : [],
             groundUnits: ground,
             spaceUnits: space,
@@ -4733,7 +4736,7 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
             // hidden, ready/exhausted intact, which is all ready/total needs), while Credit tokens
             // arrive with their real LAW_T01 id because credits are public information.
             res: (typeof parseResCountFromData === 'function')
-                ? parseResCountFromData(zone(4)) : { ready: 0, total: 0, credits: 0 },
+                ? parseResCountFromData(zone(5)) : { ready: 0, total: 0, credits: 0 },
             // A private zone renders as one "CardBack <count>" entry, so the COUNT is field 1.
             // ⚠ An empty deck now emits nothing at all (it renders as the empty pile frame), so the
             // whole piece is '' — hence the guard rather than trusting a split.
@@ -4745,6 +4748,9 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
             // The discard is PUBLIC, so every card is listed — count the entries.
             discardCount: discardRaw
                 ? discardRaw.split('<|>').filter(function (x) { return x.trim().length; }).length : 0,
+            // The Purged pile is PUBLIC too (SKY's Inherit) — same shape as the discard.
+            purgedCount: purgedRaw
+                ? purgedRaw.split('<|>').filter(function (x) { return x.trim().length; }).length : 0,
             // ⚠ HAND COUNTS LIKE THE DISCARD, **NOT** LIKE THE DECK — despite both Hand and Deck being
             // hidden zones. The deck collapses to ONE "CardBack <count>" entry, so its count is field 1
             // of a single entry; the hand serializes ONE "CardBack 0 -" entry PER CARD, so its count is
@@ -5092,6 +5098,10 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                 '<span class="swu-mb-stat swu-mb-stat-btn" role="button" tabindex="0"' +
                     ' title="View P' + seat + '\u2019s discard pile" data-zone="p' + seat + 'Discard">' +
                     '<span class="swu-mb-statlbl">Discard</span>' + b.discardCount + '</span>' +
+                // Purged (SKY): public like the Discard, so it opens the same kind of popup. Beside the Discard chip.
+                '<span class="swu-mb-stat swu-mb-stat-btn" role="button" tabindex="0"' +
+                    ' title="View P' + seat + '\u2019s purged cards" data-zone="p' + seat + 'Purged">' +
+                    '<span class="swu-mb-statlbl">Purged</span>' + b.purgedCount + '</span>' +
                 // Turn / Initiative pills live HERE, not on the seat label. On row 1 they pushed that
                 // seat's leaders and base to the right, so a tile with pills no longer lined up with a
                 // tile without them — the tiles are a comparison view, and mismatched rows break it.
@@ -5129,7 +5139,7 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
     // greys it via .swu-seat-row.is-defeated.
     function swuRenderSeatRow(seat, viewIndex, defeated) {
         var b = swuReadSeatBlock(seat) || {leaders:[], baseObj:null, groundCount:0, spaceCount:0,
-                                           res:{ready:0,total:0,credits:0}, deckCount:0, discardCount:0};
+                                           res:{ready:0,total:0,credits:0}, deckCount:0, discardCount:0, purgedCount:0};
         if (defeated) { b = Object.assign({}, b, { groundCount: 0, spaceCount: 0 }); }
         var lead = b.leaders.map(function (ld) {
             var cid = String(ld).trim().split(' ')[0];
@@ -5193,6 +5203,8 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                      // "Discard", not the old abbreviated "Disc": moving Ground/Space up to row A
                      // freed the width, and the row now matches the desktop tile's wording.
                      " data-zone='p" + seat + "Discard'><span class='swu-sr-lbl'>Discard</span>" + b.discardCount + "</span>" +
+                   "<span class='swu-sr-stat swu-mb-stat-btn' role='button' tabindex='0'" +
+                     " data-zone='p" + seat + "Purged'><span class='swu-sr-lbl'>Purged</span>" + b.purgedCount + "</span>" +
                  "</div>" +
                "</div>";
     }

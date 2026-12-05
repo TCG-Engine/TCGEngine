@@ -18,6 +18,7 @@ class GameStateBuilder {
     private array  $_hand            = []; // [[player, cardID]]
     private array  $_deck            = []; // [[player, cardID]]
     private array  $_discard         = []; // [[player, cardID]]
+    private array  $_purged          = []; // [[player, cardID]]
     private array  $_groundUnits     = [1 => [], 2 => [], 3 => [], 4 => []];
     private array  $_spaceUnits      = [1 => [], 2 => [], 3 => [], 4 => []];
     private array  $_groundUpgradeRequests = [1 => [], 2 => [], 3 => [], 4 => []]; // WithP{n}GroundArenaUpgrade, keyed by FINAL arena index
@@ -195,6 +196,11 @@ class GameStateBuilder {
 
     public function WithCardInDiscardForPlayer(int $player, string $cardID): self {
         $this->_discard[] = ['player' => $player, 'cardID' => $cardID];
+        return $this;
+    }
+
+    public function WithCardInPurgedForPlayer(int $player, string $cardID): self {
+        $this->_purged[] = ['player' => $player, 'cardID' => $cardID];
         return $this;
     }
 
@@ -478,6 +484,9 @@ class GameStateBuilder {
         // Discard (From='PLAY' — seeded as if defeated/resolved into the pile)
         foreach ($this->_discard as $d) {
             AddDiscard($d['player'], $d['cardID'], 'PLAY');
+        }
+        foreach ($this->_purged as $d) {
+            AddPurged($d['player'], $d['cardID'], 0);
         }
 
         // Resolve WithP{n}GroundArenaUpgrade requests against the FINAL ground layout (after a deployed-unit

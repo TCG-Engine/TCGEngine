@@ -37,6 +37,7 @@ function InitializeGamestate() {
   global $p1Deck, $p2Deck, $p3Deck, $p4Deck;
   global $p1Hand, $p2Hand, $p3Hand, $p4Hand;
   global $p1Discard, $p2Discard, $p3Discard, $p4Discard;
+  global $p1Purged, $p2Purged, $p3Purged, $p4Purged;
   global $p1Resources, $p2Resources, $p3Resources, $p4Resources;
   global $p1Leader, $p2Leader, $p3Leader, $p4Leader;
   global $p1Base, $p2Base, $p3Base, $p4Base;
@@ -82,6 +83,10 @@ function InitializeGamestate() {
   $p2Discard = [];
   $p3Discard = [];
   $p4Discard = [];
+  $p1Purged = [];
+  $p2Purged = [];
+  $p3Purged = [];
+  $p4Purged = [];
   $p1Resources = [];
   $p2Resources = [];
   $p3Resources = [];
@@ -151,6 +156,7 @@ function WriteGamestate($filepath="./") {
   global $p1Deck, $p2Deck, $p3Deck, $p4Deck;
   global $p1Hand, $p2Hand, $p3Hand, $p4Hand;
   global $p1Discard, $p2Discard, $p3Discard, $p4Discard;
+  global $p1Purged, $p2Purged, $p3Purged, $p4Purged;
   global $p1Resources, $p2Resources, $p3Resources, $p4Resources;
   global $p1Leader, $p2Leader, $p3Leader, $p4Leader;
   global $p1Base, $p2Base, $p3Base, $p4Base;
@@ -220,6 +226,10 @@ function WriteGamestate($filepath="./") {
   $writeZone($p2Discard, 'Discard', 2);
   $writeZone($p3Discard, 'Discard', 3);
   $writeZone($p4Discard, 'Discard', 4);
+  $writeZone($p1Purged, 'Purged', 1);
+  $writeZone($p2Purged, 'Purged', 2);
+  $writeZone($p3Purged, 'Purged', 3);
+  $writeZone($p4Purged, 'Purged', 4);
   $writeZone($p1Resources, 'Resources', 1);
   $writeZone($p2Resources, 'Resources', 2);
   $writeZone($p3Resources, 'Resources', 3);
@@ -291,6 +301,7 @@ function ParseGamestate($filepath="./") {
   global $p1Deck, $p2Deck, $p3Deck, $p4Deck;
   global $p1Hand, $p2Hand, $p3Hand, $p4Hand;
   global $p1Discard, $p2Discard, $p3Discard, $p4Discard;
+  global $p1Purged, $p2Purged, $p3Purged, $p4Purged;
   global $p1Resources, $p2Resources, $p3Resources, $p4Resources;
   global $p1Leader, $p2Leader, $p3Leader, $p4Leader;
   global $p1Base, $p2Base, $p3Base, $p4Base;
@@ -474,6 +485,50 @@ function ParseGamestate($filepath="./") {
         if ($line !== false) {
           $obj = new Discard(trim($line), 'Discard', 4, $i);
           array_push($p4Discard, $obj);
+        }
+      }
+    }
+    $line = fgets($handler);
+    if ($line !== false) {
+      $num = intval($line);
+      for($i=0; $i<$num; ++$i) {
+        $line = fgets($handler);
+        if ($line !== false) {
+          $obj = new Purged(trim($line), 'Purged', 1, $i);
+          array_push($p1Purged, $obj);
+        }
+      }
+    }
+    $line = fgets($handler);
+    if ($line !== false) {
+      $num = intval($line);
+      for($i=0; $i<$num; ++$i) {
+        $line = fgets($handler);
+        if ($line !== false) {
+          $obj = new Purged(trim($line), 'Purged', 2, $i);
+          array_push($p2Purged, $obj);
+        }
+      }
+    }
+    $line = fgets($handler);
+    if ($line !== false) {
+      $num = intval($line);
+      for($i=0; $i<$num; ++$i) {
+        $line = fgets($handler);
+        if ($line !== false) {
+          $obj = new Purged(trim($line), 'Purged', 3, $i);
+          array_push($p3Purged, $obj);
+        }
+      }
+    }
+    $line = fgets($handler);
+    if ($line !== false) {
+      $num = intval($line);
+      for($i=0; $i<$num; ++$i) {
+        $line = fgets($handler);
+        if ($line !== false) {
+          $obj = new Purged(trim($line), 'Purged', 4, $i);
+          array_push($p4Purged, $obj);
         }
       }
     }
@@ -1130,6 +1185,20 @@ function LoadVersion($playerID, $versionNum = -1) {
   if(count($zones) > 19) {
     $data = explode("<v1>", $zones[19]);
     if(count($data) > 0) {
+      $zone = &GetZone("p1Purged");
+      $zone = [];
+      for($j=0; $j<count($data); ++$j) {
+        if(trim($data[$j]) == "") continue;
+        $data[$j] = str_replace("<v2>", " ", $data[$j]);
+        $location = 'Purged';
+        $controller = 1;
+        array_push($zone, new Purged($data[$j], $location, $controller));
+      }
+    }
+  }
+  if(count($zones) > 20) {
+    $data = explode("<v1>", $zones[20]);
+    if(count($data) > 0) {
       $zone = &GetZone("p1Deck");
       $zone = [];
       for($j=0; $j<count($data); ++$j) {
@@ -1141,8 +1210,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 20) {
-    $data = explode("<v1>", $zones[20]);
+  if(count($zones) > 21) {
+    $data = explode("<v1>", $zones[21]);
     if(count($data) > 0) {
       $zone = &GetZone("p1Leader");
       $zone = [];
@@ -1155,8 +1224,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 21) {
-    $data = explode("<v1>", $zones[21]);
+  if(count($zones) > 22) {
+    $data = explode("<v1>", $zones[22]);
     if(count($data) > 0) {
       $zone = &GetZone("p1Base");
       $zone = [];
@@ -1169,8 +1238,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 22) {
-    $data = explode("<v1>", $zones[22]);
+  if(count($zones) > 23) {
+    $data = explode("<v1>", $zones[23]);
     if(count($data) > 0) {
       $zone = &GetZone("p1Resources");
       $zone = [];
@@ -1183,8 +1252,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 23) {
-    $data = explode("<v1>", $zones[23]);
+  if(count($zones) > 24) {
+    $data = explode("<v1>", $zones[24]);
     if(count($data) > 0) {
       $zone = &GetZone("p1GroundArena");
       $zone = [];
@@ -1197,8 +1266,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 24) {
-    $data = explode("<v1>", $zones[24]);
+  if(count($zones) > 25) {
+    $data = explode("<v1>", $zones[25]);
     if(count($data) > 0) {
       $zone = &GetZone("p1SpaceArena");
       $zone = [];
@@ -1211,8 +1280,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 25) {
-    $data = explode("<v1>", $zones[25]);
+  if(count($zones) > 26) {
+    $data = explode("<v1>", $zones[26]);
     if(count($data) > 0) {
       $zone = &GetZone("p1TempZone");
       $zone = [];
@@ -1225,8 +1294,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 26) {
-    $data = explode("<v1>", $zones[26]);
+  if(count($zones) > 27) {
+    $data = explode("<v1>", $zones[27]);
     if(count($data) > 0) {
       $zone = &GetZone("p2DecisionQueue");
       $zone = [];
@@ -1239,8 +1308,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 27) {
-    $data = explode("<v1>", $zones[27]);
+  if(count($zones) > 28) {
+    $data = explode("<v1>", $zones[28]);
     if(count($data) > 0) {
       $zone = &GetZone("p2GlobalEffects");
       $zone = [];
@@ -1253,8 +1322,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 28) {
-    $data = explode("<v1>", $zones[28]);
+  if(count($zones) > 29) {
+    $data = explode("<v1>", $zones[29]);
     if(count($data) > 0) {
       $zone = &GetZone("p2Hand");
       $zone = [];
@@ -1267,8 +1336,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 29) {
-    $data = explode("<v1>", $zones[29]);
+  if(count($zones) > 30) {
+    $data = explode("<v1>", $zones[30]);
     if(count($data) > 0) {
       $zone = &GetZone("p2Discard");
       $zone = [];
@@ -1281,8 +1350,22 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 30) {
-    $data = explode("<v1>", $zones[30]);
+  if(count($zones) > 31) {
+    $data = explode("<v1>", $zones[31]);
+    if(count($data) > 0) {
+      $zone = &GetZone("p2Purged");
+      $zone = [];
+      for($j=0; $j<count($data); ++$j) {
+        if(trim($data[$j]) == "") continue;
+        $data[$j] = str_replace("<v2>", " ", $data[$j]);
+        $location = 'Purged';
+        $controller = 2;
+        array_push($zone, new Purged($data[$j], $location, $controller));
+      }
+    }
+  }
+  if(count($zones) > 32) {
+    $data = explode("<v1>", $zones[32]);
     if(count($data) > 0) {
       $zone = &GetZone("p2Deck");
       $zone = [];
@@ -1295,8 +1378,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 31) {
-    $data = explode("<v1>", $zones[31]);
+  if(count($zones) > 33) {
+    $data = explode("<v1>", $zones[33]);
     if(count($data) > 0) {
       $zone = &GetZone("p2Leader");
       $zone = [];
@@ -1309,8 +1392,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 32) {
-    $data = explode("<v1>", $zones[32]);
+  if(count($zones) > 34) {
+    $data = explode("<v1>", $zones[34]);
     if(count($data) > 0) {
       $zone = &GetZone("p2Base");
       $zone = [];
@@ -1323,8 +1406,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 33) {
-    $data = explode("<v1>", $zones[33]);
+  if(count($zones) > 35) {
+    $data = explode("<v1>", $zones[35]);
     if(count($data) > 0) {
       $zone = &GetZone("p2Resources");
       $zone = [];
@@ -1337,8 +1420,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 34) {
-    $data = explode("<v1>", $zones[34]);
+  if(count($zones) > 36) {
+    $data = explode("<v1>", $zones[36]);
     if(count($data) > 0) {
       $zone = &GetZone("p2GroundArena");
       $zone = [];
@@ -1351,8 +1434,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 35) {
-    $data = explode("<v1>", $zones[35]);
+  if(count($zones) > 37) {
+    $data = explode("<v1>", $zones[37]);
     if(count($data) > 0) {
       $zone = &GetZone("p2SpaceArena");
       $zone = [];
@@ -1365,8 +1448,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 36) {
-    $data = explode("<v1>", $zones[36]);
+  if(count($zones) > 38) {
+    $data = explode("<v1>", $zones[38]);
     if(count($data) > 0) {
       $zone = &GetZone("p2TempZone");
       $zone = [];
@@ -1379,8 +1462,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 37) {
-    $data = explode("<v1>", $zones[37]);
+  if(count($zones) > 39) {
+    $data = explode("<v1>", $zones[39]);
     if(count($data) > 0) {
       $zone = &GetZone("p3DecisionQueue");
       $zone = [];
@@ -1393,8 +1476,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 38) {
-    $data = explode("<v1>", $zones[38]);
+  if(count($zones) > 40) {
+    $data = explode("<v1>", $zones[40]);
     if(count($data) > 0) {
       $zone = &GetZone("p3GlobalEffects");
       $zone = [];
@@ -1407,8 +1490,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 39) {
-    $data = explode("<v1>", $zones[39]);
+  if(count($zones) > 41) {
+    $data = explode("<v1>", $zones[41]);
     if(count($data) > 0) {
       $zone = &GetZone("p3Hand");
       $zone = [];
@@ -1421,8 +1504,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 40) {
-    $data = explode("<v1>", $zones[40]);
+  if(count($zones) > 42) {
+    $data = explode("<v1>", $zones[42]);
     if(count($data) > 0) {
       $zone = &GetZone("p3Discard");
       $zone = [];
@@ -1435,8 +1518,22 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 41) {
-    $data = explode("<v1>", $zones[41]);
+  if(count($zones) > 43) {
+    $data = explode("<v1>", $zones[43]);
+    if(count($data) > 0) {
+      $zone = &GetZone("p3Purged");
+      $zone = [];
+      for($j=0; $j<count($data); ++$j) {
+        if(trim($data[$j]) == "") continue;
+        $data[$j] = str_replace("<v2>", " ", $data[$j]);
+        $location = 'Purged';
+        $controller = 0;
+        array_push($zone, new Purged($data[$j], $location, $controller));
+      }
+    }
+  }
+  if(count($zones) > 44) {
+    $data = explode("<v1>", $zones[44]);
     if(count($data) > 0) {
       $zone = &GetZone("p3Deck");
       $zone = [];
@@ -1449,8 +1546,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 42) {
-    $data = explode("<v1>", $zones[42]);
+  if(count($zones) > 45) {
+    $data = explode("<v1>", $zones[45]);
     if(count($data) > 0) {
       $zone = &GetZone("p3Leader");
       $zone = [];
@@ -1463,8 +1560,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 43) {
-    $data = explode("<v1>", $zones[43]);
+  if(count($zones) > 46) {
+    $data = explode("<v1>", $zones[46]);
     if(count($data) > 0) {
       $zone = &GetZone("p3Base");
       $zone = [];
@@ -1477,8 +1574,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 44) {
-    $data = explode("<v1>", $zones[44]);
+  if(count($zones) > 47) {
+    $data = explode("<v1>", $zones[47]);
     if(count($data) > 0) {
       $zone = &GetZone("p3Resources");
       $zone = [];
@@ -1491,8 +1588,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 45) {
-    $data = explode("<v1>", $zones[45]);
+  if(count($zones) > 48) {
+    $data = explode("<v1>", $zones[48]);
     if(count($data) > 0) {
       $zone = &GetZone("p3GroundArena");
       $zone = [];
@@ -1505,8 +1602,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 46) {
-    $data = explode("<v1>", $zones[46]);
+  if(count($zones) > 49) {
+    $data = explode("<v1>", $zones[49]);
     if(count($data) > 0) {
       $zone = &GetZone("p3SpaceArena");
       $zone = [];
@@ -1519,8 +1616,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 47) {
-    $data = explode("<v1>", $zones[47]);
+  if(count($zones) > 50) {
+    $data = explode("<v1>", $zones[50]);
     if(count($data) > 0) {
       $zone = &GetZone("p3TempZone");
       $zone = [];
@@ -1533,8 +1630,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 48) {
-    $data = explode("<v1>", $zones[48]);
+  if(count($zones) > 51) {
+    $data = explode("<v1>", $zones[51]);
     if(count($data) > 0) {
       $zone = &GetZone("p4DecisionQueue");
       $zone = [];
@@ -1547,8 +1644,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 49) {
-    $data = explode("<v1>", $zones[49]);
+  if(count($zones) > 52) {
+    $data = explode("<v1>", $zones[52]);
     if(count($data) > 0) {
       $zone = &GetZone("p4GlobalEffects");
       $zone = [];
@@ -1561,8 +1658,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 50) {
-    $data = explode("<v1>", $zones[50]);
+  if(count($zones) > 53) {
+    $data = explode("<v1>", $zones[53]);
     if(count($data) > 0) {
       $zone = &GetZone("p4Hand");
       $zone = [];
@@ -1575,8 +1672,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 51) {
-    $data = explode("<v1>", $zones[51]);
+  if(count($zones) > 54) {
+    $data = explode("<v1>", $zones[54]);
     if(count($data) > 0) {
       $zone = &GetZone("p4Discard");
       $zone = [];
@@ -1589,8 +1686,22 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 52) {
-    $data = explode("<v1>", $zones[52]);
+  if(count($zones) > 55) {
+    $data = explode("<v1>", $zones[55]);
+    if(count($data) > 0) {
+      $zone = &GetZone("p4Purged");
+      $zone = [];
+      for($j=0; $j<count($data); ++$j) {
+        if(trim($data[$j]) == "") continue;
+        $data[$j] = str_replace("<v2>", " ", $data[$j]);
+        $location = 'Purged';
+        $controller = 0;
+        array_push($zone, new Purged($data[$j], $location, $controller));
+      }
+    }
+  }
+  if(count($zones) > 56) {
+    $data = explode("<v1>", $zones[56]);
     if(count($data) > 0) {
       $zone = &GetZone("p4Deck");
       $zone = [];
@@ -1603,8 +1714,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 53) {
-    $data = explode("<v1>", $zones[53]);
+  if(count($zones) > 57) {
+    $data = explode("<v1>", $zones[57]);
     if(count($data) > 0) {
       $zone = &GetZone("p4Leader");
       $zone = [];
@@ -1617,8 +1728,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 54) {
-    $data = explode("<v1>", $zones[54]);
+  if(count($zones) > 58) {
+    $data = explode("<v1>", $zones[58]);
     if(count($data) > 0) {
       $zone = &GetZone("p4Base");
       $zone = [];
@@ -1631,8 +1742,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 55) {
-    $data = explode("<v1>", $zones[55]);
+  if(count($zones) > 59) {
+    $data = explode("<v1>", $zones[59]);
     if(count($data) > 0) {
       $zone = &GetZone("p4Resources");
       $zone = [];
@@ -1645,8 +1756,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 56) {
-    $data = explode("<v1>", $zones[56]);
+  if(count($zones) > 60) {
+    $data = explode("<v1>", $zones[60]);
     if(count($data) > 0) {
       $zone = &GetZone("p4GroundArena");
       $zone = [];
@@ -1659,8 +1770,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 57) {
-    $data = explode("<v1>", $zones[57]);
+  if(count($zones) > 61) {
+    $data = explode("<v1>", $zones[61]);
     if(count($data) > 0) {
       $zone = &GetZone("p4SpaceArena");
       $zone = [];
@@ -1673,8 +1784,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 58) {
-    $data = explode("<v1>", $zones[58]);
+  if(count($zones) > 62) {
+    $data = explode("<v1>", $zones[62]);
     if(count($data) > 0) {
       $zone = &GetZone("p4TempZone");
       $zone = [];
@@ -1687,8 +1798,8 @@ function LoadVersion($playerID, $versionNum = -1) {
       }
     }
   }
-  if(count($zones) > 59) {
-    $data = str_replace("<v2>", " ", $zones[59]);
+  if(count($zones) > 63) {
+    $data = str_replace("<v2>", " ", $zones[63]);
   global $gRandomCounter;
   $gRandomCounter = intval($data);
   }

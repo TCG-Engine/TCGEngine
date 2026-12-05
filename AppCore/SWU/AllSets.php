@@ -12,5 +12,6 @@
     'ASH' => 9,
     'HMW' => 10,
     'IC27' => 11,
+    'SKY' => 12,   // next core set — previewing (see PreviewSets.php), legal in the *preview formats only
   );
 ?>

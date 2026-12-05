@@ -48,6 +48,16 @@ function EngineDeterministicIgnoredStateNames() {
   return $ignored;
 }
 
+// A zone that was ADDED to a game's schema after games already existed (SWUSim's Purged zone, 2026-12-05) must not enter the
+// RNG material while it is EMPTY. The material hashes every zone — empty ones included — so a new zone, even empty, moved every
+// game's shuffle stream: replays of games recorded before it broke, and so did every literal-pinned undo test. Skipping it
+// while empty keeps a game that never uses the zone byte-identical to its historical stream; once it holds a card it hashes
+// like any other zone. Only names ending in 'Purged' (my/their/pN-prefixed, or bare) qualify — extend the list, never loosen it.
+function EngineRngSkipsEmptyZone($zoneName, $zone) {
+  if (!is_string($zoneName) || !str_ends_with($zoneName, 'Purged')) return false;
+  return is_array($zone) && count($zone) === 0;
+}
+
 function EngineSnapshotState() {
   global $currentPlayer, $updateNumber;
 
@@ -76,7 +86,9 @@ function EngineSnapshotState() {
   if (function_exists('GetAllZones') && function_exists('GetZone')) {
     foreach (GetAllZones() as $zoneName) {
       if (isset($ignoredStateNames[$zoneName])) continue;
-      $snapshot['zones'][$zoneName] = GetZone($zoneName);
+      $zone = GetZone($zoneName);
+      if (EngineRngSkipsEmptyZone($zoneName, $zone)) continue;
+      $snapshot['zones'][$zoneName] = $zone;
     }
     return $snapshot;
   }
@@ -84,6 +96,7 @@ function EngineSnapshotState() {
   foreach ($GLOBALS as $key => $value) {
     if ($key === 'GLOBALS') continue;
     if (isset($ignoredStateNames[$key])) continue;
+    if (EngineRngSkipsEmptyZone($key, $value)) continue;
     if (preg_match('/^p[12][A-Z]/', $key) || preg_match('/^g[A-Z]/', $key)) {
       $snapshot['zones'][$key] = $value;
     }

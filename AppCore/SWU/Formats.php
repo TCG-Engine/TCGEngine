@@ -12,8 +12,11 @@ function SWUFormatDefinitions() {
     $eternalSets = ['SOR', 'SHD', 'TWI', 'JTL', 'LOF', 'SEC', 'IBH', 'LAW', 'TS26', 'ASH', 'HMW', 'IC27',];
     // The next set to release (or a future set's preview window). EMPTY between windows (owner, 2026-11-21: "Preview season is
     // over since IC27 was officially released") — keep it in step with PreviewSets.php, and flip the preview pools below back on
-    // ('enabled' => true) when the next window opens.
-    $previewSets = [];
+    // ('enabled' => true) when the next window opens. SKY's window opened 2026-12-05.
+    // ⚠ Only the *-preview formats merge $previewSets. The standard pools (premier / eternal / twinsuns / teamsuns /
+    // dualingsuns / padawan) do NOT carry it (owner, 2026-12-05) — the IC27-era "twinsuns carries the preview set" was a
+    // one-off, not a standing rule.
+    $previewSets = ['SKY'];
     $premierBans = ['ASH_011', 'ASH_248', 'ASH_052', 'ASH_079', 'SEC_179'];   // 2026-11-09: Neel, Chimaera (ASH), Koska Reeves (ASH), Aggressive Negotiations
     $eternalBans = ['JTL_140', 'JTL_170'];
     return [
@@ -120,10 +123,9 @@ function SWUFormatDefinitions() {
         // SWUCheckFormat (see _SWULeaderStartAlignment in DeckValidation.php).
         'twinsuns' => [
             'displayName' => 'Twin Suns',
-            // Every printed set PLUS the preview set (owner, 2026-11-04: "add IC27 to the Twin Suns standard pool"; the
-            // Twin Suns Preview format is off). Premier/Eternal keep previews out. This makes SWUFormatIsPreview true for
-            // it — harmless for stats, since a multiplayer game is never submitted (statsStatus skipped_multiplayer).
-            'legalSets'   => array_merge($eternalSets, $previewSets),
+            // Every RELEASED set. The preview set is NOT here (owner, 2026-12-05: SKY is not in the Twin Suns standard pool;
+            // 'twinsuns-preview' is revived for it). IC27 rode this pool only because it was a one-off (2026-11-04).
+            'legalSets'   => $eternalSets,
             'banned'      => [],                                  // no bans yet
             'minDeck'     => 80,                                  // CR §12.2.1.a
             'maxCopies'   => 1,                                   // CR §12.2.2 (highlander)
@@ -141,7 +143,7 @@ function SWUFormatDefinitions() {
         // appear twice on a team (uniqueTeamLeaders). Strictly 4P; there is no 3P Team Suns.
         'teamsuns' => [
             'displayName'       => 'Team Suns',
-            'legalSets'         => array_merge($eternalSets, $previewSets),   // + IC27, as twinsuns (owner, 2026-11-04)
+            'legalSets'         => $eternalSets,   // released sets only, as twinsuns (owner, 2026-12-05); previews live in 'teamsuns-preview'
             'banned'            => [],
             'minDeck'           => 80,
             'maxCopies'         => 1,
@@ -179,11 +181,11 @@ function SWUFormatDefinitions() {
             'publicQueue' => true,   // public matchmaking (owner, 2026-09-16: Constructed only)
         ],
         'padawan-preview' => [
-            'displayName'   => 'Padawan Preview (IC27)',
+            'displayName'   => 'Padawan Preview (SKY)',
             'legalSets'     => array_merge($eternalSets, $previewSets),
             'banned'        => [],
             'legalRarities' => ['Common'],
-            'enabled'       => false,   // OFF between preview windows (owner, 2026-11-21: IC27 released). Still resolvable in flight.
+            'enabled'       => true,    // ON for the SKY window (owner, 2026-12-05). OFF between windows; still resolvable in flight.
             'publicQueue' => true,   // public matchmaking (owner, 2026-09-16: Constructed only)
         ],
 
@@ -192,14 +194,14 @@ function SWUFormatDefinitions() {
         // add the new set code to 'legalSets' when a preview window opens; set it
         // back to false (or comment out) when the window closes.
         'preview' => [
-            'displayName' => 'Premier Preview (IC27)',
+            'displayName' => 'Premier Preview (SKY)',
             'legalSets'   => array_merge($premierSets, $previewSets),
             'banned'      => $premierBans,
-            'enabled'     => false,   // OFF between preview windows (owner, 2026-11-21: IC27 released). Still resolvable in flight.
+            'enabled'     => true,    // ON for the SKY window (owner, 2026-12-05). OFF between windows; still resolvable in flight.
             'publicQueue' => true,   // public matchmaking (owner, 2026-09-16: Constructed only)
         ],
         'twinsuns-preview' => [
-            'displayName' => 'Twin Suns Preview (IC27)',
+            'displayName' => 'Twin Suns Preview (SKY)',
             'legalSets'   => array_merge($eternalSets, $previewSets),
             'banned'      => [],
             'minDeck'     => 80,
@@ -214,9 +216,9 @@ function SWUFormatDefinitions() {
             'minPlayers'  => 3,
             'maxPlayers'  => 4,
             'publicQueue' => true,   // public ROOM queue — see the note on twinsuns
-            // OFF since 2026-11-04 (owner): 'twinsuns' itself now carries the preview set. Still resolvable, so a room or
-            // match already in flight keeps working.
-            'enabled'     => false,
+            // REVIVED 2026-12-05 (owner): 'twinsuns' does not carry SKY, so the preview pool is where SKY is played in
+            // Twin Suns. (It was OFF 2026-11-04..12-05 while 'twinsuns' carried IC27.)
+            'enabled'     => true,
         ],
         // Team Suns pool + the upcoming set's previews (owner, 2026-09-16: "add both options to Team Suns as well").
         // This REVERSES the 2026-08-29 decision recorded in DevTools/tdd-regression/test_swusim_formats_config.php
@@ -235,7 +237,7 @@ function SWUFormatDefinitions() {
             'teams'             => 2,
             'uniqueTeamLeaders' => true,
             'publicQueue'       => true,   // public ROOM queue — see the note on twinsuns
-            'enabled'           => false,  // OFF since 2026-11-04 (owner), as twinsuns-preview: 'teamsuns' carries the preview set
+            'enabled'           => true,   // REVIVED 2026-12-05 (owner), as twinsuns-preview: 'teamsuns' does not carry SKY
         ],
         // Eternal pool + the upcoming set's previews — the Eternal counterpart of 'preview'. Same
         // shape as 'eternal' (no rarity restriction, standard deck rules); only the pool differs.
@@ -244,7 +246,7 @@ function SWUFormatDefinitions() {
             'displayName' => 'Eternal Preview',
             'legalSets'   => array_merge($eternalSets, $previewSets),
             'banned'      => $eternalBans,
-            'enabled'     => false,   // OFF between preview windows (owner, 2026-11-21: IC27 released). Still resolvable in flight.
+            'enabled'     => true,    // ON for the SKY window (owner, 2026-12-05). OFF between windows; still resolvable in flight.
             'publicQueue' => true,   // public matchmaking (owner, 2026-09-16: Constructed only)
         ],
         // Limited — Sealed (and later Draft) in a private room only, decks built from packs opened in the room
@@ -266,7 +268,7 @@ function SWUFormatDefinitions() {
         // A private room only (against a friend or a room bot), never rated, and it records nothing (SWUFormatRecordsNothing).
         'dualingsuns' => [
             'displayName' => 'Dualing Suns',
-            'legalSets'   => array_merge($eternalSets, $previewSets),   // the Twin Suns standard pool, as twinsuns
+            'legalSets'   => $eternalSets,   // the Twin Suns standard pool, as twinsuns (released sets only, owner 2026-12-05)
             'banned'      => [],
             'minDeck'     => 80,
             'maxCopies'   => 1,

@@ -3831,7 +3831,9 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
     // Defender's captives now return to play — after the observers above, per the detach/materialize
     // split at the defender-defeat branch.
     if (!empty($pendingCaptiveRescues)) {
+        _SWUTokenBatchBegin();   // every captive freed by this defeat = ONE Bolster ordering window (SKY)
         foreach ($pendingCaptiveRescues as $_cap) DoRescueUnit($_cap, $pendingCaptiveHost);
+        _SWUTokenBatchEnd(intval($pendingCaptiveHost->Controller ?? ($pendingCaptiveHost->Owner ?? $player)));
         $pendingCaptiveRescues = [];
     }
     DecisionQueueController::CleanupRemovedCards();

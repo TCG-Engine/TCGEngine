@@ -47,7 +47,7 @@ $booleanKeywords = [
 ];
 
 // Value keywords: HasKeyword_X($obj) + GetKeyword_X_Value($obj) → int|null
-$valueKeywords = ['Raid', 'Restore', 'Exploit'];
+$valueKeywords = ['Raid', 'Restore', 'Exploit', 'Bolster'];   // Bolster (SKY, 2026-12-05)
 
 $allKeywords = array_merge($booleanKeywords, $valueKeywords);
 
@@ -165,7 +165,8 @@ function HasKeyword_{$kwKey}(\$obj) {
 
 PHP;
 
-        if ($kw === 'Exploit' || $kw === 'Raid' || $kw === 'Restore') {
+        // Bolster (SKY, no CR text yet) stacks like the rest — two instances sum — until a ruling says otherwise (spec 2026-12-05, call 3).
+        if ($kw === 'Exploit' || $kw === 'Raid' || $kw === 'Restore' || $kw === 'Bolster') {
             // Exploit, Raid and Restore stack additively — multiple instances add together (Exploit CR 7.5.16.b;
             // Raid CR 7.5.8.b, USER RULING 2026-09-10: "Raid does stack … summed as part of the Raid amount
             // calculation"; Restore CR 7.9.b: "the numerals following each instance of Restore are added

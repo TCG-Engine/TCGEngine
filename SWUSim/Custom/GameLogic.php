@@ -1354,6 +1354,7 @@ $turnEffectRegistry = [
     'RAID'       => ['kind' => 'GRANT_KEYWORD_VALUE', 'value' => 'RAID',    'label' => 'Raid {0}'],
     'RESTORE'    => ['kind' => 'GRANT_KEYWORD_VALUE', 'value' => 'RESTORE', 'label' => 'Restore {0}'],
     'EXPLOIT'    => ['kind' => 'GRANT_KEYWORD_VALUE', 'value' => 'EXPLOIT', 'label' => 'Exploit {0}'],
+    'BOLSTER'    => ['kind' => 'GRANT_KEYWORD_VALUE', 'value' => 'BOLSTER', 'label' => 'Bolster {0}'],   // SKY — a future "gains Bolster N" grant
 
     // ── Stat changes (dash params = power-hp, e.g. "SOR_076-2-2"). Synthetic bases; a card source uses its CardID row.
     'SWUBUFF'    => ['kind' => 'STAT_BUFF',   'label' => '+{0}/+{1}'],
@@ -4435,13 +4436,27 @@ function _SWUCreateOneToken(int $player, string $tokenID, bool $ready = false): 
     // AMBUSH fires on creation too (USER RULING 2026-08-13, the Wedge SOR_100 case: a created Vehicle
     // token under Wedge's aura gets its Ambush attack). Mirror the play-path collection: live keyword
     // check (grants included), units-only targets, UID carried so dispatch re-resolves fresh.
+    // ⚠ The flush that used to follow the Ambush AddTrigger moved below the Bolster collection (SKY): both entry triggers now ride
+    // ONE flush, so the controller can ORDER them (owner 2026-12-05: Bolster goes in the bag after the token enters play).
+    global $gPendingTriggers, $gTokenBatchDepth, $gTokenBatchHeld;
+    $trFrom = count($gPendingTriggers ?? []);
     if ($newCard !== null && empty($newCard->removed) && HasKeyword_Ambush($newCard)) {
         $ambushTargets = SWUGetAllValidAmbushTargets($player, $newCard, CardTargetArena($tokenID) === 'SpaceArena' ? 'SpaceArena' : 'GroundArena');
         if (!empty($ambushTargets)) {
             AddTrigger($player, 'Ambush', $tokenID, $newCard->GetMzID(), (string)$uid);
+        }
+    }
+    // BOLSTER (SKY): a created token unit IS "another friendly unit entering play" (creation is not a play, but it is an entry).
+    $newBolster = ($newCard !== null && empty($newCard->removed)) ? SWUCollectBolsterTriggers($newCard) : 0;
+    if (count($gPendingTriggers ?? []) > $trFrom) {
+        if (($gTokenBatchDepth ?? 0) > 0 && ($newBolster > 0 || !empty($gTokenBatchHeld))) {
+            // Inside a multi-token creation that holds Bolster triggers: leave EVERYTHING in the bag — _SWUTokenBatchEnd flushes
+            // the whole instruction as ONE ordered window (spec call 2), and flushing here would sweep the held ones in fixed order.
+            $gTokenBatchHeld = true;
+        } else {
             // Creation can run on paths whose ceremony never flushes the reaction bag (the
-            // bagged-but-never-flushed family) — flush explicitly so the Ambush offer surfaces.
-            FlushTriggerBag($player);
+            // bagged-but-never-flushed family) — flush explicitly so the Ambush/Bolster offer surfaces.
+            _SWUFlushEntryTriggersFrom($player, $trFrom);
         }
     }
     AddGlobalEffects(intval($player), 'SWU_CREATED_TOKEN'); // LAW_016 "if you created a token this phase"
@@ -4491,15 +4506,51 @@ function _SWUCreateOneToken(int $player, string $tokenID, bool $ready = false): 
 
     // HMW_171 Trap Field — a created ground token is a non-leader ground unit "entering play", so either
     // player's Trap Field may react. Token creation has no trigger-bag flush of its own (it happens inside
-    // another effect's resolution), so flush explicitly when a reaction was armed. $gPendingTriggers is
-    // empty here (entry triggers are collected+flushed within their own collector, never spanning a token
-    // creation), so this flushes only the Trap Field trigger(s).
+    // another effect's resolution), so flush explicitly when a reaction was armed. ⚠ $gPendingTriggers is NOT always empty here:
+    // CollectWhenDefeatedTriggers can hold a unit's When Defeated triggers in the bag while a leave-play reaction creates this token.
     if ($newCard !== null && empty($newCard->removed)
         && SWUCollectTrapFieldReactions($newCard->GetMzID()) > 0) {
         FlushEntryTriggerBag($player);
     }
     $playerID = $savedPID;
     return $uid;
+}
+
+// ── ORDERED entry-trigger window for CREATED tokens (BOLSTER, SKY) ───────────────────────────────────────────────
+// Token creation is not an action ceremony: it runs inside some other effect that owns its own close. So the ordering window
+// must NOT finalise anything — it reuses the OBSERVER resume mode (the TWI_210 / SEC_002 precedent: "order the triggers, resolve
+// them, return"), whose batch start scopes it to THESE triggers. ONE trigger has nothing to order and keeps the plain
+// FlushTriggerBag path, byte-identical to before (an Ambush-only token). $from = the bag index where this creation's triggers start.
+// ⚠ When the slice holds a BOLSTER trigger, flush ONLY the slice: the bag may already hold an OUTER batch (CollectWhenDefeatedTriggers
+// bags a unit's When Defeated triggers and then runs its leave-play reactions, one of which can create a token inline — TS26_13 Darth
+// Sidious), and sweeping those out here would resolve them early and out of the active player's order (final review #2). An Ambush-only
+// slice keeps the historical flush-everything behaviour, byte-identical.
+function _SWUFlushEntryTriggersFrom(int $player, int $from): void {
+    global $gPendingTriggers;
+    $slice = array_slice($gPendingTriggers ?? [], $from);
+    if (!in_array('Bolster', array_column($slice, 'triggerType'), true)) { FlushTriggerBag($player); return; }
+    $rest = array_slice($gPendingTriggers, 0, $from);
+    $gPendingTriggers = $slice;
+    if (count($slice) >= 2) {
+        $bs = _SWUEsLiveCount() > 0 ? count(GetEffectStack()) : 0;
+        FlushEntryTriggerBag($player, "|OBSERVER||||{$bs}");
+    } else {
+        FlushTriggerBag($player);
+    }
+    $gPendingTriggers = $rest;   // the outer batch stays for ITS owner to flush
+}
+// One INSTRUCTION that creates several tokens ("Create 2 Battle Droid tokens") is ONE trigger window: begin before the loop, end after.
+function _SWUTokenBatchBegin(): void {
+    global $gTokenBatchDepth, $gTokenBatchHeld, $gTokenBatchFrom, $gPendingTriggers;
+    if (intval($gTokenBatchDepth ?? 0) === 0) { $gTokenBatchHeld = false; $gTokenBatchFrom = count($gPendingTriggers ?? []); }
+    $gTokenBatchDepth = intval($gTokenBatchDepth ?? 0) + 1;
+}
+function _SWUTokenBatchEnd(int $player): void {
+    global $gTokenBatchDepth, $gTokenBatchHeld, $gTokenBatchFrom;
+    $gTokenBatchDepth = max(0, intval($gTokenBatchDepth ?? 0) - 1);
+    if ($gTokenBatchDepth > 0 || empty($gTokenBatchHeld)) return;
+    $gTokenBatchHeld = false;
+    _SWUFlushEntryTriggersFrom($player, intval($gTokenBatchFrom ?? 0));
 }
 
 // Create ONE token unit for $player, returning its UniqueID. ASH_094 Moff Jerjerrod: if the player
@@ -4522,6 +4573,7 @@ function SWUCreateUnitToken(int $player, string $tokenID, bool $ready = false): 
 function SWUCreateUnitTokens(int $player, string $tokenID, int $count, bool $ready = false, string $turnEffect = '', string $upgradeToken = ''): array {
     $uids = [];
     if ($count <= 0) return $uids;
+    _SWUTokenBatchBegin();   // ONE instruction = ONE Bolster/Ambush ordering window (see _SWUTokenBatchEnd)
     for ($i = 0; $i < $count; $i++) {
         $uid = _SWUCreateOneToken($player, $tokenID, $ready);
         $uids[] = $uid;
@@ -4533,6 +4585,7 @@ function SWUCreateUnitTokens(int $player, string $tokenID, int $count, bool $rea
         // or the doubled tokens arrive bare (TS26_14 Yoda's Sentinel, TS26_55 Jedi General's Experience).
         if ($upgradeToken !== '' && $mz !== null) _SWUApplyTokenRider($player, $mz, $upgradeToken);
     }
+    _SWUTokenBatchEnd($player);   // every token and rider has landed — flush the held entry triggers as one window
     _SWUAfterTokensCreated();   // after EVERY token and rider has landed — see below
     _SWUMaybeOfferJerjerrodDouble($player, $tokenID, $count, $ready, $turnEffect, 'unit', $upgradeToken);
     return $uids;
@@ -6392,12 +6445,22 @@ function DoRescueUnit($captiveSubcard, $hostObj, bool $enforceUnique = true): vo
     if ($enforceUnique && CardUnique($cardID)) SWUEnforceUniqueness($owner, intval(GetTurnPlayer()) ?: $owner, false, '', $cardID);
     // CR 8.34.3: a rescued unit is not played, but it IS "considered to enter play" — so the "enters play" observers
     // fire. IC27_076 Clone Commander Cody is wired here; ASH_041 Outcast and HMW_171 Trap Field are not (yet).
-    if (function_exists('_SWUIc27076OnUnitEntered')) {
-        $playerID = $owner;
-        $rescuedMz = SWUFindMzByUID($uid);
-        $rescued = ($rescuedMz !== null && $rescuedMz !== '') ? GetZoneObject($rescuedMz) : null;
-        $playerID = $savedPID;
-        _SWUIc27076OnUnitEntered($rescued);
+    $playerID = $owner;
+    $rescuedMz = SWUFindMzByUID($uid);
+    $rescued = ($rescuedMz !== null && $rescuedMz !== '') ? GetZoneObject($rescuedMz) : null;
+    $playerID = $savedPID;
+    if (function_exists('_SWUIc27076OnUnitEntered')) _SWUIc27076OnUnitEntered($rescued);
+    // BOLSTER (SKY) — a rescued unit "enters play" (CR 8.34.3), so its team's Bolster units get an offer. Bagged AFTER it is in play.
+    // Flushed here as its own window (ordering when two Bolster units / captives are involved — see _SWUFlushEntryTriggersFrom), UNLESS
+    // another trigger batch is already open in the bag (an outer defeat staged its When Defeated triggers): then ours simply joins it and
+    // the batch's owner flushes the lot. Inside a rescue loop (_SWUTokenBatchBegin) the flush waits for the loop's end.
+    if ($rescued !== null) {
+        global $gPendingTriggers, $gTokenBatchDepth, $gTokenBatchHeld;
+        $trFrom = count($gPendingTriggers ?? []);
+        if (SWUCollectBolsterTriggers($rescued) > 0 && $trFrom === 0) {
+            if (intval($gTokenBatchDepth ?? 0) > 0) $gTokenBatchHeld = true;
+            else _SWUFlushEntryTriggersFrom($owner, 0);
+        }
     }
 }
 
@@ -6413,7 +6476,9 @@ function DoRescueUnit($captiveSubcard, $hostObj, bool $enforceUnique = true): vo
 // wrapper; the combat defender path drives the two halves itself.
 function SWURescueCaptivesOf($hostObj): void {
     $captives = SWUDetachCaptivesOf($hostObj);
+    _SWUTokenBatchBegin();   // every captive of this host freed together = ONE Bolster ordering window
     foreach ($captives as $captive) DoRescueUnit($captive, $hostObj);
+    _SWUTokenBatchEnd(intval($hostObj->Controller ?? ($hostObj->Owner ?? 1)));
 }
 
 // Detach-only half: strips every live captive subcard off $hostObj and RETURNS them without putting
@@ -6541,7 +6606,9 @@ function SWUMoveUnitToUpgrade(string $unitMz, string $hostMz, bool $isPilot = tr
     // / Poe hop) instead keeps its captives on the subcard so SWUMoveUpgradeToUnit can restore them if the
     // pilot later becomes a unit again.
     if (!$isPilot && !empty($captives)) {
+        _SWUTokenBatchBegin();   // one Bolster ordering window for all the captives freed here (SKY)
         foreach ($captives as $cap) DoRescueUnit($cap, $unit);
+        _SWUTokenBatchEnd(intval($unit->Controller ?? ($unit->Owner ?? 1)));
         $captives = [];
     }
 
@@ -8029,6 +8096,10 @@ function _SWURegroupStartTriggerItems(): array {
             if (empty($u->removed) && ($u->CardID ?? '') === 'LAW_071')
                 $add($p, 'LAW_071', 'LAW071', 'U' . intval($u->UniqueID ?? 0));
         }
+        foreach ($units as $u) {                                  // SKY_212 Luke Skywalker — "Defeat this unit."
+            if (empty($u->removed) && ($u->CardID ?? '') === 'SKY_212')
+                $add($p, 'SKY_212', 'SKY212', 'U' . intval($u->UniqueID ?? 0));
+        }
         $hasNonLeader = false;                                    // LAW_073 Patient Hunter — may give an Exp
         foreach (["teamGroundArena", "teamSpaceArena", "theirGroundArena", "theirSpaceArena"] as $z) {
             foreach (ZoneSearch($z, NonLeaderUnitFilter) as $mz) { if (!SWUObjGone(GetZoneObject($mz))) { $hasNonLeader = true; break 2; } }
@@ -8097,6 +8168,7 @@ function _SWURegroupStartResolve(string $key, int $p, string $ref): void {
             if (!empty($targets)) SWUQueueMayChooseTarget($p, $targets,
                 "Give_an_Experience_token_to_a_non-leader_unit_(it_can't_ready_this_regroup)?", "Choose_a_unit", "LAW_073#0|" . $p);
             break;
+        case 'SKY212': if ($mz !== null) SWULogWithSource($p, 'SKY_212', fn() => SWUDefeatUnit($p, $mz)); break;   // "When the regroup phase starts: Defeat this unit."
         case 'LAW077': SWULogWithSource($p, 'LAW_077', fn() => SWUDealDamageToBase(2, $p)); break;
         case 'HMW004': _SWUHmw004OfferBaseDefeat($p); break;
         case 'HMW070': SWULogWithSource($p, 'HMW_070', function () use ($p) { DoDrawCard($p, 1); SWUDealDamageToBase(2, $p); }); break;
@@ -12540,6 +12612,7 @@ function DispatchTrigger($player, $triggerType, $cardID, $mzID, $extra = []): vo
         // IC27_117 Hera Syndulla — mandatory "deal 1 damage to a base": any base at the table, own included.
         case 'IC27_117':    SWUOfferBaseTarget(intval($player), ['continuation' => 'DEAL_BASE_DAMAGE', 'amount' => 1, 'prompt' => 'Deal_1_damage_to_a_base']); break;
         case 'SOR_109':           YularenHealReaction($player);           break;
+        case 'Bolster': _SWUBolsterDispatch(intval($player), (array)$extra); break;
         case 'Shielded': {
             // ⚠ RE-RESOLVE BY UID, AND CHECK IDENTITY — NOT JUST "is the slot empty?".
             // The trigger was bagged on entry with an INDEX ("myGroundArena-N"), and anything that
@@ -12663,6 +12736,78 @@ function SWUApplyPassiveEntryGrants(int $player, string $cardID, string $mzID): 
     }
 }
 
+// ── BOLSTER N (SKY) ───────────────────────────────────────────────────────────────────────────────────────────
+// "When another friendly unit enters play, you MAY defeat this unit. If you do, give N Experience tokens to the new unit."
+// (printed card text + owner rulings 2026-12-05; no CR text yet). A TRIGGERED ability, bagged with the entering unit's own
+// entry triggers and ordered with them by the controller. "friendly" = the entering unit's TEAM (SWUTeamOf; one seat outside
+// Team Suns). A PILOT is never an entry (owner: a Pilot upgrade becoming a unit was already in play), so those paths do not call
+// this. Called at every door a unit enters play through: CollectEntryTriggers (plays, deploys, Smuggle, freed captives),
+// _SWUCreateOneToken, DoRescueUnit.
+// The trigger carries UIDs ("<bolsterUID>|<enteredUID>"), never indexes: the arena compacts between collection and resolution.
+function SWUCollectBolsterTriggers($entered): int {
+    if ($entered === null || !empty($entered->removed)) return 0;
+    $enteredUID = intval($entered->UniqueID ?? 0);
+    $ctrl = intval($entered->Controller ?? 0);
+    if ($enteredUID <= 0 || $ctrl <= 0) return 0;
+    global $playerID; $saved = $playerID;
+    $n = 0;
+    foreach (GetLiveSeatsArray() as $seat) {
+        $seat = intval($seat);
+        if (SWUTeamOf($seat) !== SWUTeamOf($ctrl)) continue;
+        foreach (GetUnitsInPlay($seat) as $u) {
+            if ($u === null || !empty($u->removed) || LostAbilities($u)) continue;
+            $uUID = intval($u->UniqueID ?? 0);
+            if ($uUID <= 0 || $uUID === $enteredUID || !HasKeyword_Bolster($u)) continue;
+            $playerID = $seat;                                    // the trigger resolves in its controller's frame
+            $uMz = SWUFindMzByUID($uUID);
+            $playerID = $saved;
+            if ($uMz === null || $uMz === '') continue;
+            AddTrigger($seat, 'Bolster', strval($u->CardID ?? ''), $uMz, $uUID . '|' . $enteredUID);
+            $n++;
+        }
+    }
+    return $n;
+}
+function _SWUBolsterTitle(string $cardID): string {
+    return str_replace([' ', "'"], ['_', ''], strval(CardTitle($cardID) ?? $cardID));
+}
+// The ordered trigger's turn: re-resolve BOTH units by UID — if either has left play (a sibling trigger ordered first can
+// kill either), or the Bolster unit lost its abilities, the offer silently fizzles (no empty prompt).
+function _SWUBolsterDispatch(int $player, array $extra): void {
+    $bUID = intval($extra[0] ?? 0); $eUID = intval($extra[1] ?? 0);
+    if ($bUID <= 0 || $eUID <= 0) return;
+    $bMz = SWUFindMzByUID($bUID); $eMz = SWUFindMzByUID($eUID);
+    if ($bMz === null || $eMz === null) return;
+    $b = GetZoneObject($bMz); $e = GetZoneObject($eMz);
+    if (SWUObjGone($b) || SWUObjGone($e) || LostAbilities($b)) return;
+    $n = intval(GetKeyword_Bolster_Value($b) ?? 0);
+    if ($n <= 0) return;
+    $tip = 'Bolster_' . $n . '_(defeat_' . _SWUBolsterTitle(strval($b->CardID ?? '')) . '_to_give_'
+         . _SWUBolsterTitle(strval($e->CardID ?? '')) . '_' . $n . '_Experience)?';
+    DecisionQueueController::AddDecision($player, 'YESNO', '-', 1, tooltip: $tip);
+    DecisionQueueController::AddDecision($player, 'CUSTOM', "SWU_BOLSTER_RESOLVE|{$bUID}|{$eUID}", 1);
+}
+$customDQHandlers["SWU_BOLSTER_RESOLVE"] = function ($player, $parts, $lastDecision) {
+    global $playerID; $playerID = intval($player);
+    if ($lastDecision !== 'YES') return;
+    $bUID = intval($parts[0] ?? 0); $eUID = intval($parts[1] ?? 0);
+    $bMz = SWUFindMzByUID($bUID); $eMz = SWUFindMzByUID($eUID);
+    if ($bMz === null || $eMz === null) return;                  // either may have left play while the question was open
+    $b = GetZoneObject($bMz); $e = GetZoneObject($eMz);
+    if (SWUObjGone($b) || SWUObjGone($e)) return;
+    $n = intval(GetKeyword_Bolster_Value($b) ?? 0);
+    if ($n <= 0) return;
+    $bCard = strval($b->CardID ?? ''); $eCard = strval($e->CardID ?? '');
+    SWUDefeatUnit(intval($player), $bMz);                        // a real defeat: its When Defeated abilities fire
+    if (SWUFindMzByUID($bUID) !== null) return;                  // "if you do": the defeat did not happen → no tokens
+    $eMz = SWUFindMzByUID($eUID);                                // the arena compacted — re-find the new unit
+    if ($eMz === null) return;
+    for ($i = 0; $i < $n; $i++) DoGiveExperienceToken(intval($player), $eMz);
+    if (function_exists('AddGameLogEntry')) {
+        AddGameLogEntry('BOLSTER', 'P' . intval($player) . "'s " . GameLogCardRef($bCard) . ' bolsters ' . GameLogCardRef($eCard) . ': +' . $n . ' Experience', 'ALL');
+    }
+};
+
 // CollectEntryTriggers — collect WhenPlayed, Shielded, and Ambush triggers when a unit enters play.
 // Uses FlushEntryTriggerBag (EffectStack path). Returns the flush count (0, 1, or 2+).
 // $isPlay distinguishes a genuine card play (the default) from a non-play entry such as a leader
@@ -12762,6 +12907,8 @@ function CollectEntryTriggers($activePlayer, $cardID, $mzID, $targetArena, bool 
     }
     // IC27_076 Clone Commander Cody — "When another friendly Republic unit enters play: give it an Experience token."
     if ($obj !== null && function_exists('_SWUIc27076OnUnitEntered')) _SWUIc27076OnUnitEntered($obj);
+    // BOLSTER (SKY) — every friendly Bolster unit gets an ordered trigger for the entering unit (see SWUCollectBolsterTriggers).
+    if ($obj !== null) SWUCollectBolsterTriggers($obj);
 
     // HMW_225 Boba Fett (Family Found) — "When a friendly unit with Ambush enters play (including this
     // one): Give it Raid 1 and Saboteur for this phase." Boba is UNIQUE, so at most one per player:
@@ -17881,6 +18028,7 @@ function SWUGetUpgradeValidTargets(int $player, string $cardID, $upgradeObj = nu
         case 'TS26_52': // Sith Traditions
         case 'TS26_63': // Rex's DC-17s
         case 'HMW_127': // Chewbacca's Bowcaster
+        case 'SKY_167': // The Skywalker Lightsaber
             // "Attach to a non-Vehicle unit." No "friendly" qualifier → any non-Vehicle unit, friendly OR
             // enemy, is a legal host (CR 2.e — a player may play an upgrade onto an enemy unit; if it grants
             // abilities, the attached unit's controller resolves them). Rebuild from all four arenas, then

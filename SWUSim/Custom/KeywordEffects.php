@@ -1605,6 +1605,15 @@ function GetConditionalKeyword_Raid_Value($obj) {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
+// BOLSTER  (value keyword — SKY). No conditional grants yet; the generated GetKeyword_Bolster_Value adds this to the printed
+// value + TurnEffect grants, so a future "gains Bolster N" card plugs in here or as a TurnEffect.
+// ═════════════════════════════════════════════════════════════════════════════
+
+function GetConditionalKeyword_Bolster_Value($obj) {
+    return 0;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
 // RESTORE  (value keyword)
 // ═════════════════════════════════════════════════════════════════════════════
 

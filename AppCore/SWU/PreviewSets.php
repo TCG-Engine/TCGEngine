@@ -7,5 +7,7 @@
 // pool. See docs/superpowers/specs/2026-07-29-swu-preview-format-design.md.
 // HMW left this list on 2026-09-16 (owner): released, legal in Premier and Eternal.
 // IC27 left it on 2026-11-21 (owner: "Preview season is over since IC27 was officially released") — nothing previews now.
+// SKY joined it on 2026-12-05 (owner): the next core set's preview window.
 return array(
+  'SKY',
 );

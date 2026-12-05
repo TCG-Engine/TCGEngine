@@ -1430,6 +1430,54 @@ function SWUBotLosingKillMzs(array $ctx, array $att): array {
     return $out;
 }
 
+// ── SKY mechanics (spec 2026-12-05, call 7) — default policy, no proposal flag; bot work is judged by running bot games (owner rule) ──
+// BOLSTER: "defeat this unit to give the new unit N Experience?" — yes when the Experience is worth more on the NEW unit than the Bolster
+// unit is worth alive. Each Experience is +1/+1; the Bolster unit's own value is read as it stands, except a unit that defeats ITSELF at the
+// regroup phase (SKY_212 Luke) is worth nothing past this round, so spending him is nearly free.
+function SWUBotRuleBolster(array $ctx): ?array {
+    if (($ctx['type'] ?? '') !== 'YESNO' || strncmp(strval($ctx['tooltip'] ?? ''), 'Bolster_', 8) !== 0) return null;
+    $p = explode('|', strval(($ctx['following'] ?? [])[0] ?? ''));
+    if ($p[0] !== 'SWU_BOLSTER_RESOLVE' || !isset($p[1], $p[2])) return null;
+    $bUID = intval($p[1]); $eUID = intval($p[2]);
+    $b = $e = null;
+    foreach (GetLiveSeatsArray() as $s) {
+        foreach (SWUBotUnits(intval($s)) as $v) {
+            if ($v['uid'] === $bUID) $b = $v;
+            if ($v['uid'] === $eUID) $e = $v;
+        }
+    }
+    if ($b === null || $e === null) return null;
+    $n = intval(GetKeyword_Bolster_Value($b['obj']) ?? 0);
+    if ($n <= 0) return null;
+    $after = array_merge($e, ['power' => $e['power'] + $n, 'attackPower' => $e['attackPower'] + $n, 'hp' => $e['hp'] + $n,
+        'remaining' => $e['remaining'] + $n, 'upgrades' => $e['upgrades'] + $n, 'upgradeValue' => $e['upgradeValue'] + $n]);
+    $gain = SWUBotUnitValue($after) - SWUBotUnitValue($e);
+    $cost = ($b['cardID'] === 'SKY_212') ? 0.0 : SWUBotUnitValue($b);
+    $want = $gain > $cost ? 'YES' : 'NO';
+    return _SWUBotFind($ctx, fn($a) => strval($a['cardID'] ?? '') === $want);
+}
+// INHERIT: always purge when the payoff has somewhere good to land, and purge the CHEAPEST eligible card that carries no play-from-discard
+// permission (a TPF/TPP modifier is a card the owner may still play). A payoff that defeats or damages needs an ENEMY unit to hit — with
+// none, the mandatory payoff would land on our own board, so decline.
+function SWUBotRuleInherit(array $ctx): ?array {
+    if (($ctx['type'] ?? '') !== 'MZMAYCHOOSE' || strncmp(strval($ctx['tooltip'] ?? ''), 'Inherit_', 8) !== 0) return null;
+    $p = explode('|', strval(($ctx['following'] ?? [])[0] ?? ''));
+    if ($p[0] !== 'SWU_INHERIT_PICK') return null;
+    $seat = intval($ctx['seat']);
+    if (in_array(strval($p[3] ?? ''), ['SKY_067#DEFEAT', 'SKY_167#DAMAGE'], true) && empty(SWUBotEnemyUnits($seat)))
+        return _SWUBotFind($ctx, fn($a) => strval($a['cardID'] ?? '') === 'PASS');
+    $discard = GetDiscard($seat);
+    $best = null; $bestCost = PHP_INT_MAX;
+    foreach ($ctx['actions'] as $a) {
+        if (!preg_match('/^myDiscard-(\d+)$/', strval($a['cardID'] ?? ''), $m)) continue;
+        $o = $discard[intval($m[1])] ?? null;
+        if ($o === null || !empty($o->removed) || trim(strval($o->Modifier ?? '')) !== '') continue;
+        $c = intval(CardCost(strval($o->CardID ?? '')));
+        if ($c < $bestCost) { $bestCost = $c; $best = $a; }
+    }
+    return $best;   // null (only permission cards offered, say) → the fallback chooses
+}
+
 function SWUBotRulesAfterFilter(): array {
     return [
         'initiative-for-lethal'    => 'SWUBotRuleInitiativeForLethal',
@@ -1452,6 +1500,8 @@ function SWUBotRulesAfterFilter(): array {
         'no-unused-attacks'        => 'SWUBotRuleNoUnusedAttacks',
         'nothing-left'             => 'SWUBotRuleNothingLeft',
         'decline-losing-ambush'    => 'SWUBotRuleDeclineLosingAmbush',
+        'bolster'                  => 'SWUBotRuleBolster',               // SKY — default policy (see the rule)
+        'inherit'                  => 'SWUBotRuleInherit',               // SKY — default policy (see the rule)
         'free-benefit'             => 'SWUBotRuleFreeBenefit',
         'exhaust-ready-enemies'    => 'SWUBotRuleExhaustReadyEnemies',
         'bank-credits'             => 'SWUBotRuleBankCredits',

@@ -129,7 +129,7 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
            free ratio: unbounded, a 4K board would blow the counters up to ~2.7x and they would
            swamp the art. Boards at or below the 80px reference are untouched (ratio <= 1). */
         --swu-counter-scale: min(1.80, calc(var(--swu-cardsize-n, 80) / 80));
-        /* Width the deck+discard pile rows occupy on the right (2 piles + gap +
+        /* Width the deck+discard+purged pile rows occupy on the right (3 piles + 2 gaps +
            breathing room). Hand panels stop before this so they never bleed
            under the piles. */
         /* Gap between the deck and discard piles. The deck is a Stacked zone whose offset layers deliberately
@@ -137,7 +137,7 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
            gap smaller than that put the deck's layers ON the discard (player report 2026-09-21: a 74-card
            Twin Suns deck spilled 17px into a 6px gap). */
         --swu-pile-gap:     18px;
-        --swu-pile-zone-w:  calc(var(--swu-pile-w) * 2 + var(--swu-pile-gap) + 14px);
+        --swu-pile-zone-w:  calc(var(--swu-pile-w) * 3 + var(--swu-pile-gap) * 2 + 14px);
 
         /* ── Game-log palette — ONE var per log type (single source of truth). ──
            Tune a type's color here; every .swu-log-<TYPE> rule below reads its var.
@@ -764,6 +764,7 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
        so hide the engine's black placeholder text. :not(:has(img)) spares real card piles. */
     #myDeck    > span:only-child:not([id]):not(:has(img)), #theirDeck    > span:only-child:not([id]):not(:has(img)),
     #myDiscard > span:only-child:not([id]):not(:has(img)), #theirDiscard > span:only-child:not([id]):not(:has(img)),
+    #myPurged  > span:only-child:not([id]):not(:has(img)), #theirPurged  > span:only-child:not([id]):not(:has(img)),
     #myHand    > span:only-child:not([id]):not(:has(img)), #theirHand    > span:only-child:not([id]):not(:has(img)),
     #myLeader  > span:only-child:not([id]):not(:has(img)), #theirLeader  > span:only-child:not([id]):not(:has(img)) { display: none; }
     #myGroundArena,   #theirGroundArena { justify-content: flex-start !important; }
@@ -894,7 +895,8 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
        the wrapper's default overflow-x:auto into a thin scrollbar. Let it overhang harmlessly
        (imperceptible) instead of scrolling — same treatment as the leader/base wrappers above. */
     #myDeckWrapper,    #theirDeckWrapper,
-    #myDiscardWrapper, #theirDiscardWrapper { overflow: visible !important; }
+    #myDiscardWrapper, #theirDiscardWrapper,
+    #myPurgedWrapper,  #theirPurgedWrapper  { overflow: visible !important; }
 
     /* Pile rows — right end of the hand strip */
     .swu-pile-row {
@@ -994,7 +996,8 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
        its frame visibly sat lower than the neighbouring card. The slot must never be taller than the
        frame it lives in, and .swu-pile already sets an explicit height, so it needs no floor of its
        own beyond matching. */
-    #myDeckSlot, #myDiscardSlot, #theirDeckSlot, #theirDiscardSlot {
+    #myDeckSlot, #myDiscardSlot, #theirDeckSlot, #theirDiscardSlot,
+    #myPurgedSlot, #theirPurgedSlot {
         min-height: var(--swu-pile-h);
     }
 
@@ -2115,6 +2118,10 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
         <div class="swu-pile-label">Discard</div>
         <div id="theirDiscardSlot"></div>
     </div>
+    <div class="swu-pile">
+        <div class="swu-pile-label">Purged</div>
+        <div id="theirPurgedSlot"></div>
+    </div>
 </div>
 <div id="myPileRow" class="swu-pile-row">
     <div class="swu-pile">
@@ -2124,6 +2131,10 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
     <div class="swu-pile">
         <div class="swu-pile-label">Discard</div>
         <div id="myDiscardSlot"></div>
+    </div>
+    <div class="swu-pile">
+        <div class="swu-pile-label">Purged</div>
+        <div id="myPurgedSlot"></div>
     </div>
 </div>
 
