@@ -35,9 +35,9 @@
     'fonts'   => ['Barlow', 'Teko', 'Archivo'],
   ],
   'nav' => [
-    // Previews hidden while no set is previewing (IC27 went official 2026-11-07). Previews.php still works by direct URL;
-    // restore this entry when the next set's previews start.
-    // ['label'=>'Previews','href'=>'/TCGEngine/SharedUI/Sites/SWUSim/Previews.php'],
+    // Hidden 2026-11-08 once IC27 went official (no set was previewing); restored 2026-12-05 for the SKY previews.
+    // Comment this out again when the previewing set goes official — Previews.php keeps working by direct URL.
+    ['label'=>'Previews','href'=>'/TCGEngine/SharedUI/Sites/SWUSim/Previews.php'],
     ['label'=>'Support','href'=>'https://www.patreon.com/c/ninintcg','target'=>'_blank'],
     ['label'=>'Profile','href'=>'/TCGEngine/SharedUI/Sites/SWUSim/Profile.php','visibility'=>'loggedIn'],
     ['label'=>'Log Out','href'=>'/TCGEngine/AccountFiles/LogoutUser.php','visibility'=>'loggedIn'],
