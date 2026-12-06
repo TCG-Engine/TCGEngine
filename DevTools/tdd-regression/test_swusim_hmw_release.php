@@ -1,6 +1,6 @@
 <?php
 // HMW released (owner, 2026-09-16): legal in Premier / Eternal (and so Padawan / Twin Suns, which build on the Eternal
-// list); the preview window is IC27 only. docs/superpowers/specs/2026-09-16-swusim-public-queues-design.md §1.
+// list). (It was written when the preview window was IC27 only; the window has since moved on — see the amendments below.) docs/superpowers/specs/2026-09-16-swusim-public-queues-design.md §1.
 //   docker exec -w /var/www/html/TCGEngine otmtcge-swusim-web-server-1 php -d xdebug.mode=off DevTools/tdd-regression/test_swusim_hmw_release.php
 chdir(dirname(__DIR__, 2));
 require_once './SWUSim/Custom/DeckImport.php';   // Formats + DeckValidation + dictionaries + SWUResolveToImplementedPrint
@@ -8,21 +8,21 @@ require_once './SWUSim/Custom/DeckImport.php';   // Formats + DeckValidation + d
 $checks = [];
 foreach (['premier', 'eternal', 'padawan', 'twinsuns', 'teamsuns'] as $f) {
     $checks["$f includes HMW"] = in_array('HMW', SWUFormatLegalSets($f), true);
-    // Amended 2026-11-21: IC27 released into Premier / Eternal (owner), so every pool here carries it and none is a preview
-    // format. IC27's own release is pinned in test_swusim_ic27_release.php; this test keeps HMW's.
+    // Amended 2026-11-21: IC27 released into Premier / Eternal (owner), so every pool here carries it. IC27's own release is
+    // pinned in test_swusim_ic27_release.php; this test keeps HMW's.
     $checks["$f includes IC27 (released 2026-11-21)"] = in_array('IC27', SWUFormatLegalSets($f), true);
+    // Amended 2026-12-05: HMW is a RELEASED set, so these pools stay non-preview whatever set is previewing (SKY since
+    // 2026-12-05 — it is in none of them; the window itself is pinned in test_swusim_sky_preview_window.php).
     $checks["$f is not a preview format"] = SWUFormatIsPreview($f) === false;
 }
-$preview = require './AppCore/SWU/PreviewSets.php';
-$checks['nothing previews (was exactly IC27 until 2026-11-21)'] = $preview === [];
-foreach (['preview' => 'premier', 'eternal-preview' => 'eternal', 'padawan-preview' => 'padawan'] as $pf => $bf) {
-    $checks["$pf adds nothing to $bf between windows"] = array_values(array_diff(SWUFormatLegalSets($pf), SWUFormatLegalSets($bf))) === [];
-    $checks["$pf is off between windows"] = SWUFormatIsPreview($pf) === false && empty(SWUGetFormat($pf)['enabled']);
-}
-// The Twin Suns / Team Suns preview formats: off, and their pool is now the base's own (owner, 2026-11-04).
-foreach (['twinsuns-preview' => 'twinsuns', 'teamsuns-preview' => 'teamsuns'] as $pf => $bf) {
-    $checks["$pf has the same pool as $bf"] = SWUFormatLegalSets($pf) === SWUFormatLegalSets($bf);
-    $checks["$pf is disabled"] = empty(SWUGetFormat($pf)['enabled']) && !array_key_exists($pf, SWUListFormats());
+// Every preview pool is its base's pool plus the previewing set(s): HMW (released) stays legal in each of them. This held
+// when nothing previewed (the pools were identical) and holds while SKY previews (the pools are wider).
+$previewing = (array)(require './AppCore/SWU/PreviewSets.php');
+foreach (['preview' => 'premier', 'eternal-preview' => 'eternal', 'padawan-preview' => 'padawan',
+          'twinsuns-preview' => 'twinsuns', 'teamsuns-preview' => 'teamsuns'] as $pf => $bf) {
+    $checks["$pf includes HMW"] = in_array('HMW', SWUFormatLegalSets($pf), true);
+    $checks["$pf adds only the previewing set(s) to $bf"] =
+        array_values(array_diff(SWUFormatLegalSets($pf), SWUFormatLegalSets($bf))) === array_values($previewing);
 }
 
 // A real Premier list with one HMW card swapped in: Premier-legal now. An IC27 card: preview formats and Open only.
@@ -58,7 +58,7 @@ $withHmw = $r['mainDeck']; $withHmw[0] = 'HMW_059';
 $checks['premier accepts an HMW card'] = SWUCheckFormat('premier', $r['leader'], $r['base'], $withHmw, []) === [];
 $withIc27 = $r['mainDeck']; $withIc27[0] = 'IC27_022';
 $checks['premier accepts an IC27 card (released 2026-11-21; was refused)'] = SWUCheckFormat('premier', $r['leader'], $r['base'], $withIc27, []) === [];
-$checks['preview accepts an IC27 card'] = SWUCheckFormat('preview', $r['leader'], $r['base'], $withIc27, []) === [];
+$checks['preview still accepts an IC27 card (released)'] = SWUCheckFormat('preview', $r['leader'], $r['base'], $withIc27, []) === [];
 $checks['open accepts an IC27 card'] = SWUCheckFormat('open', $r['leader'], $r['base'], $withIc27, []) === [];
 
 // Reprint aliasing is untouched: HMW reprints still load their implemented originals; HMW-only cards load as themselves.

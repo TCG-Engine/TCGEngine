@@ -1,7 +1,7 @@
 <?php
 // IC27 released (owner, 2026-11-21: "Preview season is over since IC27 was officially released"): legal in Premier / Eternal
-// and every pool built on them, nothing is previewing, and every preview pool is off — hidden from selectors and the setup
-// menu, still resolvable for anything in flight. The card data itself flipped to official on 2026-11-07.
+// and every pool built on them. The card data itself flipped to official on 2026-11-07. (The between-windows state — nothing
+// previewing, preview pools off — held until SKY's window opened on 2026-12-05; see the amendment below.)
 //   docker exec -w /var/www/html/TCGEngine otmtcge-swusim-web-server-1 php -d xdebug.mode=off DevTools/tdd-regression/test_swusim_ic27_release.php
 chdir(dirname(__DIR__, 2));
 require_once './SWUSim/Custom/DeckImport.php';   // Formats + DeckValidation + dictionaries + SWUResolveToImplementedPrint
@@ -13,22 +13,18 @@ foreach ($released as $f) {
     $checks["$f includes IC27"] = in_array('IC27', SWUFormatLegalSets($f), true);
     $checks["$f is not a preview format"] = SWUFormatIsPreview($f) === false;
 }
-$preview = require './AppCore/SWU/PreviewSets.php';
-$checks['nothing is previewing'] = $preview === [];
-$checks['menu labels carry no preview suffix'] = SWUPreviewSetSuffix() === '';
-
-$previewFormats = ['preview', 'eternal-preview', 'padawan-preview', 'twinsuns-preview', 'teamsuns-preview'];
-foreach ($previewFormats as $pf) {
-    $checks["$pf is disabled"] = empty(SWUGetFormat($pf)['enabled']);
-    $checks["$pf is hidden from format selectors"] = !array_key_exists($pf, SWUListFormats());
+// Amended 2026-12-05: IC27's release is what this test pins. The "nothing previews / every preview pool is off" state it
+// also pinned was a SNAPSHOT of the gap between windows (2026-11-21..12-05); SKY's window opened on 2026-12-05 and that state
+// is now pinned in test_swusim_sky_preview_window.php. IC27 itself is still not previewing, still not flagged, and still
+// legal in every preview pool (a released set stays legal when a later set previews).
+$preview = (array)(require './AppCore/SWU/PreviewSets.php');
+$checks['IC27 is no longer previewing'] = !in_array('IC27', $preview, true);
+foreach (['preview', 'eternal-preview', 'padawan-preview', 'twinsuns-preview', 'teamsuns-preview'] as $pf) {
     $checks["$pf still resolves for in-flight games"] = SWUGetFormat($pf) !== null;
-    $checks["$pf refuses the public queue"] = !SWUFormatAllowsPublicQueue($pf);
+    $checks["$pf keeps IC27 legal"] = in_array('IC27', SWUFormatLegalSets($pf), true);
 }
-// The setup menu offers no preview pool anywhere (Constructed / Arenabot / PvP / Twin Suns / Team Suns).
 $offered = [];
 foreach (SWUMenuTree() as $gt) foreach ($gt['options'] as $opt) foreach ($opt['pools'] as $p) $offered[] = $p['format'];
-$checks['the setup menu offers no preview pool: ' . implode(',', array_intersect($offered, $previewFormats))]
-    = array_intersect($offered, $previewFormats) === [];
 $checks['the setup menu still offers Premier and Eternal'] = in_array('premier', $offered, true) && in_array('eternal', $offered, true);
 
 // A real Premier list with one IC27 card swapped in: Premier-legal now (it was preview-only until today).

@@ -95,7 +95,8 @@ $checks['padawan keeps vulture exception'] = ($padawan['copyExceptions']['JTL_25
 $padawanPreview = SWUGetFormat('padawan-preview');
 $checks['padawan-preview resolves']  = $padawanPreview !== null;
 $checks['padawan-preview rarities']  = $padawanPreview['legalRarities'] === ['Common'];
-$checks['padawan-preview adds IC27'] = in_array('IC27', SWUFormatLegalSets('padawan-preview'), true);   // HMW released 2026-09-16
+$checks['padawan-preview keeps IC27 (released 2026-11-21)'] = in_array('IC27', SWUFormatLegalSets('padawan-preview'), true);
+$checks['padawan-preview adds the previewing set(s)'] = empty(array_diff($previewingNow, SWUFormatLegalSets('padawan-preview')));
 $checks['padawan-preview keeps eternal'] =
     empty(array_diff(SWUFormatLegalSets('eternal'), SWUFormatLegalSets('padawan-preview')));
 
@@ -123,12 +124,12 @@ $previewBases = [
     'twinsuns-preview' => 'twinsuns',
     'teamsuns-preview' => 'teamsuns',   // owner, 2026-09-16: Team Suns offers Standard and Preview
 ];
-// Base formats that DELIBERATELY carry the preview set in their own pool (owner, 2026-11-04: "add IC27 to the Twin Suns
-// standard pool … turn off the Twin Suns preview pool"; Team Suns the same). They are preview by pool, so the "base is
-// NOT preview" check and the coverage check below exempt them BY NAME — anything else that starts carrying a preview set
-// still fails. Their preview formats stay defined (in-flight rooms resolve) but are disabled.
-// Dualing Suns (owner, 2026-11-12) plays the Twin Suns standard pool, so it carries the preview set too; it has no preview twin.
-$previewCarryingBases = ['twinsuns', 'teamsuns', 'dualingsuns'];
+// Base formats that DELIBERATELY carry the preview set in their own pool. EMPTY for SKY (owner, 2026-12-05: "twinsuns /
+// teamsuns / dualingsuns do not carry the preview set"; their *-preview twins are where SKY is played). It was
+// ['twinsuns', 'teamsuns', 'dualingsuns'] for IC27 (owner, 2026-11-04) — a one-off, not a standing rule. The mechanism stays: a
+// base listed here is preview by pool, so the "base is NOT preview" check and the coverage check below exempt it BY NAME and
+// its preview twin is expected to be disabled; anything else that starts carrying a preview set still fails.
+$previewCarryingBases = [];
 // Keys that define HOW the format plays. legalSets is deliberately excluded — it is the entire
 // difference. displayName/enabled are presentation. Everything else must match the base exactly,
 // INCLUDING when both are absent, which is why ?? null is compared rather than isset() tested.
@@ -152,12 +153,15 @@ foreach ($previewBases as $pf => $bf) {
     // The point of existing: the preview pool must add the preview sets on top of the base's pool.
     $checks["$pf pool is a superset of $bf"] =
         empty(array_diff(SWUFormatLegalSets($bf), SWUFormatLegalSets($pf)));
-    // Between preview windows (owner, 2026-11-21: IC27 released) nothing is flagged preview and every preview pool is off.
+    // Between preview windows (e.g. 2026-11-21..12-05, after IC27 released) nothing is flagged preview and every preview pool
+    // is off; while a set previews (SKY since 2026-12-05) every preview pool is flagged, enabled and listed.
+    // The current window's full state is pinned in test_swusim_sky_preview_window.php.
     if (empty($previewingNow)) {
         $checks["$pf is off between preview windows"] = SWUFormatIsPreview($pf) === false && empty($P['enabled'])
             && !array_key_exists($pf, SWUListFormats());
     } else {
-        $checks["$pf is flagged preview"] = SWUFormatIsPreview($pf) === true;
+        $checks["$pf is flagged preview"] = SWUFormatIsPreview($pf) === true
+            && !empty($P['enabled']) && array_key_exists($pf, SWUListFormats());
     }
     if (in_array($bf, $previewCarryingBases, true)) {
         $checks["$bf carries the preview pool itself"] = SWUFormatIsPreview($bf) === !empty($previewingNow)

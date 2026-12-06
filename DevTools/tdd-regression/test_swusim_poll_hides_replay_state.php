@@ -49,8 +49,13 @@ $dl = json_decode(swuchat_http('APIs/MatchReplay.php?' . http_build_query([
   'action' => 'download', 'folderPath' => 'SWUSim', 'gameName' => $gn, 'playerID' => '2', 'authKey' => 'testschema',
 ])), true);
 $replay = $dl['replay'] ?? [];
-$check(($dl['success'] ?? false) === true && str_contains(strval($replay['initialGamestate'] ?? ''), "\n") && count($replay['actions'] ?? []) >= 2,
-  'after the game ends, Save Replay downloads the full initial gamestate and the recorded actions (' . count($replay['actions'] ?? []) . ')');
+// SWUSim SEALS replays (Core/MatchReplay.php, MatchReplayShouldSeal): a seated player's download is a record sealed to their seat and
+// NEVER the plain payload — so the hidden-information point still holds for the saved file too (it carries no readable
+// initialGamestate / actions). Until the sealing landed this asserted the plain payload; the CONTENT is proven below instead, by
+// importing the sealed download into a playback game and stepping it (the import opens the seal server-side).
+$check(($dl['success'] ?? false) === true && strval($replay['rootName'] ?? '') === 'SWUSim'
+    && !isset($replay['initialGamestate']) && !isset($replay['actions']),
+  'after the game ends, Save Replay downloads a SEALED record (rootName SWUSim, no plain initialGamestate / actions) — keys: ' . implode(',', array_keys((array)$replay)));
 
 $ch = curl_init(SWUCHAT_BASE . 'APIs/MatchReplay.php?action=import');
 curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_POST => true,
