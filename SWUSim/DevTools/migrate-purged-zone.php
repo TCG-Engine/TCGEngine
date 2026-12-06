@@ -24,7 +24,11 @@
 //   php SWUSim/DevTools/migrate-purged-zone.php                       # dry run over SWUSim/Games
 //   php SWUSim/DevTools/migrate-purged-zone.php --game=1234567        # one game
 //   php SWUSim/DevTools/migrate-purged-zone.php --apply               # migrate every recognised old game
+//   php SWUSim/DevTools/migrate-purged-zone.php --max-age-days=30    # only games whose Gamestate.txt changed in the last 30 days
 //   flags: --games-dir=DIR (default <repo>/SWUSim/Games)  --quiet (summary + problems only)  --apply
+//          --max-age-days=N  skip (without even reading) a game not modified in N days — an old finished game is an archive, and every
+//                            migrated game keeps a full-size Gamestate.txt.pre-purged backup beside it (mind the disk: the dry run
+//                            reports the total size of what it would migrate).
 // Exit code: 0 = nothing wrong (dry run: nothing to do OR candidates listed), 1 = an unrecognized game or a write failure.
 //
 // PRODUCTION. The engine keeps each game's record in APCu for 1 hour (SIM_GAME_RECORD_CACHE_TTL) and rewrites the file on every
@@ -80,7 +84,8 @@ function purgedMigClassify(string $text): string {
     [$lines, $eff] = purgedMigSplit($text);
     $old = purgedMigWalk($lines, $eff, PURGED_MIG_OLD_GROUPS) !== null;
     $new = purgedMigWalk($lines, $eff, PURGED_MIG_NEW_GROUPS) !== null;
-    return $old ? 'old' : 'unrecognized';
+    if ($old && $new) return 'ambiguous';
+    return $old ? 'old' : ($new ? 'new' : 'unrecognized');
 }
 
 // ── Undo snapshots ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -172,24 +177,28 @@ function purgedMigMigrate(string $text): ?array {
 
 // ── CLI ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 function purgedMigMain(array $argv): int {
-    $opts = ['apply' => false, 'quiet' => false, 'game' => '', 'dir' => dirname(__DIR__) . '/Games'];
+    $opts = ['apply' => false, 'quiet' => false, 'game' => '', 'dir' => dirname(__DIR__) . '/Games', 'maxAge' => 0];
     foreach (array_slice($argv, 1) as $a) {
         if ($a === '--apply') $opts['apply'] = true;
         elseif ($a === '--quiet') $opts['quiet'] = true;
         elseif (strpos($a, '--game=') === 0) $opts['game'] = substr($a, 7);
         elseif (strpos($a, '--games-dir=') === 0) $opts['dir'] = rtrim(substr($a, 12), '/');
+        elseif (strpos($a, '--max-age-days=') === 0) $opts['maxAge'] = max(0, intval(substr($a, 15)));
         else { fwrite(STDERR, "unknown argument: $a\n"); return 1; }
     }
     $names = $opts['game'] !== '' ? [$opts['game']] : (is_dir($opts['dir']) ? array_values(array_diff(scandir($opts['dir']), ['.', '..'])) : []);
-    $counts = ['old' => 0, 'new' => 0, 'unrecognized' => 0, 'ambiguous' => 0, 'migrated' => 0, 'failed' => 0, 'nofile' => 0];
+    $counts = ['old' => 0, 'new' => 0, 'unrecognized' => 0, 'ambiguous' => 0, 'migrated' => 0, 'failed' => 0, 'nofile' => 0, 'aged' => 0];
+    $oldBytes = 0; $cutoff = $opts['maxAge'] > 0 ? time() - $opts['maxAge'] * 86400 : 0;
     $problems = [];
     foreach ($names as $name) {
         if (!preg_match('/^[A-Za-z0-9_-]+$/', $name)) continue;
         $path = $opts['dir'] . "/$name/Gamestate.txt";
         if (!is_file($path)) { $counts['nofile']++; continue; }
+        if ($cutoff > 0 && ($mt = @filemtime($path)) !== false && $mt < $cutoff) { $counts['aged']++; continue; }   // not even read
         $text = (string)file_get_contents($path);
         $state = purgedMigClassify($text);
         $counts[$state]++;
+        if ($state === 'old') $oldBytes += strlen($text);
         if ($state === 'unrecognized' || $state === 'ambiguous') { $problems[] = "$name: $state"; }
         if ($state !== 'old') { if (!$opts['quiet'] && $state === 'new' && $opts['game'] !== '') echo "$name: already new\n"; continue; }
         $res = purgedMigMigrate($text);
@@ -210,7 +219,9 @@ function purgedMigMain(array $argv): int {
         if (!$opts['quiet']) echo "[ok] $desc\n";
     }
     echo ($opts['apply'] ? 'APPLIED' : 'DRY RUN') . " — games: old={$counts['old']} new={$counts['new']} unrecognized={$counts['unrecognized']} ambiguous={$counts['ambiguous']}"
-       . ($opts['apply'] ? " migrated={$counts['migrated']} failed={$counts['failed']}" : '') . " (no Gamestate.txt: {$counts['nofile']})\n";
+       . ($opts['apply'] ? " migrated={$counts['migrated']} failed={$counts['failed']}" : '') . " (no Gamestate.txt: {$counts['nofile']}"
+       . ($opts['maxAge'] > 0 ? ", older than {$opts['maxAge']}d and skipped: {$counts['aged']}" : '') . ")\n"
+       . "old games total " . round($oldBytes / 1048576, 1) . " MB" . ($opts['apply'] ? ' (each also kept as Gamestate.txt.pre-purged)' : " — a backup of the same size is written beside each on --apply") . "\n";
     foreach ($problems as $p) echo "  ! $p\n";
     if (!$opts['apply'] && $counts['old'] > 0) echo "Re-run with --apply to migrate the {$counts['old']} old game(s).\n";
     return ($counts['unrecognized'] + $counts['ambiguous'] + $counts['failed']) > 0 ? 1 : 0;

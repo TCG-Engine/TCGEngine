@@ -13,13 +13,14 @@ $customDQHandlers["ASH_139#0"] = function($player, $parts, $lastDecision) {
     if (SWUObjGone($dealer)) return;
     $pow = intval(ObjectCurrentPower($dealer));
     if ($pow <= 0) return;
-    $arena = strpos($lastDecision, 'SpaceArena') !== false ? 'SpaceArena' : 'GroundArena';
+    $arena = strpos($lastDecision, 'SpaceArena') !== false ? 'Space' : 'Ground';
+    // "any number of units in its arena" — EVERY unit in that arena on the whole table. ⚠ NOT my*+their*: in a team game `their*` is the
+    // OPPONENT fan-out and leaves a TEAMMATE's units in neither list (they could never be assigned damage). SWUAllUnits() starts from
+    // 'team', which degrades to 'my' outside a team game, so Premier is unchanged.
     $targets = [];
-    foreach (["my{$arena}", "their{$arena}"] as $z) {
-        foreach (ZoneSearch($z, AnyUnitFilter) as $mz) {
-            $o = GetZoneObject($mz);
-            if ($o !== null && empty($o->removed)) $targets[] = $mz;
-        }
+    foreach (SWUAllUnits(null, $arena) as $mz) {
+        $o = GetZoneObject($mz);
+        if ($o !== null && empty($o->removed)) $targets[] = $mz;
     }
     if (empty($targets)) return;
     // "THAT UNIT deals damage equal to its power" — the dealer is named, so it is the damage SOURCE

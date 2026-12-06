@@ -20,7 +20,7 @@ $openSets = SWUFormatLegalSets('open');
 $checks['open is a superset of eternal'] = empty(array_diff($eternalSets, $openSets));
 // Amended 2026-11-21 (owner: "Preview season is over since IC27 was officially released"): nothing previews between
 // windows, so the divergence is EMPTY — every preview set Open lists is one Eternal excludes, and today there are none.
-$previewingNow = (array)(require './AppCore/SWU/PreviewSets.php');
+$previewingNow = (array)(require __DIR__ . '/../../AppCore/SWU/PreviewSets.php');   // file-relative: this test is also run over HTTP, where the cwd is not the repo root
 $checks['open includes preview sets eternal excludes'] = empty(array_diff($previewingNow, $openSets))
                                                       && empty(array_intersect($previewingNow, $eternalSets));
 $checks['IC27 released: in open and eternal'] = in_array('IC27', $openSets, true) && in_array('IC27', $eternalSets, true);

@@ -60,3 +60,57 @@ P1GROUNDARENAUNIT:2:CARDID:ASH_112
 P1GROUNDARENAUNIT:2:DAMAGE:0
 P1SPACEARENAUNIT:0:CARDID:SOR_237
 P1SPACEARENAUNIT:0:DAMAGE:0
+
+
+---
+
+# TyYorrick_Accepted_OneQuestion_PlusOneToEachEnemy
+#// ASH_112 Luke — "deal 3 damage to each enemy unit" is a friendly ABILITY's damage, so HMW_185 Ty Yorrick ("If a friendly ability would deal damage, you may have that ability deal that much damage plus 1 instead") applies — ONE question for the whole
+#// instance, accepted → EACH enemy unit takes 4 (owner ruling 2026-10-07, the same as Turbolaser Salvo / SKY_154 Anakin). P1 controls SOR_095, SOR_095, Ty + Luke = 4; two 3/7 enemies each take 4 (not 3), after a single YES.
+## GIVEN
+CommonSetup: ggw/ggk/{myResources:6;handCardIds:ASH_112}
+WithP1GroundArena: [SOR_095:1:0 SOR_095:1:0 HMW_185:1:0]
+WithP2GroundArena: [SOR_046:1:0 SOR_046:1:0]
+P1OnlyActions: true
+## WHEN
+- P1>PlayHand:0
+- P1>AnswerDecision:YES
+## EXPECT
+P2GROUNDARENAUNIT:0:DAMAGE:4
+P2GROUNDARENAUNIT:1:DAMAGE:4
+P1NODECISION
+
+---
+
+# TyYorrick_Declined_DealsExactlyThree
+#// The pair of the section above: Ty declined → exactly 3 to each enemy unit.
+## GIVEN
+CommonSetup: ggw/ggk/{myResources:6;handCardIds:ASH_112}
+WithP1GroundArena: [SOR_095:1:0 SOR_095:1:0 HMW_185:1:0]
+WithP2GroundArena: [SOR_046:1:0 SOR_046:1:0]
+P1OnlyActions: true
+## WHEN
+- P1>PlayHand:0
+- P1>AnswerDecision:NO
+## EXPECT
+P2GROUNDARENAUNIT:0:DAMAGE:3
+P2GROUNDARENAUNIT:1:DAMAGE:3
+P1NODECISION
+
+
+---
+
+# Source_IsLukeHimself_VigilsByAnotherCardPlusOneApplies
+#// INTERACTION pin (not a pin of the source threading: a source-less hit also reads as "another card", so this passes either way — the source is threaded for CR 18.2b correctness and has no observable reader for Luke today). With Luke as the source, SEC_050 Vigil's text applies: "If damage would be dealt to THIS unit BY ANOTHER CARD, deal that much damage plus 1 instead" — Luke is another card, so Vigil takes 4 —
+#// and "if damage would be dealt to ANOTHER friendly unit, prevent 1 of that damage" — P2's SOR_046 (Vigil's friendly) takes 2.
+## GIVEN
+CommonSetup: ggw/ggk/{myResources:6;handCardIds:ASH_112}
+WithP1GroundArena: [SOR_095:1:0 SOR_095:1:0 SOR_063:1:0]
+WithP2GroundArena: [SEC_050:1:0 SOR_046:1:0]
+P1OnlyActions: true
+## WHEN
+- P1>PlayHand:0
+## EXPECT
+P2GROUNDARENAUNIT:0:CARDID:SEC_050
+P2GROUNDARENAUNIT:0:DAMAGE:4
+P2GROUNDARENAUNIT:1:DAMAGE:2

@@ -157,10 +157,28 @@ $checks['apply: no tmp files left'] = glob("$dir/G1/*.tmp-*") === [];
 [$again] = $run(["--games-dir=$dir", '--apply']);
 $checks['second apply: finds nothing to migrate'] = strpos($again, 'old=0') !== false && strpos($again, 'migrated=0') !== false;
 $checks['second apply: the backup is not overwritten'] = file_get_contents("$dir/G1/Gamestate.txt.pre-purged") === $oldText;
+// A pre-existing backup is NEVER overwritten, even if the game is old again (e.g. restored): put an OLD game back with a different
+// stale backup beside it and apply — the backup must survive byte-for-byte.
+file_put_contents("$dir/G1/Gamestate.txt", $oldText);
+file_put_contents("$dir/G1/Gamestate.txt.pre-purged", "ORIGINAL-BACKUP-MUST-SURVIVE");
+$run(["--games-dir=$dir", '--game=G1', '--apply']);
+$checks['a pre-existing backup is not overwritten when an old game is migrated again'] =
+    file_get_contents("$dir/G1/Gamestate.txt.pre-purged") === "ORIGINAL-BACKUP-MUST-SURVIVE" && file_get_contents("$dir/G1/Gamestate.txt") === $newText;
+// --max-age-days: an old game not modified for longer than the window is skipped UNREAD (left old, no backup), a recent one is migrated.
+@mkdir("$dir/G4", 0777, true); @mkdir("$dir/G5", 0777, true);
+file_put_contents("$dir/G4/Gamestate.txt", $oldText); touch("$dir/G4/Gamestate.txt", time() - 90 * 86400);   // ancient
+file_put_contents("$dir/G5/Gamestate.txt", $oldText);                                                          // recent
+[$aged] = $run(["--games-dir=$dir", '--max-age-days=30']);
+$checks['max-age dry run: the ancient old game is skipped, the recent one counted'] = strpos($aged, 'old=1') !== false && strpos($aged, 'skipped: 1') !== false;
+$checks['max-age dry run: reports the size of what it would migrate'] = preg_match('/old games total \d+(\.\d+)? MB/', $aged) === 1;
+$run(["--games-dir=$dir", '--max-age-days=30', '--apply']);
+$checks['max-age apply: the recent old game is migrated'] = file_get_contents("$dir/G5/Gamestate.txt") === $newText && is_file("$dir/G5/Gamestate.txt.pre-purged");
+$checks['max-age apply: the ancient old game is untouched (no backup)'] = file_get_contents("$dir/G4/Gamestate.txt") === $oldText && !is_file("$dir/G4/Gamestate.txt.pre-purged");
+$checks['max-age apply: the ancient game keeps its old mtime'] = filemtime("$dir/G4/Gamestate.txt") < time() - 80 * 86400;
 [$one] = $run(["--games-dir=$dir", '--game=G2']);
 $checks['--game=NAME limits the run'] = strpos($one, 'old=0 new=1') !== false;
 array_map('unlink', array_merge(glob("$dir/*/*"), []));
-foreach (['G1', 'G2', 'G3'] as $g) @rmdir("$dir/$g"); @rmdir($dir);
+foreach (['G1', 'G2', 'G3', 'G4', 'G5'] as $g) @rmdir("$dir/$g"); @rmdir($dir);
 
 $bad = array_keys(array_filter($checks, fn($v) => $v !== true));
 echo empty($bad) ? 'PASS (' . count($checks) . " checks)\n" : 'FAIL: ' . implode(' | ', $bad) . "\n";
