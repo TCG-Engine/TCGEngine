@@ -578,7 +578,7 @@ When the regroup phase starts: Defeat this unit.',
       1 => 'Armor',
     ),
     'text' => 'Attach to a non-Vehicle unit.
-Action: Play this upgrade from your discard pile (paying its cost)on the unit named Kylo Ren.',
+Action: Play this upgrade from your discard pile (paying its cost) on a unit named Kylo Ren.',
     'epicAction' => '',
     'deployText' => '',
     'unique' => true,

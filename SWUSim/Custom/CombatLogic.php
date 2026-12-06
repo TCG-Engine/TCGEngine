@@ -3487,6 +3487,11 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
         $defendPower += _SWUWhileDefendingPowerBonus($target);
         // IC27_126 Saw Gerrera's double — multiplicative, so after the "-N for this attack" and the defending bonus.
         $defendPower *= _SWUPowerMultiplier($target);
+        // SKY_053 Kylo Ren's Lightsaber — the host chose "deal combat damage equal to its remaining HP INSTEAD of its power": the
+        // power (with its while-defending bonuses, debuffs and doubling) is replaced outright. The "can't deal combat damage"
+        // zeroings below still apply to whatever it deals.
+        $sky053Counter = _SWUSky053Counter($target);
+        if ($sky053Counter !== null) $defendPower = $sky053Counter;
         // "Can't deal combat damage this phase" (LAW_130) on the defender → it deals no counter-damage.
         if (is_array($target->TurnEffects ?? null) && in_array('NO_COMBAT_DAMAGE', $target->TurnEffects, true)) {
             $defendPower = 0;
@@ -3524,6 +3529,8 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
                 $combatCtx['defenderDmgAmt'] = $tgtDmg;          // SEC_002 "deal that much"
             }
             $defenderRemainingHP = intval(ObjectCurrentHP($target)) - intval($target->Damage);
+            // SKY_053: "remaining HP" is read when the counter-damage is DEALT — after this first strike has landed.
+            if ($defenderRemainingHP > 0 && $defendPower > 0 && $sky053Counter !== null) $defendPower = $defenderRemainingHP;
             if ($defenderRemainingHP > 0) {
                 // Defender survived — take counter-damage normally (unless prevented this attack).
                 if (_SWUMaybeRedirectAttackerDamage($attackerMzID, $redirectMz, $defendPower, intval($player))) {
@@ -4106,6 +4113,8 @@ function SWUGetValidAttackTargets(int $opponent, $attackerObj, string $arenaName
     if ($attackerObj !== null && _SWUUnitHasUpgrade($attackerObj, 'SOR_072')) $noBases = true;
     // ASH_034 Wicket — "This unit can't attack bases."
     if ($attackerObj !== null && ($attackerObj->CardID ?? '') === 'ASH_034') $noBases = true;
+    // SKY_098 General Hux — "While an opponent controls a ground unit, this unit can't attack bases."
+    if ($attackerObj !== null && _SWUSky098CantAttackBases($attackerObj)) $noBases = true;
     // JTL_092 Scramble Fighters: tokens marked "can't attack bases for this phase".
     if ($attackerObj !== null && is_array($attackerObj->TurnEffects ?? null)
         && in_array('CANT_ATTACK_BASES', $attackerObj->TurnEffects)) $noBases = true;
@@ -4794,6 +4803,11 @@ function _SWUMaulDoubleCombat(int $player, string $attackerMzID, string $def1Mz,
 
     // Snapshot all powers BEFORE any damage (simultaneity).
     $P  = intval(ObjectCurrentPower($attacker));
+    // "Deals combat damage equal to its remaining HP instead of its power" (SWU_HP_AS_DAMAGE — LOF_206 Babu Frik, SKY_003 Kylo Ren):
+    // replaces the attacker's power outright, read now, before any damage (simultaneous). The single-defender path reads it in SWUCombatDamage.
+    if (is_array($attacker->TurnEffects ?? null) && in_array('SWU_HP_AS_DAMAGE', $attacker->TurnEffects, true)) {
+        $P = max(0, intval(ObjectCurrentHP($attacker)) - intval($attacker->Damage ?? 0));
+    }
     $D1 = $d1Gone ? 0 : intval(ObjectCurrentPower($def1)) + _SWUWhileDefendingPowerBonus($def1);
     $D2 = $d2Gone ? 0 : intval(ObjectCurrentPower($def2)) + _SWUWhileDefendingPowerBonus($def2);
     // SEC_139 Miraj Scintel — "While a friendly unit is attacking a DAMAGED unit, the attacker gains
@@ -4817,6 +4831,10 @@ function _SWUMaulDoubleCombat(int $player, string $attackerMzID, string $def1Mz,
     if (_SWULeaderDeployed(intval($attacker->Controller ?? $player), 'SOR_018')) $defDebuff += 1;
     if (($attacker->CardID ?? '') !== 'ASH_018' && _SWULeaderDeployed(intval($attacker->Controller ?? $player), 'ASH_018')) $defDebuff += 1;
     if ($defDebuff > 0) { $D1 = max(0, $D1 - $defDebuff); $D2 = max(0, $D2 - $defDebuff); }
+    // SKY_053 Kylo Ren's Lightsaber — a defender that chose it deals its remaining HP INSTEAD of its power (replaced outright,
+    // after the -X/-0 above; the "can't deal combat damage" zeroings below still apply). Simultaneous: read before any damage.
+    if (!$d1Gone && ($k1 = _SWUSky053Counter($def1)) !== null) $D1 = $k1;
+    if (!$d2Gone && ($k2 = _SWUSky053Counter($def2)) !== null) $D2 = $k2;
     // "Can't deal combat damage this phase" (LAW_130 Betrayed Trust) — zero the marked unit's outgoing
     // combat damage. On the attacker → 0 to each defender; on a defender → that defender deals no counter.
     // (Mirrors the single-defender path, which the 2-defender path previously skipped.)
@@ -5037,6 +5055,9 @@ function _SWUOfferCombatPreventions(int $activePlayer): bool {
     if (!SWUObjGone($a)) {
         if (($a->CardID ?? '') === 'SEC_101') SEC101PreventTrigger($activePlayer, $aMz);
         if (($a->CardID ?? '') !== 'ASH_062' && _SWUAsh062Provider($a) !== null) Ash062PreventTrigger($activePlayer, $aMz);
+        // SKY_003 Kylo Ren (deployed) — a friendly unit attacking: its team's Kylo controller may have it deal its remaining HP.
+        $sky003Seat = _SWUSky003Provider($a);
+        if ($sky003Seat > 0) Sky003AttackOffer($sky003Seat, intval($a->UniqueID ?? 0));
     }
     // Each defending unit, protected from the attacker's damage (in its controller's frame).
     $defs = array_values(array_filter(explode(',', GetSWUVar('SWU_CURRENT_DEFENDER_UIDS', '')), fn($x) => intval($x) > 0));
@@ -5053,6 +5074,7 @@ function _SWUOfferCombatPreventions(int $activePlayer): bool {
         if ($dMz === null) continue;
         if (($o->CardID ?? '') === 'SEC_101') SEC101PreventTrigger($ctrl, $dMz);
         if (($o->CardID ?? '') !== 'ASH_062' && _SWUAsh062Provider($o) !== null) Ash062PreventTrigger($ctrl, $dMz);
+        if (_SWUSky053Granted($o)) Sky053DefendOffer($ctrl, $dMz);   // SKY_053 Kylo Ren's Lightsaber
     }
     $playerID = $saved;
     return array_sum(_SWUPendingDecisionsBySeat()) > $before;
@@ -5100,6 +5122,56 @@ function SEC101PreventTrigger($player, $mzID): void {
     DecisionQueueController::AddDecision(intval($player), 'MZMAYCHOOSE', implode('&', $tg), 1,
         tooltip: 'Defeat_a_trait-sharing_friendly_to_prevent_combat_damage_to_Queen_Amidala?');
     DecisionQueueController::AddDecision(intval($player), 'CUSTOM', "AMIDALA_PREVENT_COMBAT|{$uid}", 1);
+    SetSWUVar('SWU_PENDING_DEF_REACTION', '1');
+}
+
+// SKY_053 Kylo Ren's Lightsaber — "Attached unit gains: 'While defending, you may have this unit deal combat damage equal
+// to its remaining HP instead of its power.'" A GRANTED ability, so a host that lost all abilities doesn't have it.
+function _SWUSky053Granted($unit): bool {
+    return $unit !== null && empty($unit->removed) && _SWUUnitHasUpgrade($unit, 'SKY_053') && !LostAbilities($unit);
+}
+// The counter-damage a defender deals under the saber, or null when it didn't choose it (no marker) / can't use it.
+// Remaining HP = current HP − damage NOW: the callers read this at the moment the combat damage is dealt, so a
+// first strike (LAW_219) that lands before the counter has already been counted.
+function _SWUSky053Counter($defender): ?int {
+    if ($defender === null || !is_array($defender->TurnEffects ?? null) || !in_array('SKY_053', $defender->TurnEffects, true)) return null;
+    if (!_SWUSky053Granted($defender)) return null;
+    return max(0, intval(ObjectCurrentHP($defender)) - intval($defender->Damage ?? 0));
+}
+// Offered ONCE per attack, at the same commit as the combat-damage prevention offers (after every On Attack / On Defense
+// trigger, before SWUCombatDamage) — to the defender's CONTROLLER ("you"). YES stamps the attack-duration marker the two
+// combat resolvers read (SWUCombatDamage, _SWUMaulDoubleCombat); the amount is NOT frozen here.
+function Sky053DefendOffer($player, $mzID): void {
+    global $playerID; $playerID = intval($player);
+    $u = GetZoneObject($mzID);
+    if (!_SWUSky053Granted($u)) return;
+    $uid = intval($u->UniqueID ?? 0);
+    DecisionQueueController::AddDecision(intval($player), 'YESNO', '-', 1,
+        tooltip: 'Deal_combat_damage_equal_to_remaining_HP_instead_of_power?');
+    DecisionQueueController::AddDecision(intval($player), 'CUSTOM', "SKY_053_DEFEND|{$uid}", 1);
+    SetSWUVar('SWU_PENDING_DEF_REACTION', '1');
+}
+
+// SKY_003 Kylo Ren (deployed) — "While a FRIENDLY unit is attacking, you may have it deal combat damage equal to its remaining HP
+// instead of its power." The seat that holds the passive for $attacker, or 0: a seat on the attacker's TEAM (Team Suns: a teammate's
+// unit is friendly) controlling an ability-ACTIVE deployed SKY_003. 0 when the attack already deals its HP (the front Action).
+function _SWUSky003Provider($attacker): int {
+    if ($attacker === null || !empty($attacker->removed)) return 0;
+    if (is_array($attacker->TurnEffects ?? null) && in_array('SWU_HP_AS_DAMAGE', $attacker->TurnEffects, true)) return 0;
+    $ctrl = intval($attacker->Controller ?? 0);
+    if ($ctrl <= 0) return 0;
+    foreach (GetLiveSeatsArray() as $seat) {
+        if (SWUTeamOf(intval($seat)) !== SWUTeamOf($ctrl)) continue;
+        if (_SWUCountActiveUnitsWithCardID(intval($seat), 'SKY_003') > 0) return intval($seat);
+    }
+    return 0;
+}
+// Offered ONCE per attack, at the combat commit, to the PASSIVE'S controller (not the attacker's). The attacker rides as a UniqueID.
+function Sky003AttackOffer(int $seat, int $attackerUID): void {
+    global $playerID; $playerID = $seat;
+    DecisionQueueController::AddDecision($seat, 'YESNO', '-', 1,
+        tooltip: 'Have_this_unit_deal_combat_damage_equal_to_its_remaining_HP_instead_of_its_power?');
+    DecisionQueueController::AddDecision($seat, 'CUSTOM', "SKY_003_ATTACK|{$attackerUID}", 1);
     SetSWUVar('SWU_PENDING_DEF_REACTION', '1');
 }
 

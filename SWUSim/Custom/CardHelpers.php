@@ -72,6 +72,37 @@ if (!function_exists('_SWUHasTokenUpgrade')) {
     }
 }
 
+// ─── SKY_098 General Hux (Malicious Compliance) ─────────────────────────────────────────────────────────────
+// "While you control a First Order leader" — a LEADER you control (the leader-zone entry exists whether it is
+// undeployed or deployed as a unit), by TRAIT. Self-only: a teammate's leader / an opponent's never counts.
+if (!function_exists('_SWUControlsFirstOrderLeader')) {
+    function _SWUControlsFirstOrderLeader(int $controller): bool {
+        if ($controller <= 0) return false;
+        foreach (GetLeader($controller) as $l) {
+            if (!empty($l->removed)) continue;
+            if (TraitContains($l, 'First Order')) return true;
+        }
+        return false;
+    }
+}
+// "While an opponent controls a ground unit, this unit can't attack bases" — EXISTENTIAL over every opponent
+// seat (one opponent's ground unit blocks every base, including an empty-board opponent's), a Team Suns
+// teammate is not an opponent, and a ground unit you control (even one you stole) never counts. A self ability,
+// so it ends with lost abilities. Read live from the board by the attack-target list.
+if (!function_exists('_SWUSky098CantAttackBases')) {
+    function _SWUSky098CantAttackBases($attacker): bool {
+        if ($attacker === null || _SWUStatIdentityCount($attacker, 'SKY_098') <= 0 || LostAbilities($attacker)) return false;
+        $ctrl = intval($attacker->Controller ?? 0);
+        if ($ctrl <= 0) return false;
+        foreach (OpponentsOf($ctrl) as $opp) {
+            foreach (GetGroundArena(intval($opp)) as $u) {
+                if (empty($u->removed)) return true;
+            }
+        }
+        return false;
+    }
+}
+
 if (!function_exists('SWUAllUnits')) {
     function SWUAllUnits(?string $of = null, ?string $arena = null, $filter = null): array {
         // $filter: a ZoneSearch card-type filter (AnyUnitFilter default, NonLeaderUnitFilter, …).
@@ -1286,6 +1317,11 @@ $customDQHandlers["SWU_INHERIT_PICK"] = function ($player, $parts, $lastDecision
     if (!preg_match('/^myDiscard-(\d+)$/', strval($lastDecision), $m)) return;
     $idx = intval($m[1]);
     if (!in_array("myDiscard-$idx", SWUInheritPool(intval($player), $trait, $excl), true)) return;
-    if (SWUPurgeFromDiscard(intval($player), $idx, "Inherit {$trait}") === null) return;
+    $inheritedID = SWUPurgeFromDiscard(intval($player), $idx, "Inherit {$trait}");
+    if ($inheritedID === null) return;
+    // The purged card's identity, for a payoff that USES the inherited card (SKY_014 Rey: "uses the abilities of the inherited
+    // card"). Set only around the inline payoff — every payoff that doesn't read it is unaffected.
+    $GLOBALS['gInheritedCardID'] = $inheritedID;
     if ($cont !== '' && isset($customDQHandlers[$cont])) $customDQHandlers[$cont](intval($player), array_slice($parts, 3), 'INHERITED');
+    $GLOBALS['gInheritedCardID'] = null;
 };

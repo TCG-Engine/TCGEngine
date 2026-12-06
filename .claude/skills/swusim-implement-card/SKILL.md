@@ -2324,6 +2324,24 @@ right place to hook, stop reading the call graph and instrument the moment the s
 Corollary, and the cheapest test in the toolkit: **make the function you believe is central THROW, and run
 the suite.** If nothing fails, it is not on the path you think it is.
 
+### ★★ SKY iterative preview run (2026-12-05) — 19 cards, one at a time: the SEAMS that already existed, and the probe traps
+
+**Reach for the existing seam before building one** (each of these was found by reading a precedent, and each saved a design):
+- **An optional choice made DURING combat** (defender's "you may deal HP instead of power", an attacker's "you may…") → `_SWUOfferCombatPreventions` (CombatLogic.php): the one commit point after every On Attack/On Defense trigger and before damage, offered to the right SEAT (defender's controller; or the leader's controller for a team's attacker). YES stamps an attack-duration TurnEffect the resolvers read. ⚠ **There are TWO combat resolvers** — `SWUCombatDamage` AND `_SWUMaulDoubleCombat` (TWI_135's two defenders). A new combat-time marker must be read in BOTH; `SWU_HP_AS_DAMAGE` was silently ignored by Maul until SKY_003.
+- **"The next <thing> you play costs N less" for a SPECIFIC card** → a `$oneShotPlayCharges` row with `flagFor` (per-card flag, see `_SWUChargeFlag` / `_SWUSky046Flag`); every reader of the table goes through `_SWUChargeFlag`. A flag, not a count, unless the text stacks.
+- **"Play this from your discard pile"** Actions → a LIVE grant in `SWUDiscardOwnGrants` (SHD_038 shape, `source === own CardID` → id `<CardID>.0`); a host restriction rides a global set only around `ActivateCard` in `SWUPlayFromDiscard`.
+- **"Use another card's abilities"** → `OnWhenPlayed($p,$cid,$hostMz)` (inline-safe, LOF_197 does it) and `SWUUseOnAttackAbility($p,$cid,$hostMz,true)` (the Enfys/Thrawn seam). Only cards that really HAVE the ability: an EVENT has no "When Played"; an UPGRADE's quoted On Attack is text it grants. `SWUQueueInherit`'s payoff now sees the purged card in `$GLOBALS['gInheritedCardID']`.
+- **Passives** (+N/+M, conditional keywords, "can't attack bases") are hooks in `ObjectCurrentPowerRaw` / `ObjectCurrentHP` / `HasConditionalKeyword_*` / `SWUGetValidAttackTargets` keyed on `_SWUStatIdentityCount($obj,'<ID>')`; no card file needed. A hook that a generic layer already covers (lost-abilities strips EVERY keyword in `_SWUKeywordSuppressedNow`) is a redundant guard — a surviving mutant means DELETE it, not pin it.
+
+**Harness facts that cost a red each:**
+- `AttackGroundArena:i:BASE` does NOT assert the base is legal: if it is not, the declared attack resolves on the lone legal target (or the pick is left pending). Prove "the base is not offered" with `:?` + `SELECTABLEEXACT` and ≥2 legal units.
+- A play that auto-picks its single legal host still leaves a `PASSPARAMETER` pending — answer it (`AnswerDecision:<host>`), as the Brutal Traditions tests do. Same for a lone dealer/target in a two-step pick: N+1 fixtures, or the section never reaches the pool.
+- A deployed leader lands in the arena AFTER its native units (idx 1 behind one unit). `P1OnlyActions` overrides `WithInitiativePlayer`. Team Suns / FFA opponents appear as `p2GroundArena-N` in pools. SOR_063 (Sentinel) restricts Darth Maul's two-defender pick to itself — use a non-Sentinel host.
+- A top-N search edge section must PICK the out-of-range card (`AnswerDecision:<id>`), not answer empty — an empty answer cannot see the card being in range, so "top 9" survived until it did.
+- A multiplicative/floored quantity needs a base ≥ discount+1: a cost-2 card cannot tell "2 less" from "3 less" (both floor at 0) — add a cost-4 section.
+
+**Mutation traps (new this run):** `'consume'=>'none'` is not a mode the table has (the spend still ran) — read what the code does with the value before mutating it. A mutant that is EQUIVALENT because of a structural rule (a prefix-match test where the only prefix-twin is a Vehicle the attach rule already excludes) is documented in the section comment, not chased. And **find a protection card by reading its TEXT**, not by a regex over the dictionary: SEC_061 Willrow Hood matched "can't be returned…" but protects his UPGRADE; the unit-level protection is JTL_103.
+
 ### Test file naming & layout — the `Title_Subtitle` standard (set 2026-07-15)
 
 **One file per card, named by the card's title, holding ALL that card's tests as sections.** Path: `SWUSim/Tests/Cases/{set}/{Name}.md`.

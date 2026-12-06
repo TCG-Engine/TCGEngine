@@ -16,19 +16,14 @@ Design + plan: `docs/superpowers/specs/2026-12-05-swusim-sky-purged-bolster-inhe
 | **Inherit \<trait\>** | `SWUQueueInherit()` / `SWUInheritPool()` / handler `SWU_INHERIT_PICK` in `CardHelpers.php` | Optional pick from your OWN discard by trait; payoff runs only after a card was purged. "Another" = pass the source's raw discard index. |
 | **Bolster N** | generated value keyword (`Data/ProcessKeywordsSWU.php`); `SWUCollectBolsterTriggers()` + `_SWUBolsterDispatch()` + `SWU_BOLSTER_RESOLVE` in `GameLogic.php` | A triggered ability ordered in the entry window. Doors: `CollectEntryTriggers` (play/deploy/Smuggle/freed captives), `_SWUCreateOneToken` (+ `_SWUTokenBatchBegin/End` — one instruction = one window), `DoRescueUnit`. NOT a Pilot (owner). Stacks additively like Raid. `'BOLSTER'` is in `$turnEffectRegistry` for a future grant. |
 
-## Cards done (5 + keyword/regroup bits)
+## Cards done (19 + keyword/regroup bits)
 
 SKY_212 Luke (See You Around, Kid) · SKY_067 Luke (Like My Father Before Me) · SKY_167 The Skywalker Lightsaber · SKY_215 Leia Organa ·
-SKY_044 Thrawn's Legionnaire. Tests: `Tests/Cases/{keywords/Bolster,keywords/Inherit,core/Purged}.md`, `Tests/Cases/sky/`.
+SKY_044 Thrawn's Legionnaire · SKY_049 Supporting UA-TT · SKY_058 Anakin (Small Fry) · SKY_165 Mace Windu · SKY_206 Aayla Secura (`SWU_SKY206_READY`, spent in `_SWUPlayedUnitEntry`) · SKY_139 Bash · SKY_154 Anakin (I'm Taking Him Now!) · SKY_149 Darth Vader (passives in `ObjectCurrentPowerRaw` + `HasConditionalKeyword_Saboteur`; no card file) · SKY_098 General Hux (HP in `ObjectCurrentHP`, Overwhelm in `HasConditionalKeyword_Overwhelm`, no-bases in `SWUGetValidAttackTargets` via `_SWUSky098CantAttackBases`; no card file) · SKY_210 Ezra Bridger (Follow the Light) · SKY_046 Albrekh (per-CARD charge: `$oneShotPlayCharges` rows now take an optional `flagFor`, see `_SWUChargeFlag` / `_SWUSky046Flag`) · SKY_053 Kylo Ren's Lightsaber (defender's "may" offered at the combat commit by `Sky053DefendOffer` inside `_SWUOfferCombatPreventions`; `SKY_053` marker read by `SWUCombatDamage` AND Maul's `_SWUMaulDoubleCombat`; attach rule in `SWUGetUpgradeValidTargets`) · SKY_250 Kylo Ren's Helmet (live discard grant in `SWUDiscardOwnGrants` via `_SWUSky250Hosts`; Kylo-only host pool via `gSky250Action` set by `SWUPlayFromDiscard`) · SKY_003 Kylo Ren leader (front Action = Mace-style attack with the `SWU_HP_AS_DAMAGE` marker; deployed passive offered to the TEAM's Kylo controller at the combat commit by `Sky003AttackOffer`; the marker is now read by Maul's resolver too) · SKY_014 Rey (front = Lando-shaped play + top-3 Jedi discard; deployed = `SWUQueueInherit` then the inherited card's abilities are USED with Rey as the unit: `OnWhenPlayed` for When Played, `SWUUseOnAttackAbility` for On Attack; the purged card reaches the payoff via `$GLOBALS['gInheritedCardID']`). Tests: `Tests/Cases/{keywords/Bolster,keywords/Inherit,core/Purged}.md`, `Tests/Cases/sky/`.
 Bot: default rules `bolster` / `inherit` in `Custom/BotRules.php`; smoke decks in `SWUSim/BotFixtures/sky-previews/`.
 
 ## Open
 
-- **SKY_014 Rey (leader)** — her deployed side "uses the When Played / On Attack abilities of the inherited card": running ANOTHER card's abilities as
-  her own. Not built; needs its own design. (Her front side has no Inherit.)
-- The other previews with no new mechanic (SKY_003 Kylo Ren leader, 046 Albrekh, 049 Supporting UA-TT, 053 Kylo Ren's Lightsaber, 058 Anakin,
-  098 Hux, 139 Bash, 149 Vader, 154 Anakin, 165 Mace, 206 Aayla, 210 Ezra, 250 Kylo Ren's Helmet) — normal `swusim-implement-card` work.
-  SKY_053 / SKY_250 print "Attach to a non-Vehicle unit": add them to the non-Vehicle group in `SWUGetUpgradeValidTargets` (as SKY_167 is).
 - **Bolster × the host's When Defeated (combat rescue):** the engine frees a captive AFTER the host's When Defeated batch is queued (CR: not in
   play at the moment of defeat), so a Bolster offer for a rescued captive resolves AFTER the host's When Defeated abilities, not interleaved.
 - No Purged representation in SWU-PGN (see above). A card that returns something FROM Purged would need `SWUPurgeFromDiscard`'s inverse.

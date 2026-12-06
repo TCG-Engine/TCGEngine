@@ -615,6 +615,20 @@ function ObjectCurrentPowerRaw($obj): int {
         if (count($aphraCosts) >= 5) $base += $__n * (3);
     }
 
+    // SKY_149 Darth Vader (Fueled By Hate): "This unit gets +2/+0 for each card named Anakin Skywalker in your
+    // discard pile." The CONTROLLER's pile (a stolen Vader reads the thief's), by TITLE only (CardTitle — any
+    // subtitle; "Anakin's Interceptor" etc. don't match), one +2 per CARD (two copies = +4). Self passive: gone
+    // with lost abilities. Read live on every call, so a card entering/leaving the discard moves it at once.
+    $__n = _SWUStatIdentityCount($obj, 'SKY_149');
+    if (!$lost && $__n > 0 && $controller > 0) {
+        $anakins = 0;
+        foreach (GetDiscard($controller) as $dc) {
+            if (!empty($dc->removed)) continue;
+            if ((string)CardTitle($dc->CardID ?? '') === 'Anakin Skywalker') $anakins++;
+        }
+        $base += $__n * 2 * $anakins;
+    }
+
     // SEC_212 Libertine: gets +1/+0 for each captured card it's guarding.
     $__n = _SWUStatIdentityCount($obj, 'SEC_212');
     if (!$lost && $__n > 0 && is_array($obj->Subcards ?? null)) {
@@ -1181,6 +1195,10 @@ function ObjectCurrentHP($obj) {
     $__n = _SWUStatIdentityCount($obj, 'JTL_247');
     if (!$lost && $__n > 0 && _SWUHasPilotOnIt($obj)) $base += $__n * (1);
 
+    // SKY_098 General Hux (Malicious Compliance) — "While you control a First Order leader, this unit gets +0/+2
+    // and gains Overwhelm." (+2 HP half; the keyword is in HasConditionalKeyword_Overwhelm.) Self passive.
+    $__n = _SWUStatIdentityCount($obj, 'SKY_098');
+    if (!$lost && $__n > 0 && $controller > 0 && _SWUControlsFirstOrderLeader($controller)) $base += $__n * 2;
     // SOR_082 Emperor's Royal Guard: +0/+1 while you control Emperor Palpatine — "(as a leader or
     // unit)". Matched by TITLE (the Qi'ra precedent), never by one printing's CardID: the leader can
     // be SOR_006 or ASH_015 (the leader-zone entry is present whether deployed or not), and the UNIT
@@ -1537,6 +1555,7 @@ $turnEffectRegistry = [
     'JTL_156' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Trench Run: On Attack discard 2 + self-damage'], // granted On-Attack this attack
     'LOF_205' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Force Speed: On Attack return defender\'s non-unique upgrades'], // LOF_205 granted On-Attack this attack
     'SWU_HP_AS_DAMAGE' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Deals damage = remaining HP this attack'],  // LOF_206 Battle Droid action
+    'SKY_053' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Defending: deals combat damage = remaining HP'],  // Kylo Ren's Lightsaber — set when its host's controller accepts
     'JTL_177' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Stay on Target: base damage → draw'],            // granted hit-trigger this attack
     'JTL_193' => ['kind' => 'MARKER', 'duration' => SWU_DUR_PHASE, 'label' => 'Damage to it prevented this attack'],           // I Have You Now — survives the mid-combat SWU_DUR_ATTACK sweep so it still covers a survivor-observer redirect (Tarfful/Jabba) that resolves after attack damage; explicitly cleared at the action boundary in SWUAfterAction (phase-expiry is only a fallback)
     'TWI_096' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Combat damage to it prevented this attack'],    // Aayla Secura (Coordinate)
@@ -3985,7 +4004,25 @@ $oneShotPlayCharges = [
     ['flag'=>'SWU_ASH237_DISCOUNT_NEXT',    'applies'=>fn($p,$o,$h)=>_SWUObjIsUnit($o) && HasTrait($o->CardID ?? '', 'Imperial'),          'amount'=>fn($p,$o)=>1, 'consume'=>'remove'],       // ASH_237 Mouse Droid
     ['flag'=>'SWU_IC27145_DISCOUNT_NEXT',   'card'=>true, 'applies'=>fn($p,$o,$h)=>true,                                                                 'amount'=>fn($p,$o)=>3 * GlobalEffectCount(intval($p), 'SWU_IC27145_DISCOUNT_NEXT'), 'consume'=>'clearPrefix'], // IC27_145 Poggle — "the next CARD" (any type); two charges armed before a play stack on that one card and are both spent (cf. TS26_35)
     ['flag'=>'SWU_IC27149_DISCOUNT_NEXT',   'card'=>true, 'applies'=>fn($p,$o,$h)=>true,                                                                 'amount'=>fn($p,$o)=>9 * GlobalEffectCount(intval($p), 'SWU_IC27149_DISCOUNT_NEXT'), 'consume'=>'clearPrefix'], // IC27_149 The Invisible Hand — "the next CARD" (any type); its When Played + When Defeated in one phase stack on that one card (cf. IC27_145)
+    ['flag'=>'SWU_SKY046_COPY_', 'flagFor'=>fn($p,$o)=>_SWUSky046Flag($o), 'applies'=>fn($p,$o,$h)=>true,
+     'amount'=>fn($p,$o)=>2 * GlobalEffectCount(intval($p), _SWUSky046Flag($o)), 'consume'=>'clearPrefix'],  // SKY_046 Albrekh — "the next COPY of that card you play this phase costs 2 less"; two charges for one card stack and are both spent
 ];
+
+// A row's EFFECTIVE flag for $obj. A row normally names one static flag; a row with 'flagFor' => fn($player,$obj)
+// names a flag PER CARD (SKY_046 Albrekh: "the next copy of THAT card" — one charge per card title). null/'' = the row
+// does not apply to this object. Every reader of the table goes through this, so peek and consume stay in step.
+function _SWUChargeFlag(array $chg, $player, $obj): string {
+    if (isset($chg['flagFor'])) return (string)($chg['flagFor']($player, $obj) ?? '');
+    return (string)$chg['flag'];
+}
+// SKY_046 Albrekh — the per-card charge flag: the card's own name (title + subtitle, so every printing of the same
+// card is "a copy"; a different card is not). The trailing '_' makes the flag a safe clear-prefix of itself.
+function _SWUSky046Flag($obj): string {
+    $cid = is_object($obj) ? (string)($obj->CardID ?? '') : (string)$obj;
+    if ($cid === '') return '';
+    $key = strtolower(preg_replace('/[^A-Za-z0-9]+/', '-', (string)CardTitle($cid) . '|' . (string)(CardSubtitle($cid) ?? '')));
+    return 'SWU_SKY046_COPY_' . $key . '_';
+}
 
 // Spend every one-shot play charge (from $oneShotPlayCharges) that applies to $obj. Called by the
 // normal-play commit (ActivateCard) and the Smuggle commit — both go through this ONE function, so the
@@ -3994,9 +4031,10 @@ function _SWUConsumeOneShotCharges($player, $obj, $host = null): void {
     global $oneShotPlayCharges;
     foreach ($oneShotPlayCharges as $chg) {
         $gate = $chg['consumeApplies'] ?? $chg['applies'];
-        if (GlobalEffectCount(intval($player), $chg['flag']) > 0 && $gate($player, $obj, $host)) {
-            if ($chg['consume'] === 'clearPrefix') SWUClearGlobalEffectsByPrefix(intval($player), $chg['flag']);
-            else                                   RemoveGlobalEffect(intval($player), $chg['flag']);
+        $flag = _SWUChargeFlag($chg, $player, $obj);
+        if ($flag !== '' && GlobalEffectCount(intval($player), $flag) > 0 && $gate($player, $obj, $host)) {
+            if ($chg['consume'] === 'clearPrefix') SWUClearGlobalEffectsByPrefix(intval($player), $flag);
+            else                                   RemoveGlobalEffect(intval($player), $flag);
         }
     }
 }
@@ -4022,9 +4060,10 @@ function _SWUConsumeUpgradePlayCharges(int $player, $obj, $host, bool $isPilot):
     foreach ($oneShotPlayCharges as $chg) {
         if (empty($chg['card'])) continue;
         $gate = $chg['consumeApplies'] ?? $chg['applies'];
-        if (GlobalEffectCount($player, $chg['flag']) > 0 && $gate($player, $obj, $host)) {
-            if ($chg['consume'] === 'clearPrefix') SWUClearGlobalEffectsByPrefix($player, $chg['flag']);
-            else                                   RemoveGlobalEffect($player, $chg['flag']);
+        $flag = _SWUChargeFlag($chg, $player, $obj);
+        if ($flag !== '' && GlobalEffectCount($player, $flag) > 0 && $gate($player, $obj, $host)) {
+            if ($chg['consume'] === 'clearPrefix') SWUClearGlobalEffectsByPrefix($player, $flag);
+            else                                   RemoveGlobalEffect($player, $flag);
         }
     }
 }
@@ -4236,7 +4275,8 @@ function _SWUPlayCostModifierDelta($player, $obj, $host = null, bool $includeUse
     // to the table (see $oneShotPlayCharges) — do NOT hand-edit cost math here or in ActivateCard.
     global $oneShotPlayCharges;
     foreach ($oneShotPlayCharges as $chg) {
-        if (GlobalEffectCount(intval($player), $chg['flag']) > 0 && $chg['applies']($player, $obj, $host)) {
+        $flag = _SWUChargeFlag($chg, $player, $obj);
+        if ($flag !== '' && GlobalEffectCount(intval($player), $flag) > 0 && $chg['applies']($player, $obj, $host)) {
             $delta -= intval($chg['amount']($player, $obj));
         }
     }
@@ -4375,7 +4415,8 @@ function SWUComputePilotCost($player, $obj, $host = null): int {
     // Poggle, SOR_056 Bendu, JTL_098 Snap, TWI_246 Tranquility); spent by _SWUConsumeUpgradePlayCharges.
     global $oneShotPlayCharges;
     foreach ($oneShotPlayCharges as $chg) {
-        if (!empty($chg['card']) && GlobalEffectCount(intval($player), $chg['flag']) > 0
+        $__flag = _SWUChargeFlag($chg, $player, $obj);
+        if (!empty($chg['card']) && $__flag !== '' && GlobalEffectCount(intval($player), $__flag) > 0
                 && $chg['applies']($player, $obj, $host)) {
             $discount += intval($chg['amount']($player, $obj));
         }
@@ -8670,6 +8711,8 @@ function _SWURegroupStartRest(): void {
         SWUClearGlobalEffectsByPrefix($p, 'SWU_SEC001_PLOT_DISCOUNT');     // SEC_001 Palpatine "next Plot play -3" charge
         SWUClearGlobalEffectsByPrefix($p, 'SWU_SEC002_USED');              // SEC_002 Jabba deployed "once each round"
         SWUClearGlobalEffectsByPrefix($p, 'SWU_ASH248_READY');             // ASH_248 Neel "next ≤1-power unit this phase enters ready"
+        SWUClearGlobalEffectsByPrefix($p, 'SWU_SKY206_READY');
+        SWUClearGlobalEffectsByPrefix($p, 'SWU_SKY046_COPY_');            // SKY_046 Albrekh "next copy this phase costs 2 less"             // SKY_206 Aayla Secura "next Jedi unit this phase enters ready"
         SWUClearGlobalEffectsByPrefix($p, 'SWU_LEADER_DEFEATED_PHASE');    // ASH_093 Captain Pellaeon "leader defeated this phase → Raid 3"
         SWUClearGlobalEffectsByPrefix($p, 'SWU_SEC067_USED_');      // SEC_067 "first damage each phase prevented" per-unit
         SWUClearGlobalEffectsByPrefix($p, 'SWU_SEC033');            // SEC_033 Sly Moore: enemy units -2/-0 vs bases this phase
@@ -18029,6 +18072,8 @@ function SWUGetUpgradeValidTargets(int $player, string $cardID, $upgradeObj = nu
         case 'TS26_63': // Rex's DC-17s
         case 'HMW_127': // Chewbacca's Bowcaster
         case 'SKY_167': // The Skywalker Lightsaber
+        case 'SKY_053': // Kylo Ren's Lightsaber (Watch Your Fingers)
+        case 'SKY_250': // Kylo Ren's Helmet (Reforged)
             // "Attach to a non-Vehicle unit." No "friendly" qualifier → any non-Vehicle unit, friendly OR
             // enemy, is a legal host (CR 2.e — a player may play an upgrade onto an enemy unit; if it grants
             // abilities, the attached unit's controller resolves them). Rebuild from all four arenas, then
@@ -18179,6 +18224,12 @@ function SWUGetUpgradeValidTargets(int $player, string $cardID, $upgradeObj = nu
         }));
     }
 
+    // SKY_250 Kylo Ren's Helmet — its Action plays it from your discard pile "on a unit named Kylo Ren": while THAT
+    // Action is the play (SWUPlayFromDiscard sets gSky250Action around its ActivateCall), the host pool narrows to
+    // units named Kylo Ren. The plain hand play keeps the printed "non-Vehicle unit" pool.
+    if ($cardID === 'SKY_250' && !empty($GLOBALS['gSky250Action'])) {
+        $all = array_values(array_filter($all, fn($mz) => SWUObjectTitle(GetZoneObject($mz)) === 'Kylo Ren'));
+    }
     return $all;
 }
 
@@ -22360,6 +22411,17 @@ function SWUDiscardAddGrant(object $entry, string $mod, string $source = ''): vo
 // ['mod', 'source', 'parsed']. The STACKING rule (owner, 2026-11-02): a free grant absorbs the card's OWN plain
 // "paying its cost" grant — Cobb Vanth's free play and Kylo's TIE Silencer's own play are the same play, and it's free.
 // Every other pair stays separate (a discount, two different free sources): the player picks.
+// SKY_250 — the units the Helmet's Action may attach to: a non-Vehicle unit NAMED "Kylo Ren" (exact title; a deployed
+// leader unit counts — SWUObjectTitle reads the unit side's title), either side. Computed with the Action's own pool
+// rule (gSky250Action) so the availability test and the pick can never disagree.
+function _SWUSky250Hosts(int $player): array {
+    $saved = $GLOBALS['gSky250Action'] ?? null;
+    $GLOBALS['gSky250Action'] = true;
+    $hosts = SWUGetUpgradeValidTargets($player, 'SKY_250');
+    $GLOBALS['gSky250Action'] = $saved;
+    return $hosts;
+}
+
 function SWUDiscardOwnGrants(int $player, object $entry): array {
     $cid = (string)($entry->CardID ?? '');
     $grants = [];
@@ -22371,6 +22433,12 @@ function SWUDiscardOwnGrants(int $player, object $entry): array {
     // pile (paying its cost)": true LATER than the discard, so computed live (SWU_ENEMY_DEFEATED, cleared at regroup).
     if ($cid === 'SHD_038' && SWUEnemyUnitsDefeatedThisPhase($player) > 0) {
         $grants[] = ['mod' => 'TPP', 'source' => 'SHD_038', 'parsed' => SWUParseDiscardModifier('TPP')];
+    }
+    // SKY_250 Kylo Ren's Helmet — "Action: Play this upgrade from your discard pile (paying its cost) on a unit named Kylo Ren."
+    // Live, like SHD_038: available while a (non-Vehicle) unit named Kylo Ren is in play on EITHER side — the text has no
+    // "friendly". At cost (TPP). The Kylo-only host pool is applied by SWUGetUpgradeValidTargets while this Action is the play.
+    if ($cid === 'SKY_250' && !empty(_SWUSky250Hosts($player))) {
+        $grants[] = ['mod' => 'TPP', 'source' => 'SKY_250', 'parsed' => SWUParseDiscardModifier('TPP')];
     }
     $hasFree = false;
     foreach ($grants as $g) if ($g['parsed']['kind'] === 'TPF') $hasFree = true;
@@ -22499,7 +22567,10 @@ function SWUPlayFromDiscard(int $player, int $discardIdx, string $abilityId = ''
     // and its ability never resolves.
     $isEvent = strpos(CardType($cardID), 'Event') !== false;
     if ($isEvent || strpos(CardType($cardID), 'Upgrade') !== false) {
+        // SKY_250: only the card's OWN Action is restricted to a unit named Kylo Ren (another card's permission to play it isn't).
+        $GLOBALS['gSky250Action'] = ($cardID === 'SKY_250' && (string)($pick['source'] ?? '') === 'SKY_250');
         ActivateCard($player, "myDiscard-{$actualIdx}", $modifier === 'TPF', $playDiscount);
+        $GLOBALS['gSky250Action'] = null;
         // Events: this input path does not auto-drain, so flush the queued block-1 effect decisions and
         // the FINISH_PLAY_CARD terminator inline (mirrors SWUPlayFromOpponentDiscard).
         if ($isEvent) (new DecisionQueueController())->ExecuteStaticMethods(intval($player), "-");
@@ -22621,6 +22692,16 @@ function _SWUPlayedUnitEntry(int $player, string $cardID, string $newCardMzID, i
     }
     // (LOF_005 Morgan's "next unit you play" charge is spent by _SWUConsumeOneShotCharges at the top of
     // ActivateCard — its consumeApplies gate spends it on any unit play, discount or not.)
+    // SKY_206 Aayla Secura — "the next Jedi unit you play this phase enters play ready." Spent by the first
+    // PLAYED Jedi unit on any route (this function runs for hand, own-discard and Smuggle plays) — the played
+    // card's own printed traits decide, so a non-Jedi play leaves the charge armed. Entering ready is a
+    // replacement of the entry state, not a ready action: written directly, so can't-ready / when-readies
+    // effects never see it (cf. $entryStatus at the other placement sites).
+    if (GlobalEffectCount($player, 'SWU_SKY206_READY') > 0 && HasTrait($cardID, 'Jedi')) {
+        RemoveGlobalEffect($player, 'SWU_SKY206_READY');
+        $entered = GetZoneObject($newCardMzID);
+        if ($entered !== null && empty($entered->removed)) $entered->Status = 1;
+    }
 
     AddGlobalEffects($player, 'SWU_PLAYED_UNIT_' . $uid);
     // Ordinal of units played this ROUND (HMW_145 Origin Tree Shyyyo's 1st/2nd/3rd ladder). Bumped

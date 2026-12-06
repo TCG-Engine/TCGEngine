@@ -835,6 +835,9 @@ function HasConditionalKeyword_Overwhelm($obj) {
     // Base-hosted and continuous: read live from the board, so it ends the moment the upgrade leaves.
     // "Friendly" is relative to the BASE's controller and spans the team (see the card file).
     if (function_exists('_SWUHmw112GrantsOverwhelm') && _SWUHmw112GrantsOverwhelm($obj)) return true;
+    // SKY_098 General Hux (Malicious Compliance) — "While you control a First Order leader, this unit … gains
+    // Overwhelm." (Lost abilities withhold every keyword upstream, in _SWUKeywordSuppressedNow.)
+    if (_SWUStatIdentityCount($obj, 'SKY_098') > 0 && _SWUControlsFirstOrderLeader(intval($obj->Controller ?? 0))) return true;
     // IC27_101 General Hux — "Each other friendly First Order unit … gains Overwhelm." Team-wide (card file).
     if (function_exists('_SWUIc27101Count') && _SWUIc27101Count($obj) > 0) return true;
     if (_SWUUnitHasActiveUpgrade($obj, 'TWI_119')) return true;   // TWI_119 Nameless Valor — "Attached unit gains Overwhelm."
@@ -921,6 +924,11 @@ function HasConditionalKeyword_Saboteur($obj) {
     // SHD_190 Zuckuss: each friendly unit named 4-LOM gains Saboteur.
     if (SWUObjectTitle($obj) === '4-LOM'
         && _SWUCountUnitsWithCardID(intval($obj->Controller ?? 0), 'SHD_190') > 0) return true;
+    // SKY_149 Darth Vader (Fueled By Hate) — "While this unit has 10 or more power, he gains Saboteur." Reads the
+    // unit's CURRENT power (the +2/+0 per Anakin, upgrades, auras — not attack-only bonuses). No lost-abilities
+    // test here on purpose: _SWUKeywordSuppressedNow (HasKeyword_Saboteur's first line) already withholds EVERY
+    // keyword from a unit that lost all abilities (pinned by DarthVader_FueledByHate.md::LostAbilities_PowerTen…).
+    if (_SWUStatIdentityCount($obj, 'SKY_149') > 0 && ObjectCurrentPower($obj) >= 10) return true;
     // ASH_030 Marrok — "While this unit is upgraded, he loses Sentinel and gains Saboteur."
     if (($obj->CardID ?? '') === 'ASH_030' && _SWUIsUpgraded($obj)) return true;
 
