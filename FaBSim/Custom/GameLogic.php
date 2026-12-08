@@ -275,6 +275,7 @@ function FaBResetWindowState(): array {
         if (is_array($history) && isset($history['DEBT_ATTACK']))
             $state['iar'][$iarTurn][$iarSeat]['DEBT_ATTACK'] = $history['DEBT_ATTACK'];
     if(!empty($previous['dtdPermissions'])&&is_array($previous['dtdPermissions']))$state['dtdPermissions']=$previous['dtdPermissions'];
+    if (!empty($previous['outInfiltrate'])) $state['outInfiltrate'] = $previous['outInfiltrate'];
     if (is_array($previous['monHatchetAttackHistory'] ?? null)
         && intval($previous['monHatchetAttackHistory']['turn'] ?? -1) === intval(GetTurnNumber()))
         $state['monHatchetAttackHistory'] = $previous['monHatchetAttackHistory'];
@@ -1130,7 +1131,7 @@ function DoPlayCard($player, $mzID) {
     // This direct play path does not invoke the ordinary Banish-to-Stack move hook.
     if ($fromZone === 'Banish') {
         $departureState = FaBGetState();
-        unset($departureState['dtdPermissions'][$uid]);
+        unset($departureState['dtdPermissions'][$uid], $departureState['outInfiltrate'][$uid]);
         FaBSetState($departureState);
     }
     $state['combatPlaySequence'] = intval($state['combatPlaySequence'] ?? 0) + 1;
@@ -1162,7 +1163,8 @@ function DoPlayCard($player, $mzID) {
     if(FaBMSTPrepareBoost($player,$stackObj))return true;
     if(FaBARCPrepareMissingBoost($player,$stackObj))return true;
     // Palantir's Cog-tap preparation is an activated-ability cost, not its attack cost.
-    if (($kind !== 'ATTACK' || (string)$stackObj->CardID !== 'palantir_aeronought_red')
+    // Rally's discard belongs to its defending activation, not its attack play.
+    if (!($kind === 'ATTACK' && in_array(FaBWTRBase($stackObj->CardID), ['palantir_aeronought', 'rally_the_rearguard'], true))
         && FaBRunSourceMacro('PrepareCard', $player, $stackObj->CardID, ['mzID'=>'Stack-'.intval($stackObj->mzIndex)]) > 0) return true;
     return FaBTryCompletePayment();
 }
@@ -2880,7 +2882,7 @@ function FaBPassPriority(int $player, bool $automatic = false): bool {
         $state['window'] = 'END_PHASE'; FaBSetState($state); SetPriorityPlayer($turnPlayer);
         FaBDTDEndActionPermissions($turnPlayer);
         if (FaBUPRBeginReadEnd($turnPlayer)) return true;
-        if (FaBMPGHeaveChoices($turnPlayer) !== '') {
+        if (FaBMPGHeaveChoices($turnPlayer) !== '' || FaBOUTEndTargets($turnPlayer) !== '') {
             FaBBeginAutomaticEnd($turnPlayer);
             FaBQueueIntimidateReturns();
             FaBDrainAutomaticBeginningEnd();
@@ -2888,7 +2890,17 @@ function FaBPassPriority(int $player, bool $automatic = false): bool {
         }
         FaBQueueIntimidateReturns(); return true;
     }
-    if ($state['window'] === 'END_PHASE') { FaBEndTurn(intval(GetTurnPlayer())); return true; }
+    if ($state['window'] === 'END_PHASE') {
+        $turnPlayer = intval(GetTurnPlayer());
+        // Saves from before beginning-of-end triggers moved ahead of arsenal.
+        if (empty($state['endingTurn']) && !FaBAutomaticBeginningEndActive() && FaBOUTEndTargets($turnPlayer) !== '') {
+            FaBBeginAutomaticEnd($turnPlayer);
+            FaBDrainAutomaticBeginningEnd();
+        } else {
+            FaBEndTurn($turnPlayer);
+        }
+        return true;
+    }
     SetPriorityPlayer(intval(GetTurnPlayer())); return true;
 }
 
@@ -2897,6 +2909,11 @@ function FaBPlayerHasPriorityAction(int $player): bool {
         if (!is_object($obj) || !empty($obj->removed)) continue;
         $mzID='p'.$player.$zone.'-'.$index;
         if (CanPlayCard($player,$mzID) || FaBWTRCanActivate($player,$mzID)) return true;
+    }
+    foreach (FaBOpponents($player) as $opponent) {
+        foreach (FaBChoiceRefs($opponent, 'Banish') as $ref) {
+            if (CanPlayCard($player, $ref)) return true;
+        }
     }
     return false;
 }
@@ -2916,6 +2933,9 @@ function FaBSelectionMetadata($obj): string {
     $index = intval($obj->mzIndex ?? -1);
     $actor=$obj->CardID==='great_library_of_solana'?intval(GetPriorityPlayer()):$owner;
     if($location==='Arsenal'&&FaBMPGCanStealPlay(intval(GetPriorityPlayer()),['object'=>$obj,'zone'=>$location,'player'=>$owner]))$actor=intval(GetPriorityPlayer());
+    if ($location === 'Banish' && FaBOUTCanPlayStolen(intval(GetPriorityPlayer()), ['object'=>$obj,'zone'=>$location,'player'=>$owner])) {
+        $actor = intval(GetPriorityPlayer());
+    }
     if ($owner < 1 || $index < 0 || $location === '' || intval(GetPriorityPlayer()) !== $actor) {
         return json_encode(['highlight' => false]);
     }
@@ -2979,7 +2999,16 @@ function FaBDrainAutomaticBeginningEnd(): bool {
    if(FaBHasPendingDecision()||FaBReactionResolutionIsPending())return true;
    $top=FaBStackTop();
    if(!$top){
-    if (FaBEVRQueueHeave(intval(GetTurnPlayer()))) return true;
+    $player = intval(GetTurnPlayer());
+    if (empty(FaBGetState()['automaticBeginningEnd']['outTriggersStarted'])) {
+        $s = FaBGetState();
+        $s['automaticBeginningEnd']['outTriggersStarted'] = true;
+        FaBSetState($s);
+        FaBOUTResolveBeginningEnd($player);
+        if (FaBHasPendingDecision() || intval(GetWinner()) !== 0) return true;
+        if (FaBStackTop() !== null) continue;
+    }
+    if (FaBEVRQueueHeave($player)) return true;
     $s=FaBGetState();$s['automaticBeginningEnd']['stage']='ARSENAL_READY';$s['window']='END_PHASE';FaBSetState($s);
     SetPriorityPlayer(intval(GetTurnPlayer()));SetConsecutivePasses(0);return true;
    }

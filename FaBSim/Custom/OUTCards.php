@@ -134,6 +134,18 @@ function FaBOUTEndTriggerChoiceForSave(array $queue, int $seat): array {
     return $queue;
 }
 function FaBOUTHasDiseases(int $p): bool {foreach(['bloodrot_pox','frailty','inertia'] as $id)if(FaBMONArena($p,$id))return true;return false;}
+function FaBOUTResolveBeginningEnd(int $player): void {
+    if (FaBOUTHasDiseases($player)) {
+        FaBRunSourceMacro('EndTurn', $player, 'bloodrot_pox', []);
+        return;
+    }
+    foreach (FaBChoiceRefs($player, 'Arena', ['base'=>'ponder']) as $ref) {
+        $token = FaBIdentityFromMZ($ref);
+        if ($token === null) continue;
+        FaBMONDestroy(intval($token['object']->UniqueID));
+        DoDrawCard($player, 1);
+    }
+}
 function FaBOUTPrevent(int $p,int $amount,string $type): int {
  $left=[];foreach(FaBWTREffects($p) as $e){$kind=$e['type']??'';if($amount>0&&(($kind==='OUT_BRUSH'&&$amount<=intval($e['amount']))||($kind==='OUT_PEACE'&&$type==='PHYSICAL'))){$amount=$kind==='OUT_BRUSH'?0:max(0,$amount-intval($e['amount']));}else $left[]=$e;}FaBWTRSetEffects($p,$left);return $amount;
 }

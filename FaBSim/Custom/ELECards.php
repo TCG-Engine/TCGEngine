@@ -10,11 +10,30 @@ function FaBELESelect(int $p,string $zone,string $elements='',string $kind='',in
     }));
 }
 function FaBELEFused(int $uid,string $element=''): bool {return $element===''?(bool)FaBARCCard($uid,'eleFused'):(bool)FaBARCCard($uid,'eleFuse'.$element);}
-/** Save only the offered own-Hand choices for the inspected Entwine Earth Prepare continuation. */
+/** Remap offered own-hand Fusion choices when the writer compacts the hand. */
 function FaBELEFusionChoicesForSave(array $zone,int $seat):array {
     if($seat<1||!FaBSeatIsLive($seat))return $zone;
     $pending=FaBGetState()['pendingPayment']??null;
-    if(!is_array($pending)||intval($pending['player']??0)!==$seat||($pending['kind']??'')!=='ATTACK')return $zone;
+    if(!is_array($pending)||intval($pending['player']??0)!==$seat)return $zone;
+    $preparedCard = (string)($pending['preparedEffectCardID'] ?? '');
+    if (in_array(FaBWTRBase($preparedCard), ['ice_storm', 'flake_out', 'dazzling_crescendo'], true)) {
+        $live = array_filter($zone, static fn($entry) => $entry !== null && !$entry->Removed());
+        [$index, $resumeIndex] = array_pad(array_keys($live), 2, null);
+        if ($index === null || $resumeIndex === null) return $zone;
+        $choice = $zone[$index];
+        $resume = $zone[$resumeIndex];
+        if (!in_array($choice->Type, ['MZCHOOSE', 'MZMAYCHOOSE'], true)
+            || !preg_match('/^Reveal_(Ice|Lightning)_to_fuse$/D', $choice->Tooltip, $matches)
+            || $resume->Type !== 'CUSTOM' || !str_starts_with($resume->Param, $preparedCard . ':0:PrepareCard-await|')) return $zone;
+        $handRefs = explode('&', FaBELESelect($seat, 'Hand', $matches[1]));
+        $param = FaBPreparedHandParamForSave($seat, $choice->Param, $handRefs);
+        if ($param !== null && $param !== $choice->Param) {
+            $zone[$index] = clone $choice;
+            $zone[$index]->Param = $param;
+        }
+        return $zone;
+    }
+    if (($pending['kind'] ?? '') !== 'ATTACK') return $zone;
     $uid=intval($pending['uid']??0);$source=FaBFindUID($uid);
     if($uid<1||$source===null||$source['zone']!=='Stack')return $zone;
     $o=$source['object'];$id=(string)($o->CardID??'');
@@ -58,19 +77,42 @@ function FaBELEFusionChoicesForSave(array $zone,int $seat):array {
 }
 
 
-/** Bounded caller migration onto the shared CR5.1.6/7 cost pipeline. */
 function FaBELEPreparedFusionElements(string $id): array {
-    if(in_array($id,['snap_shot_red','snap_shot_yellow','snap_shot_blue'],true))return ['Lightning'];
-    return in_array($id,['emerging_avalanche_red','emerging_avalanche_yellow','emerging_avalanche_blue'],true)?['Ice']:[];
+    return match (FaBWTRBase($id)) {
+        'snap_shot', 'dazzling_crescendo' => ['Lightning'],
+        'emerging_avalanche', 'flake_out' => ['Ice'],
+        'ice_storm' => ['Ice', 'Lightning'],
+        default => [],
+    };
 }
 function FaBELEPreparedFusionKind(string $id): string {
-    if(in_array($id,['snap_shot_red','snap_shot_yellow','snap_shot_blue'],true))return 'ATTACK';
-    return in_array($id,['emerging_avalanche_red','emerging_avalanche_yellow','emerging_avalanche_blue'],true)?'ACTION':'';
+    return FaBELEPreparedFusionElements($id) === [] ? '' : (FaBHasType($id, 'Attack') ? 'ATTACK' : 'ACTION');
+}
+
+/** Offer only reveals that leave enough resources to pay for the play. */
+function FaBELEFundingFusionRefs(int $player, string $element, int $firstUID = 0, string $nextElement = ''): string {
+    $pending = FaBGetState()['pendingPayment'] ?? null;
+    if (!is_array($pending) || intval($pending['player']) !== $player || FaBUPRBleak()) return '';
+    $refs = [];
+    foreach (explode('&', FaBELESelect($player, 'Hand', $element)) as $ref) {
+        $choice = FaBIdentityFromMZ($ref);
+        if ($choice === null) continue;
+        $uid = intval($choice['object']->UniqueID);
+        if (FaBAvailablePitch($player, intval($pending['uid']), [$firstUID, $uid]) < intval($pending['cost'])) continue;
+        if ($nextElement !== '' && FaBELEFundingFusionRefs($player, $nextElement, $uid) === '') continue;
+        $refs[] = $ref;
+    }
+    return implode('&', $refs);
 }
 function FaBELEFinishFusion(int $p,int $uid,array $refs,array $elements): void {
-    $pending=FaBGetState()['pendingPayment']??null;$f=FaBFindUID($uid);
+    foreach ($refs as &$ref) {
+        if (is_int($ref)) $ref = FaBFindUID($ref)['mzID'] ?? '';
+    }
+    unset($ref);
+    $pending=FaBGetState()['pendingPayment']??null;
     $scoped=is_array($pending)&&intval($pending['uid']??0)===$uid&&FaBELEPreparedFusionElements((string)($pending['preparedEffectCardID']??''))!==[];
-    if($scoped||($f&&FaBELEPreparedFusionElements((string)$f['object']->CardID)!==[])){
+    if($scoped){
+        if ($refs === []) $refs = array_fill(0, count($elements), 'PASS');
         FaBELEDeclarePreparedFusion($p,$uid,$refs,$elements);return;
     }
     FaBELEFinishFusionImmediate($p,$uid,$refs,$elements);
@@ -97,6 +139,8 @@ function FaBELEDeclarePreparedFusion(int $p,int $uid,array $refs,array $elements
         $elementUIDs[]=$id;
     }
     $uids=array_values(array_unique($uids));
+    if ($elements === ['Ice', 'Lightning'] && $uids !== [] && in_array(0, $elementUIDs, true))
+        return FaBPreparedEffectCostRollback($pending, 'Ice Storm requires both elements');
     if(FaBAvailablePitch($p,$uid,$uids)<max(0,intval($pending['cost'])))
         return FaBPreparedEffectCostRollback($pending,'reserved Fusion card leaves insufficient asset funding');
     $s['pendingPayment']['preparedEffectCost']=['type'=>'FUSION_REVEAL','uids'=>$uids,

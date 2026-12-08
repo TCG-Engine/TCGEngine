@@ -1057,6 +1057,12 @@ function FaBPrepareTipTargetCode(string $code,string $cardID): string {
 function FaBLocalRepairMacroAbilities(string $macro,array $abilities): array {
  $abilities=FaBLocalCreatorRepairAbilities($macro,$abilities);
  $abilities=FaBLocalLessonsRepairAbilities($macro,$abilities);
+ if ($macro === 'PrepareCard') {
+  foreach ($abilities as &$ability) {
+   $ability['ability_code'] = FaBPrepareReportFusionCode($ability['ability_code'], $ability['card_id']);
+  }
+  unset($ability);
+ }
  if($macro!=='Defended')return $abilities;
  $path=__DIR__.'/../../DevTools/FaB/sup_abilities.json';
  if(!is_file($path))throw new RuntimeException('Missing canonical local FaB repair source');
@@ -1076,6 +1082,25 @@ function FaBLocalRepairMacroAbilities(string $macro,array $abilities): array {
  }
  $abilities[]=['card_id'=>'unforgetting_unforgiving_red','macro_name'=>'Defended','ability_code'=>$code,'ability_type'=>'macro','is_implemented'=>1];
  return $abilities;
+}
+
+function FaBPrepareReportFusionCode(string $code, string $cardID): string {
+    if (!str_contains($code, 'FaBELEFinishFusion(')) return $code;
+    if ($cardID === 'ice_storm_red') {
+        // Preserve the await positions and locals used by saved decisions.
+        $code = str_replace("FaBELESelect(\$player, 'Hand', 'Ice')", "FaBELEFundingFusionRefs(\$player, 'Ice', 0, 'Lightning')", $code);
+        $code = str_replace("\$targets = FaBELESelect(\$player, 'Hand', 'Lightning')",
+            "\$targets = FaBELEFundingFusionRefs(\$player, 'Lightning', intval(\$fuseRefs[0] ?? 0))", $code);
+        $code = str_replace('$fuseRefs[] = $first;', '$fuseRefs[] = intval(FaBIdentityFromMZ($first)[\'object\']->UniqueID);', $code);
+        return str_replace(['MZMayChoose($targets, "Reveal_to_fuse")', 'MZChoose($targets, "Reveal_to_fuse")'],
+            ['MZMayChoose($targets, "Reveal_Ice_to_fuse")', 'MZChoose($targets, "Reveal_Lightning_to_fuse")'], $code);
+    }
+    $base = preg_replace('/_(red|yellow|blue)$/', '', $cardID);
+    return match ($base) {
+        'flake_out' => str_replace("FaBELESelect(\$player, 'Hand', 'Ice')", "FaBELEFundingFusionRefs(\$player, 'Ice')", $code),
+        'dazzling_crescendo' => str_replace("FaBELESelect(\$player, 'Hand', 'Lightning')", "FaBELEFundingFusionRefs(\$player, 'Lightning')", $code),
+        default => $code,
+    };
 }
 
 /** Exact legacy entry payload migrates to its earned targeted layer. */

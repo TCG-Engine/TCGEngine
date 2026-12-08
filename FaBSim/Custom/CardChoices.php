@@ -559,8 +559,10 @@ function FaBPreparedEffectCostSource(array $pending): ?array {
         || intval($source->SourceUniqueID ?? 0) !== $uid
         || (string)($source->SourceZone ?? '') !== (string)($pending['fromZone'] ?? '')
         || (string)($source->Kind ?? '') !== (string)($pending['kind'] ?? '')) return null;
-    if (FaBELEPreparedFusionElements($card) !== []
-        && (FaBELEPreparedFusionKind($card) === '' || ($source->Kind ?? '') !== FaBELEPreparedFusionKind($card) || !empty($pending['isAbility'])
+    $fusionKind = FaBELEPreparedFusionKind($card);
+    $kindMatchesFusion = ($source->Kind ?? '') === $fusionKind || ($card === 'ice_storm_red' && ($source->Kind ?? '') === 'INSTANT');
+    if ($fusionKind !== ''
+        && (!$kindMatchesFusion || !empty($pending['isAbility'])
             || !empty($pending['isWeaponAttack']) || !empty($pending['isArenaAttack'])
             || ($pending['preparedEffectCardID'] ?? '') !== $card
             || !is_string($pending['preparedEffectUndoHash'] ?? null)

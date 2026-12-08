@@ -215,4 +215,91 @@ for ($use = 0; $use < 2; ++$use) {
 }
 checkReportRegression(!FaBWTRCanActivate(1, 'p1Weapons-0'), 'Voltaire allowed a third activation.');
 
+resetReportGame('bravo');
+AddHand(1, 'rally_the_rearguard_red');
+AddHand(1, 'chokeslam_blue');
+checkReportRegression(DoPlayCard(1, 'p1Hand-0') && !FaBHasPendingDecision()
+    && DoPitchCard(1, 'p1Hand-1') && FaBStackTop()?->CardID === 'rally_the_rearguard_red',
+    'Rally the Rearguard required its defending discard cost to attack.');
+
+resetReportGame('arakni_solitary_confinement');
+AddDeck(2, 'ravenous_rabble_red', Owner: 2, Controller: 2);
+FaBOUTInfiltrate(1, 2);
+$stolen = FaBIdentityFromMZ('p2Banish-0')['object'];
+$state = FaBGetState();
+$state['combatOpen'] = true;
+FaBSetState($state);
+FaBCloseCombatChain();
+checkReportRegression(CanPlayCard(1, 'p2Banish-0') && FaBPlayerHasPriorityAction(1)
+    && !empty(json_decode(FaBSelectionMetadata($stolen), true)['color']),
+    'Closing combat lost Infiltrate permission or omitted the playable card highlight.');
+FaBOUTEndPermissions(1);
+SetTurnNumber(3);
+FaBOUTEndPermissions(2);
+SetTurnNumber(4);
+FaBSetState(FaBResetWindowState());
+checkReportRegression(CanPlayCard(1, 'p2Banish-0'), 'Infiltrate permission failed to last through the next turn.');
+checkReportRegression(DoPlayCard(1, 'p2Banish-0') && intval(FaBStackTop()?->Owner) === 2
+    && empty(FaBGetState()['outInfiltrate'][$stolen->UniqueID]), 'Stolen play lost ownership or retained spent permission.');
+
+resetReportGame('arakni_solitary_confinement');
+$draw = AddDeck(1, 'spike_with_bloodrot_red');
+FaBWTRCreateArena(1, 'ponder');
+checkReportRegression(FaBPassPriority(1) && FaBPassPriority(2)
+    && FaBFindUID($draw->UniqueID)['zone'] === 'Hand'
+    && FaBCanArsenal(1, 'p1Hand-0') && FaBArsenalCard(1, 'p1Hand-0'),
+    'An empty-handed player could not arsenal the card drawn from Ponder.');
+
+resetReportGame('arakni_solitary_confinement');
+$draw = AddDeck(1, 'spike_with_bloodrot_red');
+FaBWTRCreateArena(1, 'ponder');
+FaBWTRCreateArena(1, 'frailty');
+checkReportRegression(FaBPassPriority(1) && FaBPassPriority(2)
+    && !FaBCanArsenal(1, 'p1Hand-0') && GetDecisionQueue(1)[0]->Tooltip === 'Choose_end_phase_trigger',
+    'The arsenal step opened while beginning-of-end triggers were waiting.');
+answerReportChoice(1, 'p1Arena-1');
+answerReportChoice(1, 'p1Arena-0');
+GameAfterEngineAction('CHOICE', true);
+checkReportRegression(FaBFindUID($draw->UniqueID)['zone'] === 'Hand' && FaBCanArsenal(1, 'p1Hand-0'),
+    'Ponder and Frailty failed to finish before the arsenal step.');
+
+resetReportGame('lexi');
+$storm = AddHand(1, 'ice_storm_red');
+$ice = AddHand(1, 'channel_lake_frigid_blue');
+$lightning = AddHand(1, 'lightning_press_blue');
+checkReportRegression(DoPlayCard(1, 'p1Hand-0'), 'Could not play Ice Storm.');
+$choice = EngineRemapZoneForSave(GetDecisionQueue(1), 'DecisionQueue', 1)[0];
+checkReportRegression($choice->Param === 'p1Hand-0' && $choice->Tooltip === 'Reveal_Ice_to_fuse',
+    'Ice Storm kept the old hand index after staging itself on the stack.');
+SaveVersion(2);
+LoadVersion(2, 0);
+answerReportChoice(1, FaBFindUID($ice->UniqueID)['mzID']);
+SaveVersion(2);
+LoadVersion(2, 1);
+answerReportChoice(1, FaBFindUID($lightning->UniqueID)['mzID']);
+checkReportRegression(FaBELEFused($storm->UniqueID) && FaBGetState()['pendingPayment'] === null,
+    'Ice Storm did not complete both reveals after hand compaction.');
+
+resetReportGame('lexi');
+AddWeapons(1, 'voltaire_strike_twice');
+$arrow = AddArsenal(1, 'flake_out_yellow');
+$reveal = AddHand(1, 'channel_lake_frigid_blue');
+$pitch = AddHand(1, 'read_the_glide_path_blue');
+checkReportRegression(DoPlayCard(1, 'p1Arsenal-0'), 'Could not play Flake Out.');
+answerReportChoice(1, 'p1Hand-0');
+checkReportRegression(!CanPitchCard(1, 'p1Hand-0') && DoPitchCard(1, 'p1Hand-1')
+    && FaBELEFused($arrow->UniqueID) && FaBFindUID($reveal->UniqueID)['zone'] === 'Hand'
+    && FaBFindUID($pitch->UniqueID)['zone'] === 'Pitch',
+    'Flake Out let its reserved reveal pay for the same play.');
+
+resetReportGame('lexi');
+AddWeapons(1, 'voltaire_strike_twice');
+$arrow = AddArsenal(1, 'dazzling_crescendo_yellow');
+AddHand(1, 'lightning_press_blue');
+FaBELEAdd(1, 'WEAVE_Lightning', 3);
+checkReportRegression(DoPlayCard(1, 'p1Arsenal-0'), 'Could not play Dazzling Crescendo.');
+answerReportChoice(1, 'p1Hand-0');
+checkReportRegression(FaBELEFused($arrow->UniqueID) && in_array('GO_AGAIN', FaBStackTop()->TurnEffects, true),
+    'A fused arrow did not receive go again.');
+
 echo "FaBSim bug report regression checks passed.\n";
