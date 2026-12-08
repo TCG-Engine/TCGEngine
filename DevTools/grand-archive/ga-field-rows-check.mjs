@@ -15,6 +15,15 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) {
     window.typeData = {a:'ALLY',c:'CHAMPION',w:'REGALIA,WEAPON',s:'REGALIA,ITEM'};
     window.GetZoneCard = id => ({CardID:['s','c','a','w'][Number(id.split('-')[1]) % 4]});
     window.clicks = 0;
+    window.stackHovers = 0;
+    window.wrapTokenStack = card => {
+     const stack = document.createElement('span');
+     stack.className = 'ga-token-stack';
+     stack.innerHTML = '<span class="ga-token-stack-toggle"><span class="ga-token-stack-count">3</span></span>';
+     stack.prepend(card);
+     stack.addEventListener('mouseenter', () => window.stackHovers++);
+     return stack;
+    };
     window.render = () => {
      for (const id of ['myField','theirField']) {
       const slot = document.getElementById(id+'Slot');
@@ -23,7 +32,7 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) {
        const card = document.createElement('span'); card.id=id+'-'+i;
        card.innerHTML='<a><img src="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'63\' height=\'88\'%3E%3Crect width=\'63\' height=\'88\' fill=\'teal\'/%3E%3C/svg%3E"></a>';
        card.onclick = () => window.clicks++;
-       document.getElementById(id).append(card);
+       document.getElementById(id).append(i === 2 ? window.wrapTokenStack(card) : card);
       }
      }
     }; render();
@@ -52,6 +61,10 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) {
    await page.locator('#myField-1').click();
    assert.equal(await page.evaluate(()=>clicks),1);
    assert.equal(await page.locator('#myField .ga-field-lane > span').count(),60);
+   const token = page.locator('#myField .ga-field-lane > .ga-token-stack > #myField-2');
+   await token.hover();
+   assert.ok(await page.evaluate(() => window.stackHovers > 0));
+   assert.equal(await page.locator('#myField .ga-field-lane > .ga-token-stack .ga-token-stack-count').textContent(),'3');
    assert.ok(await page.locator('#myField .ga-field-lane').first().evaluate(el => {el.scrollLeft=10000;return el.scrollLeft>0;}));
    await page.evaluate(()=>render()); await page.waitForTimeout(150);
    assert.equal(await page.locator('#myField .ga-field-row').count(),height >= 1300 ? 3 : 2);
@@ -74,6 +87,12 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) {
     const r = el.getBoundingClientRect(), lane = el.closest('.ga-field-lane').getBoundingClientRect();
     return r.right <= lane.right + 1 && r.left >= lane.left - 1;
    }), 'active attacker brought into view');
+   await page.locator('#myField').evaluate(field => {
+    const card = document.createElement('span');
+    card.id = 'myField-2';
+    field.replaceChildren(window.wrapTokenStack(card));
+   });
+   await page.locator('#myField .ga-field-lane > .ga-token-stack > #myField-2').waitFor({state:'attached'});
    await page.addScriptTag({content:readFileSync('GrandArchiveSim/Custom/CleanUI.js','utf8')});
    await page.waitForTimeout(100);
    assert.equal(await page.locator('#ga-settings #ga-field-display').count(),1);

@@ -13,21 +13,26 @@
         var field = document.getElementById(id);
         if (!field) return;
         var pattern = new RegExp('^' + id + '-\\d+$');
-        var fresh = Array.from(field.children).some(function (node) { return pattern.test(node.id); });
+        var fresh = Array.from(field.children).some(function (node) {
+            return pattern.test(node.id) || node.matches('.ga-token-stack');
+        });
         if (!fresh && !force) return;
         // Move the original nodes, retaining all engine handlers and attachments.
         var cards = Array.from(field.querySelectorAll('[id]')).filter(function (node) { return pattern.test(node.id); });
         if (!cards.length) return;
         var rows = rowCount(), buckets = {allies: [], champion: [], weapons: [], support: []};
-        cards.forEach(function (card) {
+        var entries = cards.map(function (card) {
+            // The wrapper carries the token count and the hover and focus handlers.
+            var entry = card.parentElement.matches('.ga-token-stack') ? card.parentElement : card;
             var data = {};
             try { data = GetZoneCard(card.id) || {}; } catch (_) {}
             var types = String((window.typeData || {})[data.CardID] || '').split(',').map(function (s) { return s.trim(); });
             var role = types.includes('CHAMPION') ? 'champion' : types.includes('WEAPON') ? 'weapons' : types.includes('ALLY') ? 'allies' : 'support';
-            card.classList.toggle('ga-pinned-champion', role === 'champion' && rows === 2);
-            buckets[role].push(card);
+            entry.classList.toggle('ga-pinned-champion', role === 'champion' && rows === 2);
+            buckets[role].push(entry);
+            return entry;
         });
-        cards.forEach(function (card) { card.remove(); });
+        entries.forEach(function (entry) { entry.remove(); });
         field.querySelectorAll('.ga-field-row').forEach(function (row) { row.remove(); });
         field.classList.add('ga-field-rows');
         field.dataset.rows = rows;
@@ -46,9 +51,9 @@
             lane.tabIndex = 0; lane.setAttribute('role', 'region');
             lane.setAttribute('aria-label', (id === 'myField' ? 'My ' : 'Opponent ') + title.textContent + '. Scroll for more cards.');
             active.forEach(function (role, index) {
-                buckets[role].forEach(function (card, i) {
-                    card.classList.toggle('ga-group-start', index > 0 && i === 0);
-                    lane.appendChild(card);
+                buckets[role].forEach(function (entry, i) {
+                    entry.classList.toggle('ga-group-start', index > 0 && i === 0);
+                    lane.appendChild(entry);
                 });
             });
             row.append(title, lane); field.appendChild(row);
