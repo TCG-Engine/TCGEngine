@@ -23,6 +23,51 @@ function starter() {
         gear: [], inventory: [], powers: [], cleansed: false};
 }
 
+test('opening offers and rerolls can include Bloodstone and exclude Rare, Majestic and Cypher', () => {
+    let bloodstoneOffered = false;
+    for (const die of [0, .2, .6, .95, .999]) {
+        const events = createEvents(content, () => die);
+        const run = starter();
+        const opening = events.openingOffer(run);
+        for (const frame of [opening, events.offer(run, opening.reroll)]) {
+            assert.equal(frame.stock.length, 3);
+            for (const id of frame.stock) {
+                assert.equal(content.legacy.powers[id].rarity, 'Common');
+                assert.notEqual(id, 'rogue604');
+                if (id === 'rogue611') bloodstoneOffered = true;
+            }
+        }
+    }
+    assert(bloodstoneOffered);
+    const events = createEvents(content, () => 0);
+    const run = starter();
+    const offer = {slots: Array(20).fill('Power'), rarity: 'Common'};
+    const stock = events.offer(run, offer).stock;
+    assert(stock.includes('rogue604') && stock.includes('rogue611'));
+    run.powers = ['rogue604', 'rogue616'];
+    const remaining = events.offer(run, offer).stock;
+    assert(!remaining.includes('rogue604') && !remaining.includes('rogue611'));
+});
+
+test('pitch changes replace one copy and dice outcomes describe the actual wager', () => {
+    const events = createEvents(content, () => 0);
+    const run = {...starter(), gold: 2};
+    const gambler = events.actions(run, {id: 229})[0][1]();
+    assert.equal(gambler.gold, 0);
+    assert.equal(gambler.rerolls, 2);
+    assert.match(gambler.feedback.text, /2 gold.*0 rerolls/);
+    const select = events.actions(run, {id: 234}).find(([label]) => label.includes('pitch color'))[1]().steps[0];
+    assert(select.stock.includes('snatch_red'));
+    assert(select.stock.every(id => content.pitchVariants[id].length));
+    const colors = events.pitchColorOffer('snatch_red');
+    assert(colors.stock.includes('snatch_blue'));
+    const updated = events.choose(run, colors, 'snatch_blue');
+    assert.equal(updated.deck.length, run.deck.length);
+    assert.equal(updated.deck.filter(id => id === 'snatch_red').length, 1);
+    assert.equal(updated.deck.filter(id => id === 'snatch_blue').length, 1);
+    assert.equal(events.choose(run, colors, 'leg_tap_blue').deck.join(','), run.deck.join(','));
+});
+
 test('all legacy event actions produce known cards and follow-up events', () => {
     let checked = 0;
     for (const die of [0.01, 0.51, 0.95]) {

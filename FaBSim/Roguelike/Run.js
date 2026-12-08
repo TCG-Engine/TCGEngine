@@ -47,6 +47,9 @@
             const regionalHunts = run.regionalHunts ?? (run.regionalHunt ? {[rounds.length - 1]: run.regionalHunt} : {});
             run = {...run, round: legacyRound ? 2 : run.round, route: rounds.map(Object.keys), regionalHunts};
         }
+        if (run?.travel?.[0]?.openingReward && !run.travel[0].reroll?.opening) {
+            run = {...run, travel: [events.openingOffer(run), ...run.travel.slice(1)]};
+        }
     }
 
     function saveRun(next) {
@@ -191,11 +194,7 @@
         const rewardGold = enemy.gold ?? (cave || (!run.act && run.round < 3) ? 2 : 3);
         const next = {...run, battle: null, health: won ? Math.min(99, Math.max(cave ? 20 : 1, health)) : 0,
             result: !won ? 'lost' : finalRound && !reachedWorld ? 'won' : '', finalOpponent: won && finalRound ? opponent : null,
-            gold: run.gold + (won && !finalRound ? rewardGold : 0),
-            powers: won && health <= 5 ? run.powers.map(id => {
-                const rank = Number(id.slice(5));
-                return rank >= 611 && rank < 616 ? 'rogue' + (rank + 1) : id;
-            }) : run.powers};
+            gold: run.gold + (won && !finalRound ? rewardGold : 0)};
         if (won && !cave && !detour && !run.archiveFight) {
             next.routeHistory = {...run.routeHistory, [run.round]: opponent};
         }
@@ -321,7 +320,7 @@
             next.actArrival = Boolean(act.intro);
             next.route = act.rounds.map(Object.keys);
         }
-        next.travel = [{...events.offer(next, {slots: ['Power', 'Power', 'Power']}), mandatory: true, openingReward: true}];
+        next.travel = [events.openingOffer(next)];
         update(next);
     }
 
@@ -357,6 +356,12 @@
         element.classList.add('fab-run-image-choice');
         element.replaceChildren(image);
         enableCardPreview(element, image);
+        if (card === 'rogue604' || /^rogue61[1-6]$/.test(card)) {
+            const rules = document.createElement('span');
+            rules.className = 'fab-run-power-rules';
+            rules.textContent = description;
+            element.append(rules);
+        }
         if (priceText) {
             const price = document.createElement('span');
             price.className = 'fab-run-card-price';
@@ -369,16 +374,18 @@
 
     function showCardChoice(frame, finish, reroll) {
         const titles = {add: 'Choose a reward', remove: 'Choose a card to remove', removeAll: 'Choose a card to remove every copy of',
-            copy: 'Choose a card to copy', duplicate: 'Choose a card to copy twice'};
+            copy: 'Choose a card to copy', duplicate: 'Choose a card to copy twice',
+            pitchCard: 'Choose a card to change', pitchColor: 'Choose its new pitch color'};
         paragraph(titles[frame.mode] + '.');
         const parent = cardChoices();
-        for (const card of frame.stock) {
+        const stock = frame.stock.filter(card => events.canCollect(run, card));
+        for (const card of stock) {
             const select = () => finish(events.choose(run, frame, card), card);
             const power = content.legacy.powers[card];
             cardButton(content.cardNames[card] || card, card, select, parent, power?.text || content.gearSlots[card]);
         }
-        const canSkip = !frame.mandatory || !frame.stock.length;
-        const canReroll = run.rerolls > 0 && frame.reroll && frame.stock.length;
+        const canSkip = !frame.mandatory || !stock.length;
+        const canReroll = run.rerolls > 0 && frame.reroll && stock.length;
         if (canSkip || canReroll) {
             const actions = actionRow();
             if (canSkip) button('Skip', () => finish(run), actions);
@@ -432,6 +439,16 @@
         } else if (frame.kind === 'cards') {
             if (frame.openingReward) narrate(run.act ? 'Take one power with you into the Savage Lands.' : dialogue.tavern.reward);
             showCardChoice(frame, (next, card) => {
+                if (frame.mode === 'pitchCard' && card) {
+                    update({...run, travel: [{...events.pitchColorOffer(card), regionalEvent: frame.regionalEvent}, ...remaining]});
+                    return;
+                }
+                if (frame.mode === 'pitchColor' && card) {
+                    const text = `${content.cardNames[frame.original]} became ${content.cardNames[card]}.`;
+                    update({...next, travel: [{kind: 'regionalResult', id: frame.regionalEvent ?? 234, text, art: card}, ...remaining]});
+                    document.getElementById('fab-regional-result-heading')?.focus();
+                    return;
+                }
                 if (frame.regionalEvent && card) {
                     const name = content.cardNames[card] ?? card;
                     const text = frame.mode === 'remove' ? `${name} was removed from your deck.` : `You gained ${name}.`;
@@ -464,12 +481,25 @@
                 button(label, () => {
                     const {steps = [], feedback, ...changes} = resolve();
                     const followups = regional ? steps.map(step => ({...step, regionalEvent: frame.id})) : steps;
-                    if (feedback) followups.unshift({kind: 'regionalResult', id: frame.id, ...feedback});
+                    const result = feedback ?? (!regional && eventResourceOutcome(changes));
+                    if (result) followups.unshift({kind: 'regionalResult', id: frame.id, ...result});
                     update({...run, ...changes, travel: [...followups, ...remaining]});
-                    if (feedback) document.getElementById('fab-regional-result-heading')?.focus();
+                    if (result) document.getElementById('fab-regional-result-heading')?.focus();
                 }, parent);
             }
         }
+    }
+
+    function eventResourceOutcome(changes) {
+        const keys = ['health', 'gold', 'rerolls'].filter(key => Object.hasOwn(changes, key));
+        if (!keys.length) return null;
+        const results = keys.map(key => {
+            const delta = changes[key] - run[key];
+            const unit = key === 'health' ? 'life' : key === 'rerolls' && Math.abs(delta) === 1 ? 'reroll' : key;
+            return delta === 0 ? `No change to your ${unit}.` :
+                `You ${delta > 0 ? 'gain' : 'lose'} ${Math.abs(delta)} ${unit}.`;
+        });
+        return {text: results.join(' ')};
     }
 
     function showMarket() {
@@ -491,6 +521,7 @@
         const parent = cardChoices();
         parent.classList.add('fab-run-market-stock');
         for (const card of run.market.stock) {
+            if (!events.canCollect(run, card)) continue;
             const price = events.price(id, card);
             const power = content.legacy.powers[card];
             cardButton(content.cardNames[card] || card, card, () => {
@@ -884,7 +915,7 @@
     }
 
     function showRegionalResult(frame, remaining) {
-        const event = events.regionalEvents[frame.id];
+        const event = events.regionalEvents[frame.id] ?? content.legacy.events[frame.id];
         const {art = event.art} = frame;
         const toMap = remaining.every(isRegionalMapStop);
         showStoryPanel(event.name, 'fab-regional-result-heading', {card: art, alt: ''}, story => {

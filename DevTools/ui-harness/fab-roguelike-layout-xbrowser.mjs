@@ -450,6 +450,11 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             assert.equal(newRun.campaign, 'solana_frontier');
             assert.equal(newRun.archiveFight, null);
             assert.equal(await setupCards.count(), 3);
+            const openingCards = await page.evaluate(key => {
+                const {legacy} = JSON.parse(document.getElementById('fab-run-content').textContent);
+                return JSON.parse(localStorage.getItem(key)).travel[0].stock.map(id => [id, legacy.powers[id].rarity]);
+            }, saveKey);
+            assert.ok(openingCards.every(([id, rarity]) => rarity === 'Common' && id !== 'rogue604'));
 
             const [targetCard, ...otherCards] = deckChoices;
             const startingDeck = [...deckChoices, targetCard];
@@ -469,6 +474,17 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
                 assert.deepEqual(deck, expected);
             }
         }
+
+        await loadRun(page, {...run, gold: 2, travel: [{kind: 'event', id: 229}]});
+        await page.getByRole('button', {name: 'Join the dice game'}).click();
+        await page.getByRole('region', {name: 'Tavern gambler'}).getByText(/You wager 2 gold and win \d rerolls?\./).waitFor();
+
+        await loadRun(page, {...run, deck: ['head_jab_red', 'head_jab_red'], travel: [{kind: 'event', id: 234}]});
+        await page.getByRole('button', {name: 'Change a card’s pitch color'}).click();
+        await page.getByRole('button', {name: 'Head Jab · Red', exact: true}).click();
+        await page.getByRole('button', {name: 'Head Jab · Blue', exact: true}).click();
+        await page.getByText('Head Jab · Red became Head Jab · Blue.', {exact: true}).waitFor();
+        assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).deck, saveKey), ['head_jab_blue', 'head_jab_red']);
 
         const touchPage = await browser.newPage({hasTouch: true, viewport: {width: 390, height: 700}});
         await touchPage.route('**/*', routeRequest);

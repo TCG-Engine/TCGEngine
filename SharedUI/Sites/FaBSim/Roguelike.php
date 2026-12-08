@@ -40,6 +40,7 @@ echo RenderHead($def);
   --btn-el-bg:transparent;--btn-hover-surface:transparent;--btn-bw:0;--btn-shadow:none;--btn-chamfer-content:none;
   padding:0;align-self:flex-start
 }
+.fab-run .fab-run-image-choice:has(.fab-run-power-rules){display:grid;grid-template-columns:minmax(0,1fr)}
 .fab-run-image-choice img{display:block;width:100%;height:auto;aspect-ratio:450/628;border-radius:6px}
 .fab-run .fab-run-image-choice:hover img{box-shadow:0 0 0 2px var(--gold)}
 .fab-run [data-card-detail-preview] img{-webkit-touch-callout:none;user-select:none}
@@ -51,6 +52,7 @@ echo RenderHead($def);
 }
 .fab-run .fab-run-card-choices > .fab-run-priced-card{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;text-align:center}
 .fab-run-card-price{padding:8px 4px 4px;color:var(--gold);font-size:.875rem}
+.fab-run-power-rules{display:block;padding:6px 4px;color:#ede8da;font-size:.8125rem;line-height:1.35;text-align:left}
 .fab-run-market-stock{display:grid;grid-template-columns:repeat(4,minmax(0,172px))}
 .fab-run-button-layout,.fab-run-button-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
 .fab-run-button-layout{width:100%}

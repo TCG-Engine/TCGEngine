@@ -2,6 +2,7 @@
   'use strict';
   let preview = null;
   let closeTimer;
+  const renderedChains = new WeakMap();
   function closePreview() {
     clearTimeout(closeTimer);
     if (!preview) return;
@@ -49,8 +50,13 @@
     }));
   };
 
-  window.FaBRenderChain = function (target, zones, state) {
+  window.FaBRenderChain = function (target, zones, state, viewerSeat) {
     if (!target) return;
+    const editable = state.window === 'DEFEND_DECLARE' && Number(state.defender) === viewerSeat
+      ? state.roguelikeBlockDraft?.cards : undefined;
+    const signature = JSON.stringify([zones, state.chainLink, Object.keys(editable || {})]);
+    if (renderedChains.get(target) === signature) return;
+    renderedChains.set(target, signature);
     if (!document.getElementById('fab-chain-style')) {
       const style = document.createElement('style'); style.id = 'fab-chain-style';
       style.textContent = `
@@ -70,6 +76,7 @@
         .fab-chain-card [data-mzid]:before,.fab-chain-card [data-mzid]:after{display:none!important}
         .fab-chain-card img{width:var(--fab-chain-art-size)!important;height:var(--fab-chain-art-size)!important;object-fit:cover!important}
         .fab-chain-role{font-size:9px;color:#bcb8ac;margin-bottom:3px;white-space:nowrap}
+        .fab-remove-block{display:block;width:100%;min-height:32px;margin-top:4px;border:1px solid #778a94;border-radius:4px;background:#19272e;color:#eee;cursor:pointer;font:11px system-ui}
         .fab-chain-arrow{flex:none;color:#d6aa4d;font-size:16px}
         .fab-chain-totals{display:flex;flex-direction:column;gap:5px;flex:none;align-self:center;padding-right:3px}
         .fab-chain-total{display:flex;align-items:center;gap:5px;white-space:nowrap;font:bold 16px system-ui;font-variant-numeric:tabular-nums;color:#e8cb78}
@@ -117,6 +124,15 @@
         const image = document.createElement('div'); image.className = 'fab-chain-art';
         image.innerHTML = createCardHTML(card.zone, 'CombatChain', './FaBSim/concat', 92, card.fields, card.index);
         wrapper.appendChild(image);
+        if (link.current && card.zone === 'myCombatChain' && editable?.[card.data.UniqueID]) {
+          const remove = document.createElement('button');
+          remove.className = 'fab-remove-block';
+          remove.type = 'button';
+          remove.textContent = 'Remove block';
+          remove.setAttribute('aria-label', 'Remove block with ' + (window.nameData?.[card.fields[0]] || card.fields[0]));
+          remove.addEventListener('click', () => SubmitInput(10002, '&cardID=' + encodeURIComponent(`myCombatChain-${card.index}!FSM`)));
+          wrapper.appendChild(remove);
+        }
         if (link.current && Number(card.data.CombatGoAgain) === 1 && card.data.Role === 'ATTACK') {
           const badge = document.createElement('span'); badge.className = 'fab-go-again';
           const arrows = 'M20 10A8 8 0 0 0 6 6L3 9M3 4v5h5M4 14a8 8 0 0 0 14 4l3-3m0 5v-5h-5';

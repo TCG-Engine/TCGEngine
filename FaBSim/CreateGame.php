@@ -47,9 +47,8 @@ foreach ($lobby->players as $player) {
         : ($roguelike['deck'] ?? FaBResolveDeckInput($player->getDeckLink(), method_exists($player, 'getUserId') ? $player->getUserId() : null));
     if (empty($resolved['success'])) throw new RuntimeException($resolved['message'] ?? 'Unable to load FaB deck.');
     if (($lobby->format ?? '') === 'upf' && ($errors = FaBUPFDeckErrors($resolved))) throw new RuntimeException(implode(' ', $errors));
-    if ($roguelike !== null && $playerNumber === 1) {
-        $cyphers = count(array_keys($roguelike['powers'] ?? [], 'rogue604', true));
-        $resolved['mainDeck'] = array_merge($resolved['mainDeck'], array_fill(0, 3 * $cyphers, 'gorganian_tome'));
+    if ($roguelike !== null && $playerNumber === 1 && in_array('rogue604', $roguelike['powers'] ?? [], true)) {
+        $resolved['mainDeck'][] = 'gorganian_tome';
     }
     FaBLoadPlayer($playerNumber, $resolved, $isDeckBot);
     if ($roguelike !== null) {

@@ -124,14 +124,14 @@ body.fab-lunge-active:not(.fab-upf-active) #fabLayersWindow{visibility:hidden;po
     try { return JSON.parse(decodeURIComponent(raw)); } catch (_) { return {}; }
   }
 
-  function renderCombatChain(seats, multiplayer) {
+  function renderCombatChain(seats, multiplayer, viewerSeat) {
     const zoneNames = multiplayer ? seats.map(seat => 'p' + seat + 'CombatChain') : ['myCombatChain', 'theirCombatChain'];
     const zones = Object.fromEntries(zoneNames.map(name => [name, window[name + 'Data'] || '']));
     const state = readCombatState();
     const panel = panelFor('chain');
     const view = document.getElementById('fab-upf-chain-view');
     window.FaBUpdateCombatProgress(panel, state);
-    window.FaBRenderChain(view, zones, state);
+    window.FaBRenderChain(view, zones, state, Number(viewerSeat));
     const status = document.getElementById('fab-upf-chain-status');
     status.classList.toggle('is-empty', !state.combatOpen);
     status.textContent = state.combatOpen ? 'Player ' + state.attacker + ' → Player ' + state.defender + ' · ' + String(state.combatStep || '') +
@@ -139,12 +139,17 @@ body.fab-lunge-active:not(.fab-upf-active) #fabLayersWindow{visibility:hidden;po
     updatePanelCount('chain', Number(view.dataset.cardCount));
   }
 
+  function replaceZoneHTML(slot, html) {
+    if (typeof ReplaceRenderedZoneHTML === 'function') ReplaceRenderedZoneHTML(slot, html);
+    else slot.innerHTML = html;
+  }
+
   function renderStack(multiplayer, cardSize) {
     const data = String(window.StackData || '');
     const count = data.trim() ? data.split('<|>').length : 0;
     const view = document.getElementById('fabLayers');
-    view.innerHTML = count ? PopulateZone('Stack', data, cardSize, './FaBSim/concat', '0', 'All')
-      : '<p class="fab-upf-empty">No active layers.</p>';
+    replaceZoneHTML(view, count ? PopulateZone('Stack', data, cardSize, './FaBSim/concat', '0', 'All')
+      : '<p class="fab-upf-empty">No active layers.</p>');
     updatePanelCount('stack', count, multiplayer || panelFor('chain').hidden);
     window.FaBClampPanel(panelFor('stack'));
   }
@@ -159,7 +164,7 @@ body.fab-lunge-active:not(.fab-upf-active) #fabLayersWindow{visibility:hidden;po
   }
 
   function renderArsenal(slot, zone, data, size) {
-    slot.innerHTML = data.trim() ? PopulateZone(zone, data, size, './FaBSim/concat', '0', 'Single') : '';
+    replaceZoneHTML(slot, data.trim() ? PopulateZone(zone, data, size, './FaBSim/concat', '0', 'Single') : '');
     const counter = slot.querySelector('.counter-bubble');
     if (counter?.textContent === '1') counter.remove();
     slot.querySelectorAll('[data-mzid]').forEach(card => {
@@ -177,13 +182,8 @@ body.fab-lunge-active:not(.fab-upf-active) #fabLayersWindow{visibility:hidden;po
 
   function renderPitch(slot, zone, data, size) {
     slot.classList.add('fab-pitch-pile');
-    if (data.trim()) {
-      slot.innerHTML = PopulateZone(zone, data, size, './FaBSim/concat', '0', 'All');
-    } else {
-      const empty = document.createElement('span');
-      empty.id = zone;
-      slot.replaceChildren(empty);
-    }
+    replaceZoneHTML(slot, data.trim() ? PopulateZone(zone, data, size, './FaBSim/concat', '0', 'All')
+      : `<span id="${zone}"></span>`);
   }
 
   function renderPitchPrompt(handData) {
@@ -209,7 +209,7 @@ body.fab-lunge-active:not(.fab-upf-active) #fabLayersWindow{visibility:hidden;po
         const size = Number(pitch.querySelector('img')?.width) || cardSize;
         renderPitch(pitch, pitchZone, String(window[pitchZone + 'Data'] || ''), size);
       }
-      arena.innerHTML = arenaData.trim() ? PopulateZone(arenaZone, arenaData, cardSize, './FaBSim/concat', '0', 'All') : '';
+      replaceZoneHTML(arena, arenaData.trim() ? PopulateZone(arenaZone, arenaData, cardSize, './FaBSim/concat', '0', 'All') : '');
     }
   }
   window.RenderFaBMultiplayer=function(response,stride,zones,size,viewerSeat){
@@ -222,7 +222,7 @@ body.fab-lunge-active:not(.fab-upf-active) #fabLayersWindow{visibility:hidden;po
       if(typeof FaBRefreshOptionalCounters==='function')FaBRefreshOptionalCounters();
       renderDuelCompactZones();
       renderPitchPrompt(window.myHandData);
-      renderCombatChain(seats, false);
+      renderCombatChain(seats, false, viewerSeat);
       renderStack(false, size);
       return;
     }
@@ -316,7 +316,7 @@ body.fab-lunge-active:not(.fab-upf-active) #fabLayersWindow{visibility:hidden;po
       }
     });
     renderStack(true, 90);
-    renderCombatChain(seats, true);
+    renderCombatChain(seats, true, viewerSeat);
   };
   document.getElementById('fab-upf-home').onclick=()=>focusSeat(null);
   let resizeFrame=0;

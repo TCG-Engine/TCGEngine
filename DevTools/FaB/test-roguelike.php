@@ -15,6 +15,7 @@ function checkRoguelike(bool $condition, string $message): void {
 
 FaBRoguelikeRegisterCards();
 $content = FaBRoguelikeContent();
+checkRoguelike($content['rounds'][6]['rogue008']['health'] === 20, 'Ira should start at 20 life');
 $runId = str_repeat('1', 32);
 $suite = 0;
 
@@ -394,3 +395,49 @@ FaBSetState($state);
 checkRoguelike(FaBBotAct(2) && !empty(FaBGetState()['pendingPayment']['isWeaponAttack']),
     'Swashbuckler played a buff when its last card was needed to pay for its weapon');
 echo "Validated the Swashbuckler bot keeps pitch for its weapon.\n";
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(2);
+SetPriorityPlayer(1);
+SetTurnNumber(2);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID:'fai', Owner:1, Controller:1);
+AddHero(2, CardID:'rogue008', Owner:2, Controller:2);
+AddHealth(1, 5);
+AddHealth(2, 20);
+FaBRoguelikeEquipPowers(1, ['rogue611', 'rogue616']);
+$attack = AddCombatChain(2, CardID:'head_jab_red', Owner:2, Controller:2, Role:'ATTACK', ChainLink:1);
+foreach ([5 => 1, 1 => 2, 6 => 0] as $life => $bonus) {
+    AddHealth(1, $life);
+    checkRoguelike(FaBRoguelikeAttackPower(1, $attack) === $bonus, "Wrong Bloodstone bonus at $life life");
+}
+$first = AddHand(1, CardID:'head_jab_red', Owner:1, Controller:1);
+$second = AddHand(1, CardID:'leg_tap_blue', Owner:1, Controller:1);
+$state = FaBGetState();
+$state['roguelikeRun'] = $runId;
+$state['botProfiles'] = [2 => 'ira'];
+$state['combatOpen'] = true;
+$state['chainLink'] = 1;
+$state['attackUID'] = intval($attack->UniqueID);
+$state['attackTarget'] = ['type' => 'HERO', 'player' => 1];
+$state['attacker'] = 2;
+$state['defender'] = 1;
+$state['window'] = 'DEFEND_DECLARE';
+$state['combatStep'] = 'DEFEND';
+FaBSetState($state);
+FaBELEAdd(1, 'NEXT_DEFENSE', 2);
+checkRoguelike(FaBDeclareBlock(1, 'p1Hand-0') && FaBDeclareBlock(1, 'p1Hand-1'), 'Could not declare two blocks');
+$firstBlock = FaBFindUID(intval($first->UniqueID));
+checkRoguelike(!FaBRemoveBlock(2, $firstBlock['mzID']), 'The attacker could remove the defender’s block');
+checkRoguelike(FaBRemoveBlock(1, $firstBlock['mzID']), 'Could not remove the first declared block');
+$returned = FaBFindUID(intval($first->UniqueID));
+$remaining = FaBFindUID(intval($second->UniqueID));
+checkRoguelike($returned['zone'] === 'Hand' && $remaining['zone'] === 'CombatChain', 'Removing one block moved the wrong cards');
+checkRoguelike(in_array('WTR_DEFENSE:2', $remaining['object']->TurnEffects, true)
+    && !in_array('WTR_DEFENSE:2', $returned['object']->TurnEffects, true), 'The next-block bonus did not follow the remaining blocker');
+checkRoguelike(FaBGetState()['defenseValue'] === intval(CardDefense('leg_tap_blue')) + 2, 'Defense total did not update');
+FaBFinishDefendDeclaration(FaBGetState());
+checkRoguelike(!FaBRemoveBlock(1, $remaining['mzID']), 'A confirmed block could still be removed');
+echo "Validated Bloodstone at different life totals and removal of the first declared block.\n";

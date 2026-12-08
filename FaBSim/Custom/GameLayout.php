@@ -80,6 +80,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #myHandSlot,#theirHandSlot{left:25%;right:25%;width:auto;height:var(--fab-hand-inset);padding:4px 4px 0;border-color:transparent;background:transparent;box-shadow:none;z-index:24;pointer-events:none}
 #myHandSlot [data-mzid],#theirHandSlot [data-mzid]{pointer-events:auto}
 #myHandSlot{bottom:0}#theirHandSlot{top:8px}
+@media (min-width:600px){.fab-roguelike-table #myHandSlot{left:18%;right:18%}}
 #myHandSlot:before,#theirHandSlot:before{display:none}
 #myHandWrapper,#theirHandWrapper{width:100%;height:100%;overflow:visible!important}
 #myHand,#theirHand{color:transparent;font-size:0}
@@ -267,6 +268,15 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
   #myHand > [data-mzid]{
     flex-basis:min(var(--fab-hand-card),calc((100% - 3 * var(--fab-mobile-hand-gap)) / 4));
     min-width:0;margin:0!important
+  }
+  .fab-roguelike-table #myHand:has(> :nth-child(5 of [data-mzid])) > [data-mzid]{
+    flex-basis:min(var(--fab-hand-card),calc((100% - 4 * var(--fab-mobile-hand-gap)) / 5))
+  }
+  .fab-roguelike-table #myHand:has(> :nth-child(6 of [data-mzid])) > [data-mzid]{
+    flex-basis:min(var(--fab-hand-card),calc((100% - 5 * var(--fab-mobile-hand-gap)) / 6))
+  }
+  .fab-roguelike-table #myHand:has(> :nth-child(7 of [data-mzid])) > [data-mzid]{
+    flex-basis:min(var(--fab-hand-card),calc((100% - 6 * var(--fab-mobile-hand-gap)) / 7))
   }
   #myHand > [data-mzid] > a{display:block;width:100%}
   #myHand > [data-mzid] > img,

@@ -29,6 +29,7 @@ async function seedBoard(page) {
             theirHero: ['rogue018'], myHero: ['fai'], myDeck: ['head_jab_red'], myWeapons: ['searing_emberblade'] })) {
             document.getElementById(zone).innerHTML = cards(zone, ids);
         }
+        document.getElementById('myDeck').firstElementChild.insertAdjacentHTML('beforeend', '<span class="counter-bubble">12</span>');
         window.PopulateZone = (zone, card, size) => cards(zone, card.split('<|>'), size);
         window.myArenaData = 'rogue603';
         window.myHealthData = 15;
@@ -47,7 +48,8 @@ const box = (page, selector) => page.locator(selector).first().boundingBox();
 const centerX = bounds => bounds.x + bounds.width / 2;
 
 for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')) {
-    const browser = await engines[name].launch();
+    const executablePath = name === 'chromium' ? process.env.CHROMIUM_EXECUTABLE : undefined;
+    const browser = await engines[name].launch({ executablePath });
     try {
         const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
         const respond = route => {
@@ -58,6 +60,27 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.route(`${origin}/**`, respond);
         await page.goto(`${origin}/roguelike`);
         await seedBoard(page);
+        await page.evaluate(() => {
+            window.SubmitInput = (mode, payload) => { window.removedBlock = [mode, payload]; };
+            window.GameStateData = JSON.stringify({combatOpen: true, chainLink: 1, combatStep: 'DEFEND',
+                window: 'DEFEND_DECLARE', attacker: 2, defender: 1, roguelikeBlockDraft: {cards: {9: {}}}});
+            window.myCombatChainData = 'ironrot_plate 0 {"Role":"DEFENSE","Controller":1,"ChainLink":1,"UniqueID":9}';
+            window.RenderFaBMultiplayer('', 0, [], 82, 1);
+            window.keepBlockButton = document.querySelector('.fab-remove-block');
+            window.RenderFaBMultiplayer('', 0, [], 82, 1);
+        });
+        assert.equal(await page.evaluate(() => window.keepBlockButton === document.querySelector('.fab-remove-block')), true);
+        await page.getByRole('button', {name: 'Remove block with ironrot_plate'}).click();
+        assert.deepEqual(await page.evaluate(() => window.removedBlock), [10002, '&cardID=myCombatChain-0!FSM']);
+        await seedBoard(page);
+        await page.setViewportSize({width: 390, height: 665});
+        assert.equal(await page.locator('#myHand').evaluate(hand => {
+            const cards = [...hand.children];
+            hand.append(...cards.slice(0, 3).map(card => card.cloneNode(true)));
+            const fits = hand.scrollWidth <= hand.clientWidth;
+            hand.replaceChildren(...cards);
+            return fits;
+        }), true, 'seven cards should fit before scrolling on a phone');
         let previousChainCard = 0;
         for (const [width, height] of [[1200, 820], [1440, 900], [1698, 927], [2560, 1440], [3440, 1440]]) {
             await page.setViewportSize({ width, height });
@@ -319,6 +342,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
                 myGraveyard: 'sink_below_red', myBanish: 'malign_red'})) {
                 document.getElementById(zone).innerHTML = cards(zone, [card]);
             }
+            document.getElementById('myDeck').firstElementChild.insertAdjacentHTML('beforeend', '<span class="counter-bubble">12</span>');
             for (const card of document.querySelectorAll('#myHand > [data-mzid]')) {
                 card.style.cssText = 'position:relative;margin:1px';
                 const art = card.firstElementChild;

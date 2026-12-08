@@ -16,6 +16,12 @@
         const leave = ['Leave', () => ({})];
         const rewardSlots = ['Class', 'Class', 'Talent', 'Generic'];
         const shopSlots = ['Class', 'Class', 'Talent', 'Equipment:Common', 'Equipment', 'Generic', 'Generic', 'Power'];
+        const openingQuery = {slots: ['Power', 'Power', 'Power'], rarity: 'Common', opening: true};
+        const canCollect = (run, id) => {
+            if (id === 'rogue604') return !run.powers.includes(id);
+            if (id === 'rogue611') return !run.powers.some(power => /^rogue61[1-6]$/.test(power));
+            return true;
+        };
 
         function cardPool(run, type, rarity, slot, any) {
             const tag = run.allWeapons ? 'AllWeps' : legacy.backgroundTags[run.background];
@@ -30,7 +36,7 @@
             }).map(([id]) => id);
         }
 
-        function sample(run, slots, rarity = '', any = false) {
+        function sample(run, slots, rarity = '', any = false, opening = false) {
             const stock = [];
             let chance = run.majesticChance;
             for (const entry of slots) {
@@ -43,9 +49,11 @@
                     else if (die >= 75) { tier = 'Rare'; chance += 3; }
                     else { tier = 'Common'; chance += 1; }
                 }
-                const exclude = id => content.cardNames[id] && !stock.includes(id);
+                const exclude = id => content.cardNames[id] && !stock.includes(id)
+                    && (!opening || id !== 'rogue604')
+                    && canCollect(run, id);
                 const candidates = cardPool(run, type, tier, slot, any).filter(exclude);
-                const fallback = candidates.length ? candidates : cardPool(run, type, '', slot, any).filter(exclude);
+                const fallback = candidates.length || opening ? candidates : cardPool(run, type, '', slot, any).filter(exclude);
                 if (fallback.length) stock.push(pick(fallback, 1)[0]);
             }
             run.majesticChance = chance;
@@ -54,7 +62,11 @@
 
         function offer(run, query) {
             if (query.mode) return selection(query.mode, pick([...new Set(run.deck)], query.all ? run.deck.length : 4), query);
-            return selection('add', sample(run, query.slots, query.rarity, query.any), query.reroll === false ? null : query);
+            return selection('add', sample(run, query.slots, query.rarity, query.any, query.opening), query.reroll === false ? null : query);
+        }
+
+        function openingOffer(run) {
+            return {...offer(run, openingQuery), mandatory: true, openingReward: true};
         }
 
         const handSlots = ['Hand', 'Off-Hand', 'Two hands'];
@@ -77,6 +89,7 @@
         }
 
         function take(run, card) {
+            if (!canCollect(run, card)) return run;
             if (legacy.powers[card]) return {...run, powers: [...run.powers, card]};
             if (content.gearSlots[card]) {
                 return {...run, inventory: [...run.inventory, card],
@@ -86,11 +99,16 @@
         }
 
         function choose(run, frame, card) {
-            if (card === 'skip') return run;
+            if (card === 'skip' || frame.mode === 'pitchCard') return run;
             if (frame.mode === 'add') return take(run, card);
             if (frame.mode === 'duplicate') return {...run, deck: [...run.deck, card, card]};
             if (frame.mode === 'copy') return {...run, deck: [...run.deck, card]};
             const deck = [...run.deck];
+            if (frame.mode === 'pitchColor') {
+                const index = deck.indexOf(frame.original);
+                if (index >= 0 && content.pitchVariants?.[frame.original]?.includes(card)) deck[index] = card;
+                return {...run, deck};
+            }
             if (frame.mode === 'removeAll') return {...run, deck: deck.filter(id => id !== card)};
             const index = deck.indexOf(card);
             if (index >= 0) deck.splice(index, 1);
@@ -167,7 +185,8 @@
                 art: 'seek_horizon_red',
                 text: 'A camp quartermaster has spare cards and equipment to trade before the last push.',
                 choices: run => [
-                    ['Browse the supplies', () => ({market: market(run, 8)})]
+                    ['Browse the supplies', () => ({market: market(run, 8)})],
+                    ['Change a card’s pitch color', () => ({steps: [pitchCardOffer(run)]}), pitchCards(run).length > 0]
                 ]
             },
             trapped_pathway: {
@@ -194,6 +213,10 @@
                 ]
             }
         };
+
+        const pitchCards = run => [...new Set(run.deck)].filter(id => content.pitchVariants?.[id]?.length);
+        const pitchCardOffer = run => selection('pitchCard', pitchCards(run));
+        const pitchColorOffer = card => ({...selection('pitchColor', content.pitchVariants[card]), original: card});
 
         function actions(run, frame) {
             const {id, level = 0} = frame;
@@ -249,13 +272,19 @@
                         return grant(...add([card, card]));
                     }]];
                 }
-                case 229: return [['Join the dice game', () => ({gold: Math.max(0, run.gold - roll(4, 8)), rerolls: run.rerolls + roll(0, 3)})], leave];
+                case 229: return [['Join the dice game', () => {
+                    const wager = Math.min(run.gold, roll(4, 8));
+                    const won = roll(0, 3);
+                    return outcome(`You wager ${wager} gold and win ${won} ${won === 1 ? 'reroll' : 'rerolls'}.`,
+                        {gold: run.gold - wager, rerolls: run.rerolls + won});
+                }], leave];
                 case 231: return [['Make an offering', () => grant(remove(true, false, true))]];
                 case 232: return [['Stare into the mirror', () => ({deck: [...run.deck, ...run.deck]})],
                     ['Shatter the mirror and replace your deck', () => after({deck: []}, ...Array.from({length: 4}, () => reward('Majestic')))], leave];
                 case 233: return [['Salvage the weapons', () => after({allWeapons: run.hero === 'dorinthea'}, ...add(legacy.special.weapon[run.hero]))],
                     ['Lay the dead to rest', () => grant(...add(['sigil_of_solace_red']))]];
-                case 234: return [['Search the library', () => grant(reward('', true), reward('', true))], ['Donate a card', () => grant(remove())], leave];
+                case 234: return [['Search the library', () => grant(reward('', true), reward('', true))], ['Donate a card', () => grant(remove())],
+                    ['Change a card’s pitch color', () => grant(pitchCardOffer(run)), pitchCards(run).length > 0], leave];
                 case 235: return [['Take a bite', () => after({health: hurt(run, level + 1)}, remove(), event(235, {level: level + 1})), run.health > level + 1],
                     ['Save some for later', () => grant(...add(['mutated_mass_blue', 'mutated_mass_blue'])), level === 0], leave];
                 case 236: return [['Rest by the sigil', () => ({rerolls: 20})], ['Take the sigil', () => grant(...add(Array(3).fill('sigil_of_solace_red')))]];
@@ -265,6 +294,6 @@
             }
         }
 
-        return {pick, offer, take, equipGear, choose, crossroads, market, price, actions, event, rewardSlots, regionalEvents};
+        return {pick, offer, openingOffer, take, canCollect, equipGear, choose, crossroads, market, price, actions, event, rewardSlots, regionalEvents, pitchColorOffer};
     };
 })();

@@ -2139,6 +2139,7 @@ function DoResolveCard($player, $mzID) {
         $state['attackGoAgain'] = false;
         $state['attackPower'] = 0; $state['defenseValue'] = 0; $state['damageDealt'] = 0;
         $state['handBlockUIDs'] = []; $state['declaredBlockUIDs'] = [];
+        unset($state['roguelikeBlockDraft']);
         $chain->Role = 'ATTACK'; $chain->ChainLink = $state['chainLink']; $chain->FromZone = (string)($obj->SourceZone ?? 'Hand');
         FaBSetState($state); SetPriorityPlayer(intval(GetTurnPlayer())); SetConsecutivePasses(0);
         OnAttackDeclared($controller, FaBFindUID($uid)['mzID'], $controller, $defender);
@@ -2263,11 +2264,22 @@ function FaBDeclareBlock(int $player, string $mzID): bool {
     if (!FaBCanBlock($player, $mzID)) return false;
     $found = FaBIdentityFromMZ($mzID); if ($found === null) return false;
     SaveUndoVersion($player, 'Before blocking with ' . (CardName($found['object']->CardID) ?: $found['object']->CardID));
+    $state = FaBGetState();
+    $editable = !empty($state['roguelikeRun']) && !isset($state['botProfiles'][(string)$player])
+        && (empty($state['declaredBlockUIDs']) || isset($state['roguelikeBlockDraft']));
+    $original = $editable ? ['effects' => (array)($found['object']->TurnEffects ?? []),
+        'faceDown' => intval($found['object']->FaceDown ?? 0)] : null;
     $uid = intval($found['object']->UniqueID); $from = $found['zone'];
     $chain = $from==='Hero'?FaBEVOHeroDefend($player,$found['object']):FaBMoveUID($uid, 'CombatChain', $player);
     if($chain)$uid=intval($chain->UniqueID);
     if ($chain === null) return false;
     $state = FaBGetState(); $chain->Role = 'DEFENSE'; $chain->ChainLink = intval($state['chainLink']); $chain->FromZone = $from;
+    if ($editable) {
+        $state['roguelikeBlockDraft'] ??= ['effects' => FaBWTREffects($player),
+            'korshem' => $state['eleKorshemActiveTurn'] ?? null, 'cards' => []];
+        $state['roguelikeBlockDraft']['cards'][$uid] = $original;
+        FaBSetState($state);
+    }
     FaBWTRApplyNextDefense($player,$chain); $state=FaBGetState();
     if ($from === 'Hand') {
         $state['handBlockUIDs'][] = $uid;
@@ -2280,8 +2292,58 @@ function FaBDeclareBlock(int $player, string $mzID): bool {
     return true;
 }
 
+function FaBCanRemoveBlock(int $player, ?array $found, array $state): bool {
+    return $found !== null && $state['window'] === 'DEFEND_DECLARE'
+        && intval($state['defender']) === $player && intval(GetPriorityPlayer()) === $player
+        && $found['player'] === $player && $found['zone'] === 'CombatChain'
+        && isset($state['roguelikeBlockDraft']['cards'][intval($found['object']->UniqueID)]);
+}
+
+function FaBRemoveBlock(int $player, string $mzID): bool {
+    $state = FaBGetState();
+    $found = FaBIdentityFromMZ($mzID);
+    if (!FaBCanRemoveBlock($player, $found, $state)) return false;
+    $card = $found['object'];
+    $uid = intval($card->UniqueID);
+    $draft = $state['roguelikeBlockDraft'];
+    SaveUndoVersion($player, 'Before removing block with ' . (CardName($card->CardID) ?: $card->CardID));
+    if ($card->FromZone !== 'Hero') {
+        // Restore the selected card without firing zone-change abilities for a canceled declaration.
+        $source = clone $card;
+        $source->TurnEffects = $draft['cards'][$uid]['effects'];
+        $source->FaceDown = $draft['cards'][$uid]['faceDown'];
+        unset($source->Role, $source->ChainLink, $source->FromZone);
+        if (FaBAddToZone($card->FromZone, $player, $source) === null) return false;
+    }
+    $card->removed = true;
+    unset($draft['cards'][$uid]);
+    $state = FaBGetState();
+    foreach (['handBlockUIDs', 'declaredBlockUIDs'] as $key) {
+        $state[$key] = array_values(array_diff($state[$key], [$uid]));
+    }
+    $state['roguelikeBlockDraft'] = $draft;
+    if ($draft['korshem'] === null) unset($state['eleKorshemActiveTurn']);
+    else $state['eleKorshemActiveTurn'] = $draft['korshem'];
+    FaBSetState($state);
+    FaBWTRSetEffects($player, $draft['effects']);
+    foreach ($draft['cards'] as $blockUID => $original) {
+        $block = FaBFindUID(intval($blockUID));
+        if ($block === null) continue;
+        $block['object']->TurnEffects = $original['effects'];
+        FaBWTRApplyNextDefense($player, $block['object']);
+    }
+    $state = FaBGetState();
+    $state['defenseValue'] = FaBDefenseValue($state);
+    FaBSetState($state);
+    return true;
+}
+
 function FaBFinishDefendDeclaration(array $state): void {
     if(FaBCRUMustEquip(intval($state['defender']))||FaBEVOMustEquip(intval($state['defender'])))return;
+    if (isset($state['roguelikeBlockDraft'])) {
+        unset($state['roguelikeBlockDraft']);
+        FaBSetState($state);
+    }
     FaBDYNDefendGroup(intval($state['defender']));
     FaBOUTDefendGroup(intval($state['defender']),(array)$state['declaredBlockUIDs']);
     FaBDTDDefendGroup(intval($state['defender']),(array)$state['declaredBlockUIDs']);FaBHVYDefendGroup(intval($state['defender']),(array)$state['declaredBlockUIDs']);
@@ -3065,6 +3127,7 @@ function ActionMap($actionCard) {
     $actions = [];
     if (CanPitchCard($player, $mzID)) $actions['PITCH'] = 'Pitch';
     if (FaBCanBlock($player, $mzID)) $actions['BLOCK'] = 'Block';
+    if (FaBCanRemoveBlock($player, FaBIdentityFromMZ($mzID), FaBGetState())) $actions['REMOVE_BLOCK'] = 'Remove block';
     if (CanPlayCard($player, $mzID)) $actions['PLAY'] = FaBHasType(FaBIdentityFromMZ($mzID)['object']->CardID ?? '', 'Defense Reaction') ? 'Play defense reaction' : 'Play';
     $f=FaBIdentityFromMZ($mzID);
     $arc=$f===null?[]:FaBARCAbilityActions($player,$f);
@@ -3091,6 +3154,7 @@ function FaBExecuteContextAction(int $player, string $mzID, string $action): boo
     return match ($action) {
         'PITCH' => (bool)PitchCard($player, $mzID),
         'BLOCK' => FaBDeclareBlock($player, $mzID),
+        'REMOVE_BLOCK' => FaBRemoveBlock($player, $mzID),
         'PLAY' => (bool)PlayCard($player, $mzID),
         'ARSENAL' => FaBArsenalCard($player, $mzID),
         'ACTIVATE' => (bool)DoActivatedAbility($player, $mzID, 0),

@@ -9,9 +9,19 @@ function FaBRoguelikePowerCount(int $player, string $id): int {
     return count(array_filter(FaBRoguelikePowerCards($player), fn($card) => $card->CardID === $id));
 }
 
+function FaBRoguelikeIsBloodstone(string $id): bool {
+    return in_array($id, ['rogue611', 'rogue612', 'rogue613', 'rogue614', 'rogue615', 'rogue616'], true);
+}
+
 function FaBRoguelikeEquipPowers(int $player, array $powers): void {
-    $copyable = array_values(array_diff($powers, ['rogue604', 'rogue609', 'rogue708']));
+    $copyable = array_values(array_filter($powers, fn($id) => !FaBRoguelikeIsBloodstone($id)
+        && !in_array($id, ['rogue604', 'rogue609', 'rogue708'], true)));
+    $cypherEquipped = false;
     foreach ($powers as $id) {
+        if ($id === 'rogue604') {
+            if ($cypherEquipped) continue;
+            $cypherEquipped = true;
+        }
         if ($id === 'rogue708' && $copyable) $id = $copyable[EngineRandomInt(0, count($copyable) - 1)];
         AddArena($player, CardID: $id, Owner: $player, Controller: $player);
         if ($id === 'rogue609' && intval(GetHealth($player)) <= 10) AddHealth($player, intval(GetHealth($player)) + 5);
@@ -135,10 +145,11 @@ function FaBRoguelikeAttackPower(int $player, object $attack): int {
         if ($seat !== $player && FaBRoguelikeHero($seat) === 'rogue018') ++$points;
     }
     $action = FaBWTRIsAttackAction($attack);
+    $bloodstone = false;
     foreach (FaBRoguelikePowerCards($player) as $power) {
+        $bloodstone = $bloodstone || FaBRoguelikeIsBloodstone($power->CardID);
         $points += match ($power->CardID) {
             'rogue603' => $attack->CardID === 'crouching_tiger' ? 1 : 0,
-            'rogue612', 'rogue613', 'rogue614', 'rogue615', 'rogue616' => intval(substr($power->CardID, -2)) - 11,
             'rogue702' => $action && intval(CardPitch($attack->CardID)) === 2 ? 2 : 0,
             'rogue704' => $action ? max(0, count(FaBChoiceRefs($player, 'Banish', ['base' => FaBWTRBase($attack->CardID)])) - 1) : 0,
             'rogue707' => FaBRoguelikeAttackKeywords($attack),
@@ -147,6 +158,10 @@ function FaBRoguelikeAttackPower(int $player, object $attack): int {
             'rogue805' => count(FaBChoiceRefs($player, 'Graveyard', ['type' => 'Equipment'])),
             default => 0,
         };
+    }
+    if ($bloodstone) {
+        $life = intval(GetHealth($player));
+        $points += $life === 1 ? 2 : ($life >= 2 && $life <= 5 ? 1 : 0);
     }
     return $points;
 }

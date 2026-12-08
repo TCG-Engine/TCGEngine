@@ -89,6 +89,7 @@ function FaBRoguelikeRegisterCards(): void {
         $nameData[$id] = $power['name'];
         $typesData[$id] = ['Power'];
         $rarityData[$id] = $power['rarity'];
+        $functional_textData[$id] = $functional_text_plainData[$id] = $power['text'];
     }
 }
 

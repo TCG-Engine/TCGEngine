@@ -60,7 +60,23 @@ function FaBRoguelikeAvailableCards(array $campaign): array {
         $cards = array_merge($cards, $hero['core'], $hero['rewards'], ...array_column($hero['backgrounds'], 'cards'));
         $cards = array_merge($cards, ...array_column($hero['backgrounds'], 'gear'));
     }
+    $cards = array_values(array_unique($cards));
+    foreach (FaBRoguelikePitchVariants($cards) as $variants) array_push($cards, ...$variants);
     return array_values(array_unique($cards));
+}
+
+function FaBRoguelikePitchVariants(array $cards): array {
+    $variants = [];
+    foreach ($cards as $card) {
+        if (!preg_match('/^(.*)_(red|yellow|blue)$/', $card, $match) || !CardName($card)) continue;
+        foreach (['red', 'yellow', 'blue'] as $color) {
+            $candidate = $match[1] . '_' . $color;
+            if ($candidate !== $card && CardName($candidate) === CardName($card) && CardColor($candidate)) {
+                $variants[$card][] = $candidate;
+            }
+        }
+    }
+    return $variants;
 }
 
 function FaBRoguelikeClientContent(): array {
@@ -72,7 +88,9 @@ function FaBRoguelikeClientContent(): array {
             if (isset($opponent['dialogue'])) $campaign['dialogue']['combat'][$id] = $opponent['dialogue'];
         }
     }
-    foreach (FaBRoguelikeAvailableCards($campaign) as $card) {
+    $cards = FaBRoguelikeAvailableCards($campaign);
+    $campaign['pitchVariants'] = FaBRoguelikePitchVariants($cards);
+    foreach ($cards as $card) {
         if (!CardName($card)) continue;
         $color = CardColor($card);
         $campaign['cardNames'][$card] = CardName($card) . ($color ? ' · ' . $color : '');

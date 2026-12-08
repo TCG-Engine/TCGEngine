@@ -29,6 +29,19 @@ function FaBIraComboInHand(int $player): bool {
 function FaBIraPlayScore(int $player,object $o,string $zone): float {
     $s=FaBGetState();$base=FaBWTRBase($o->CardID);$tigers=FaBIraTigerOptions($player);
     $combo=FaBPreviousAttackBase()==='crouching_tiger';$hand=FaBHandCount($player);
+    if (FaBRoguelikeHero($player) === 'rogue008') {
+        $hits = intval($s['consecutiveHits'] ?? 0);
+        if ($base === 'whirling_mist_blossom' && $hits > 0) return 34;
+        if ($base === 'head_jab') return 23;
+        if ($base === 'flic_flak') return FaBAttackPower($s) > FaBDefenseValue($s) ? 10 : -1;
+        if ($base === 'ancestral_empowerment') {
+            $remaining = FaBAttackPower($s) - FaBDefenseValue($s);
+            if ($remaining < 0) return -1;
+            $attack = FaBFindUID(intval($s['attackUID']));
+            $whirling = FaBWTRBase($attack['object']->CardID ?? '') === 'whirling_mist_blossom';
+            return $remaining === 0 && (($whirling && $hits > 0) || $hits >= 2) ? 35 : 10;
+        }
+    }
     if($base==='predatory_streak'){
         // A non-attack closes the chain: generate before attacking, not between combo links.
         if($s['combatOpen']&&($combo||count($tigers)>0))return -10;
