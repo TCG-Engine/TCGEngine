@@ -124,8 +124,8 @@
             forward_camp: {
                 name: 'Scarborough’s Forward Camp',
                 art: 'seek_horizon_red',
-                text: 'A field medic tends the expedition’s wounded. Scarborough has left his notes beside a map of the two trails.',
-                scoutingResult: 'Scarborough’s notes reveal what to expect on both trails',
+                text: 'A field medic tends the expedition’s wounded. Scarborough has left his notes beside a trail map.',
+                scoutingResult: 'Scarborough’s notes reveal what to expect on the trails',
                 choices: run => [
                     ['Pay 2 gold to recover 5 life', () => recover(run, 5, 'The field medic dresses your wounds for 2 gold.', {gold: run.gold - 2}), run.gold >= 2],
                     ['Study the expedition notes', () => ({scouted: true, feedback: {scouting: true}})]
@@ -160,6 +160,25 @@
                     ['Use the flower to recover 6 life', () => recover(run, 6, 'You use the Wintergold before it wilts.')],
                     ['Recover 2 life and pack a Sigil of Solace', () => recover(run, 2, 'You add a Sigil of Solace to your deck.',
                         {deck: [...run.deck, 'sigil_of_solace_red']})]
+                ]
+            },
+            hunters_supply: {
+                name: 'The Hunters’ Supply Cache',
+                art: 'seek_horizon_red',
+                text: 'A camp quartermaster has spare cards and equipment to trade before the last push.',
+                choices: run => [
+                    ['Browse the supplies', () => ({market: market(run, 8)})]
+                ]
+            },
+            trapped_pathway: {
+                name: 'Trapped Pathway',
+                art: 'pitfall_trap_yellow',
+                text: 'A tripwire crosses the shortcut. You can see a purse hanging just beyond it.',
+                choices: run => [
+                    ['Take the long way around', () => outcome('You skirt the tripwire and reach the clearing safely.', {}, null)],
+                    ['Cross the tripwire for 5 gold (lose 3 life)', () => outcome(
+                        'The trap snaps shut behind you. You lose 3 life and recover 5 gold from the purse.',
+                        {health: hurt(run, 3), gold: run.gold + 5}, 'gold'), run.health > 3]
                 ]
             },
             boneyard_tribute: {

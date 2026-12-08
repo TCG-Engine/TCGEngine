@@ -60,7 +60,20 @@ $groups = [[$encountersByRound, null]];
 if ($content['world'] !== null) {
     $savageLands = $content['world']['regions']['savage_lands']['act'];
     $regionalRounds = $savageLands['rounds'];
-    $regionalRounds[count($regionalRounds) - 1] += $savageLands['detours'];
+    checkRoguelike(count($regionalRounds) === count($content['rounds'])
+        && array_keys($regionalRounds[6]) === ['rogue040'], 'Savage Lands does not have seven rounds ending in the Alpha');
+    $retiredInput = ['runId' => $runId, 'hero' => 'bravo', 'background' => 'everfest_showman',
+        'opponent' => 'rhinar', 'round' => 2, 'health' => 20, 'act' => 'savage_lands',
+        'deck' => ['head_jab_red'], 'gear' => [], 'powers' => []];
+    $retiredPlan = FaBRoguelikeEncounter($retiredInput);
+    checkRoguelike($retiredPlan['opponentDeck']['hero'] === 'rhinar', 'A saved Rhinar fight cannot be restarted');
+    try {
+        FaBRoguelikeEncounter($retiredInput + ['campaign' => 'savage_lands']);
+        throw new RuntimeException('Standalone Rhinar was available before the late hunt.');
+    } catch (InvalidArgumentException $e) {
+        checkRoguelike($e->getMessage() === 'Invalid encounter setup.', 'Unexpected rejection for out-of-round hunt');
+    }
+    foreach ($savageLands['detours'] as $round => $hunts) $regionalRounds[$round] += $hunts;
     $groups[] = [$regionalRounds, 'savage_lands'];
 }
 foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
@@ -74,7 +87,7 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
         AddHealth(1, 20);
 
         $loadout = $act === null ? ['rewards' => array_fill(0, $round, 'skip'), 'purchases' => [], 'removed' => []]
-            : ['act' => $act, 'deck' => ['head_jab_red'], 'gear' => ['ironrot_plate'], 'powers' => [], 'washedScent' => true];
+            : ['act' => $act, 'campaign' => $act, 'deck' => ['head_jab_red'], 'gear' => ['ironrot_plate'], 'powers' => [], 'washedScent' => true];
         $plan = FaBRoguelikeEncounter($loadout + ['runId' => $runId, 'hero' => 'bravo', 'background' => 'everfest_showman',
             'opponent' => $opponent, 'round' => $round, 'health' => 20]);
         checkRoguelike($plan['health'][2] === $enemyData['health'], "Wrong health for $opponent");
@@ -128,7 +141,98 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
             FaBRoguelikeDamage(2, 4);
             checkRoguelike(in_array('NO_GO_AGAIN', array_column(FaBWTREffects(2), 'type'), true), 'Strix kept go again after scattering');
         }
+        if ($opponent === 'rogue036') {
+            checkRoguelike(count(FaBChoiceRefs(2, 'Pitch')) === 1
+                && GetResources(2) >= 1 && FaBHandCount(2) === 3, 'Boneseer did not add a card and pitch another during the ritual');
+        }
+        if ($opponent === 'rogue037') {
+            checkRoguelike((bool)FaBChoiceRefs(2, 'Arsenal', ['base' => 'sink_below']), 'Suraj did not start with Sink Below');
+            $opening = array_column(array_filter(GetHand(2), fn($object) => is_object($object) && empty($object->removed)), 'CardID');
+            checkRoguelike(in_array('destructive_deliberation_red', $opening, true) && in_array('zap_red', $opening, true),
+                'Suraj did not keep an attack and spell for his opening turn');
+            checkRoguelike(FaBWTRIntellectModifier(2) === -1, 'Suraj did not drop to four intellect after his opening draw');
+        }
+        if ($opponent === 'rogue043') {
+            $trap = GetArsenal(2)[0] ?? null;
+            checkRoguelike(($trap->CardID ?? '') === 'boulder_trap_yellow' && empty($trap->FaceDown), 'Togark did not set a visible trap');
+        }
         checkRoguelike(FaBBotAct(2), "Bot did not take its opening step for $opponent");
+        if ($opponent === 'rogue041') {
+            $lead = (object)['CardID' => 'fervent_forerunner_red', 'TurnEffects' => []];
+            if (!FaBCRUCount(2, 'ATTACKS')) FaBCRUAdd(2, 'ATTACKS');
+            FaBRoguelikeHit(2, '', $lead, 1);
+            FaBRoguelikeHit(2, '', $lead, 1);
+            checkRoguelike(count(FaBChoiceRefs(2, 'Hand', ['base' => 'wounding_blow'])) === 1
+                && in_array('GO_AGAIN', $lead->TurnEffects, true), 'The Scarbit Pair did not get exactly one follow-up');
+        }
+        if ($opponent === 'rogue042') {
+            FaBRoguelikeRandomDiscard(2, (object)['CardID' => 'head_jab_red']);
+            checkRoguelike(!FaBChoiceRefs(2, 'Arena', ['base' => 'might']), 'A small discard triggered Hide Tanner');
+            FaBRoguelikeRandomDiscard(2, (object)['CardID' => 'pack_call_red']);
+            FaBRoguelikeRandomDiscard(2, (object)['CardID' => 'pack_call_red']);
+            checkRoguelike(count(FaBChoiceRefs(2, 'Arena', ['base' => 'might'])) === 2
+                && !FaBChoiceRefs(2, 'Equipment', ['base' => 'hide_tanner']), 'Hide Tanner failed to cash in once for two Might');
+        }
+        if ($opponent === 'rogue043') {
+            FaBRoguelikeStartTurn(2);
+            checkRoguelike(!FaBChoiceRefs(2, 'Arsenal') && FaBChoiceRefs(2, 'Graveyard', ['base' => 'boulder_trap']),
+                'Togark did not clear an unused trap before switching to arrows');
+        }
+        if ($opponent === 'rogue047') {
+            $wager = (object)['Type' => 'MZMODAL', 'Tooltip' => 'Wager_with_defending_hero', 'Param' => '1|1|Wager&Decline'];
+            checkRoguelike(FaBBotChoice(2, $wager) === '0', 'The High Roller did not accept the wager');
+            $attack = AddCombatChain(2, CardID: 'wage_vigor_red', Owner: 2, Controller: 2, Role: 'ATTACK');
+            $uid = intval($attack->UniqueID);
+            checkRoguelike(FaBHVYWager(2, $uid, 1, ['vigor']) && !FaBHVYWager(2, $uid, 1, ['agility']),
+                'The High Roller did not make exactly one wager');
+            FaBHVYResolveWagers(2, $uid);
+            checkRoguelike(count(FaBChoiceRefs(1, 'Arena', ['base' => 'vigor'])) === 1, 'Blocking the wager did not award the player Vigor');
+        }
+        if ($opponent === 'rogue048') {
+            checkRoguelike(count(FaBChoiceRefs(2, 'Arena', ['base' => 'might'])) > 0, 'The Veteran did not open by casting bones');
+        }
+        if ($opponent === 'rogue037') {
+            $pending = FaBFindUID(intval(FaBGetState()['pendingPayment']['uid'] ?? 0));
+            checkRoguelike(($pending['object']->CardID ?? '') === 'destructive_deliberation_red',
+                'Suraj did not lead with his scripted attack');
+            FaBRoguelikeStartTurn(2);
+            FaBRoguelikeStartTurn(2);
+            checkRoguelike(FaBWTRIntellectModifier(2) === -2, 'Suraj did not stop losing intellect at three');
+        }
+        if ($opponent === 'rogue038') {
+            foreach (array_keys(FaBRoguelikeWorldData()['opponents'][$opponent]['cards']) as $card) {
+                checkRoguelike(intval(CardPower($card)) <= 1, "Belcher has a high-power card in its deck");
+            }
+            FaBRoguelikeStartTurn(2);
+            checkRoguelike((bool)FaBChoiceRefs(2, 'Hand', ['base' => 'gore_belching']), 'Belcher did not make Gore Belching');
+            $first = (object)['CardID' => 'gore_belching_red', 'TurnEffects' => []];
+            $second = clone $first;
+            FaBRoguelikeHit(2, '', $first, 1);
+            FaBRoguelikeHit(2, '', $second, 1);
+            checkRoguelike(in_array('GO_AGAIN', $first->TurnEffects, true)
+                && !in_array('GO_AGAIN', $second->TurnEffects, true), 'Belcher did not grant go again on only the first hit');
+        }
+        if ($opponent === 'rogue039') {
+            FaBCRUAdd(2, 'ATTACKS');
+            FaBRoguelikeChainLinkResolved(2, ['attackPower' => 5, 'defenseValue' => 4]);
+            checkRoguelike(!FaBChoiceRefs(2, 'Arena', ['base' => 'vigor']), 'A partial block made the crowd boo');
+            FaBRoguelikeChainLinkResolved(2, ['attackPower' => 5, 'defenseValue' => 5]);
+            checkRoguelike(count(FaBChoiceRefs(2, 'Arena', ['base' => 'vigor'])) === 1, 'A fully blocked first attack did not give the Guardian Vigor');
+        }
+        if ($opponent === 'rogue040') {
+            FaBCRUAdd(2, 'ATTACKS');
+            $charge = (object)['CardID' => 'headstrong_stampede_red', 'TurnEffects' => []];
+            FaBRoguelikeAttack(2, $charge);
+            checkRoguelike(in_array('WTR_POWER:3', $charge->TurnEffects, true), 'Stampede Alpha did not open with a charge');
+            FaBRoguelikeStartTurn(2);
+            $state = FaBGetState();
+            $state['defender'] = 2;
+            $state['attackTarget'] = ['type' => 'HERO'];
+            FaBSetState($state);
+            FaBRoguelikeHit(1, '', (object)['CardID' => 'head_jab_red', 'TurnEffects' => []], 1);
+            FaBRoguelikeStartTurn(2);
+            checkRoguelike(empty(FaBGetState()['roguelikeEncounter']['stampedeCharged']), 'A hit did not break the Alpha’s next charge');
+        }
         ++$fights;
     }
 }

@@ -6,6 +6,7 @@ function FaBSUPClear(int $p,string $key): void {FaBWTRSetEffects($p,array_values
 function FaBSUPCrowd(int $p,bool $cheer): void {
     if(!FaBSeatIsLive($p))return;
     FaBSUPAdd($p,$cheer?'CHEER':'BOO');
+    if (!$cheer && !empty(FaBGetState()['roguelikeRun'])) FaBRoguelikeBoo($p);
     if($cheer && FaBSUPAllLife($p,true))foreach(FaBCRUEquipment($p,'comeback_kicks') as $r)FaBROSQueue($p,'comeback_kicks',FaBPENUID($r));
     if(!FaBWTRHeroActive($p))return;
     $hero=GetHero($p)[0]??null;$id=$hero->CardID??'';

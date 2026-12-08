@@ -602,6 +602,7 @@ function FaBDiscardRandom(int $player, int $amount = 1): array {
             $discarded[] = $uid;
             $discardGraveEntry = intval(FaBARCCard($uid, 'dynReincarnateGraveEntry', 0));
             if (function_exists('FaBWTRCardDiscarded')) FaBWTRCardDiscarded($player, (string)$cardID, $uid, $discardSource);
+            if ($discardSource !== null && !empty(FaBGetState()['roguelikeRun'])) FaBRoguelikeRandomDiscard($player, $discardSource);
             FaBDYNRandomDiscard($player,$uid,(string)$cardID,$discardSource,$discardGraveEntry,$reincarnateEligible);
         }
     }
@@ -1458,6 +1459,8 @@ function OnHit($player, $mzID, $amount) {
 
 function OnChainLinkResolved($player, $mzID) {
     $params = compact('mzID'); $found = FaBIdentityFromMZ((string)$mzID);
+    $state = FaBGetState();
+    if ($found !== null && !empty($state['roguelikeRun'])) FaBRoguelikeChainLinkResolved(intval($player), $state);
     if($found){FaBOMNRepeatAttack(intval($player),intval($found['object']->UniqueID));FaBHVYResolveWagers(intval($player),intval($found['object']->UniqueID));FaBMSTChainResolved(intval($player),$found['object']);FaBROSChainEnd();}
     $count = $found === null ? 0 : FaBRunSourceMacro('ChainLinkResolved', intval($player), $found['object']->CardID, $params);
     return $count + (function_exists('DispatchMacroListeners') ? DispatchMacroListeners('ChainLinkResolved', intval($player), $params) : 0);

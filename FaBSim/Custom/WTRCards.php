@@ -849,7 +849,7 @@ function FaBWTRNeedsDiscard(string $id): bool {
     return in_array(FaBWTRBase($id),['madcap_charger','madcap_muscle','savage_beatdown','alpha_rampage','bloodrush_bellow','breakneck_battery','primeval_bellow','reckless_swing','savage_feast','savage_swing','wrecker_romp','barraging_big_horn','swing_fist_think_later'],true);
 }
 function FaBWTRCanDraw(int $player):bool{foreach(FaBWTREffects($player)as$effect)if(($effect['type']??'')==='NO_DRAW_ACTION_PHASE'&&GetCurrentPhase()==='MAIN')return false;return true;}
-function FaBWTRIntellectModifier(int $player):int{$evo=FaBSEACount($player,'INTELLECT')+FaBROSIntellect($player)+FaBEVOEffect($player,'INTELLECT')+FaBHVYCount($player,'BASE_INTELLECT');foreach(FaBLiveSeats() as $seat)$evo-=count(FaBMONArena($seat,'contest_the_mindfield'));foreach(FaBWTREffects($player)as$effect)if(($effect['type']??'')==='INTELLECT')return $evo+intval($effect['amount']);return $evo;}
+function FaBWTRIntellectModifier(int $player):int{$evo=FaBSEACount($player,'INTELLECT')+FaBROSIntellect($player)+FaBEVOEffect($player,'INTELLECT')+FaBHVYCount($player,'BASE_INTELLECT')+FaBRoguelikeIntellectModifier($player);foreach(FaBLiveSeats() as $seat)$evo-=count(FaBMONArena($seat,'contest_the_mindfield'));foreach(FaBWTREffects($player)as$effect)if(($effect['type']??'')==='INTELLECT')return $evo+intval($effect['amount']);return $evo;}
 
 /** Disable's Crush earns a responseable layer; no Arsenal card moves at capture. */
 function FaBWTRQueueDisableCrush(int $player,int $defender,object $attack):void {

@@ -142,10 +142,23 @@ function FaBRoguelikeContent(): array {
         }
         foreach ($world['regions'] as &$region) {
             if (!isset($region['act'])) continue;
-            $region['act']['rounds'] = FaBRoguelikeRounds($region['act']['rounds'], $encounters);
-            if (isset($region['act']['detours'])) {
-                [$region['act']['detours']] = FaBRoguelikeRounds([$region['act']['detours']], $encounters);
+            $act = &$region['act'];
+            $act['rounds'] = FaBRoguelikeRounds($act['rounds'], $encounters);
+            if (isset($act['detours'])) $act['detours'] = FaBRoguelikeRounds($act['detours'], $encounters);
+            if (isset($act['legacyRounds'])) {
+                $legacy = $act;
+                $legacy['title'] = 'Act II · ' . $region['name'];
+                foreach (['rounds', 'story', 'travel'] as $key) {
+                    $legacy[$key] = array_map(fn($round) => $act[$key][$round], $act['legacyRounds']);
+                }
+                $hunts = array_replace(...array_values($act['detours']));
+                $legacy['retiredBosses'] = ['rhinar' => $hunts['rhinar']];
+                unset($hunts['rhinar']);
+                $legacy['detours'] = [count($legacy['rounds']) - 1 => $hunts];
+                unset($legacy['legacyRounds'], $act['legacyRounds']);
+                $region['legacyAct'] = $legacy;
             }
+            unset($act);
         }
         unset($region, $world['opponents']);
     }
@@ -189,10 +202,12 @@ function FaBRoguelikeEncounter(array $input): array {
     $round = $input['round'];
     if ($act !== null) {
         if ($content['world'] === null) throw new InvalidArgumentException('Content Pack 1 is not enabled.');
-        $actContent = $content['world']['regions'][$act]['act'] ?? null;
-        $opponent = $actContent['rounds'][$round][$enemy] ?? null;
+        $region = $content['world']['regions'][$act] ?? [];
+        $actContent = ($input['campaign'] ?? null) === $act
+            ? ($region['act'] ?? null) : ($region['legacyAct'] ?? $region['act'] ?? null);
+        $opponent = $actContent['rounds'][$round][$enemy] ?? $actContent['detours'][$round][$enemy] ?? null;
         if ($actContent !== null && $round === count($actContent['rounds']) - 1) {
-            $opponent ??= $actContent['detours'][$enemy] ?? null;
+            $opponent ??= $actContent['retiredBosses'][$enemy] ?? null;
         }
         if (!isset($input['deck'], $input['gear'], $input['powers'])) throw new InvalidArgumentException('Missing run loadout.');
     } else {
@@ -251,7 +266,7 @@ function FaBRoguelikeEncounter(array $input): array {
         'powers' => $powers,
         'botProfile' => match ($enemy) {
             'rogue008', 'rogue015', 'rogue017', 'rogue019' => 'ira',
-            'rogue016', 'rogue024' => 'lexi',
+            'rogue016', 'rogue024', 'rogue043' => 'lexi',
             'rogue014' => 'arakni',
             default => 'roguelike',
         },

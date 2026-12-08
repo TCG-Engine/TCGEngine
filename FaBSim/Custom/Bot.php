@@ -46,6 +46,7 @@ function FaBBotChoice(int $p,object $d): ?string {
         return (string)intval($bounds[$d->Tooltip==='Choose_number_of_boosts'?1:0]??0);
     }
     if($d->Type==='MZMODAL'){
+        if ($d->Tooltip === 'Wager_with_defending_hero' && FaBRoguelikeHero($p) === 'rogue047') return '0';
         if(FaBIsProfessorBot($p)&&str_contains($d->Tooltip,'Banish_top_card_to_boost'))return FaBProfessorBoostChoice($p);
         $parts=explode('|',$d->Param,3);$n=intval($parts[0]);
         // Art of War: pump the whole chain and exchange an attack for two cards.
@@ -91,7 +92,9 @@ function FaBBotAct(int $p): bool {
         $dq->PopDecision($p);$dq->ExecuteStaticMethods($p,$answer);return true;
     }
     $s=FaBGetState();$candidates=[];
+    $encounterHero = empty($s['roguelikeRun']) ? '' : FaBRoguelikeHero($p);
     $swashbuckler = !empty($s['roguelikeRun']) && (GetHero($p)[0]->CardID ?? '') === 'rogue027';
+    $oracleOpening = ($s['roguelikeEncounter']['oracleTurns'] ?? 0) === 1 && FaBRoguelikeHero($p) === 'rogue037';
     foreach(array_merge(['Hand','Arsenal','Banish','Weapons','Equipment','Hero'],FaBSEAHero($p)?['Arena','Graveyard','CombatChain']:(FaBIsLeviaBot($p)?['CombatChain']:((FaBIsPrismBot($p)||FaBIsLexiBot($p)||FaBIsDromaiBot($p))?['Arena']:[]))) as $z)foreach(FaBChoiceRefs($p,$z) as $ref){
         $o=FaBIdentityFromMZ($ref)['object'];$keep=FaBBotKeepValue($o,$p);
         if(CanPitchCard($p,$ref))$candidates[]=[FaBIsDromaiBot($p)?FaBDromaiPitchScore($p,$o):100+intval(CardPitch($o->CardID))*5-$keep,'PITCH',$ref];
@@ -136,6 +139,25 @@ function FaBBotAct(int $p): bool {
             if(FaBIsUzuriBot($p))$v=FaBUzuriPlayScore($p,$o,$z);
             if(FaBIsArakniBot($p))$v=FaBArakniPlayScore($p,$o,$z);
             if(FaBIsDromaiBot($p))$v=FaBDromaiPlayScore($p,$o,$z);
+            if ($encounterHero === 'rogue044' && FaBWTRBase($o->CardID) === 'rocktop_bellow') {
+                // Leave two resources for an attack after the Bellow.
+                $v = FaBAvailablePitch($p, intval($o->UniqueID)) >= FaBCardCost($o, $p) + 2 ? 25 : -100;
+            }
+            if ($encounterHero === 'rogue046' && FaBWTRBase($o->CardID) === 'wild_ride'
+                && FaBHandCount($p) >= 3 && FaBAvailablePitch($p, intval($o->UniqueID)) >= FaBCardCost($o, $p) + 2) {
+                $v += 10;
+            }
+            if ($encounterHero === 'rogue048' && $o->CardID === 'cast_bones_red') {
+                $hasMightTurn = FaBHVYCount($p, 'DESTROYED_might') || FaBChoiceRefs($p, 'Arena', ['base' => 'might']);
+                $v = $hasMightTurn ? -100 : 25;
+            }
+            if ($oracleOpening) {
+                $v += match ($o->CardID) {
+                    'destructive_deliberation_red' => FaBCRUCount($p, 'ATTACKS') === 0 ? 20 : 0,
+                    'zap_red' => FaBCRUCount($p, 'ATTACKS') > 0 ? 20 : 0,
+                    default => 0,
+                };
+            }
             $candidates[]=[$v,'PLAY',$ref];
         }
         if(FaBWTRCanActivate($p,$ref)){
@@ -155,6 +177,7 @@ function FaBBotAct(int $p): bool {
             if(FaBIsUzuriBot($p))$v=FaBUzuriAbilityScore($p,$o);
             if(FaBIsArakniBot($p))$v=FaBArakniAbilityScore($p,$o);
             if(FaBIsDromaiBot($p))$v=FaBDromaiAbilityScore($p,$o);
+            if ($encounterHero === 'rogue046' && $o->CardID === 'mandible_claw' && FaBCRUCount($p, 'ATTACKS') > 0) $v += 20;
             if(FaBSEAHero($p)){if(FaBMONArenaCanAttack($p,FaBIdentityFromMZ($ref)))$v=8+intval(CardPower($o->CardID));elseif($z==='Hero'||$o->CardID==='gold')$v=4;elseif(FaBSEACogLimit($o->CardID)>0)$v=5;}
             $candidates[]=[$v,'ACTIVATE',$ref];
         }

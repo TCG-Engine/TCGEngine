@@ -200,8 +200,10 @@ GrandArchiveSim/WebpImages/*
 !FaBSim/concat/
 FaBSim/concat/*
 !FaBSim/concat/rogue0[0-3][0-9].webp
+!FaBSim/concat/rogue04[0-8].webp
 !FaBSim/concat/rogue[678][01][0-9].webp
 !FaBSim/WebpImages/
 FaBSim/WebpImages/*
 !FaBSim/WebpImages/rogue0[0-3][0-9].webp
+!FaBSim/WebpImages/rogue04[0-8].webp
 !FaBSim/WebpImages/rogue[678][01][0-9].webp

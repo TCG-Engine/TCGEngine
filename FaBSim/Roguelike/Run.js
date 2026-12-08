@@ -37,11 +37,15 @@
                 market: run.market ? {...run.market, id: 8} : null,
                 rewardFrame: run.offers.length ? {kind: 'cards', mode: 'add', stock: run.offers.filter(id => id !== 'skip'), reroll: {slots: events.rewardSlots}} : null};
         }
-        if (worldContent && run?.result === 'won' && run.finalOpponent === 'rogue008' && !run.archiveFight && !run.world) {
+        if (worldContent && run?.result === 'won' && run.finalOpponent === 'rogue008'
+            && !run.campaign && !run.archiveFight && !run.world) {
             run = {...run, result: '', world: {location: worldContent.start, completed: []}};
         }
-        if (run?.act === 'savage_lands' && run.route?.length === 2 && activeAct()?.rounds.length === 3) {
-            run = {...run, round: run.round === 1 ? 2 : run.round, route: activeRounds().map(Object.keys)};
+        if (run?.act && activeAct()) {
+            const rounds = activeRounds();
+            const legacyRound = run.act === 'savage_lands' && run.route?.length === 2 && run.round === 1;
+            const regionalHunts = run.regionalHunts ?? (run.regionalHunt ? {[rounds.length - 1]: run.regionalHunt} : {});
+            run = {...run, round: legacyRound ? 2 : run.round, route: rounds.map(Object.keys), regionalHunts};
         }
     }
 
@@ -159,10 +163,10 @@
     }
 
     async function startEncounter(opponent) {
-        const {hero, background, round, health, deck, gear, powers, act, washedScent} = run;
+        const {hero, background, round, health, deck, gear, powers, act, campaign, washedScent} = run;
         const earlierSave = saved;
         status.textContent = 'Preparing your match…';
-        const battle = await request('start', {hero, background, round, health, deck, gear, powers, opponent, act, washedScent});
+        const battle = await request('start', {hero, background, round, health, deck, gear, powers, opponent, act, campaign, washedScent});
         if (earlierSave !== saved) throw new Error('This run changed in another tab.');
         saveRun({...run, encounterPreview: null, battle: {...battle, opponent}});
         location.assign(battleURL(battle));
@@ -180,9 +184,9 @@
         }
         const won = winner === 1;
         const cave = opponent === content.cave.id;
-        const detour = Boolean(activeAct()?.detours?.[opponent]);
+        const detour = Boolean(activeAct()?.detours?.[run.round]?.[opponent]);
         const finalRound = Boolean(run.archiveFight) || (!detour && run.round === activeRounds().length - 1);
-        const reachedWorld = Boolean(worldContent) && won && finalRound && !run.archiveFight;
+        const reachedWorld = Boolean(worldContent) && won && finalRound && !run.archiveFight && !run.campaign;
         const enemy = encounterInfo(opponent);
         const rewardGold = enemy.gold ?? (cave || (!run.act && run.round < 3) ? 2 : 3);
         const next = {...run, battle: null, health: won ? Math.min(99, Math.max(cave ? 20 : 1, health)) : 0,
@@ -195,7 +199,7 @@
         if (won && !cave && !detour && !run.archiveFight) {
             next.routeHistory = {...run.routeHistory, [run.round]: opponent};
         }
-        if (won && detour) next.regionalHunt = opponent;
+        if (won && detour) next.regionalHunts = {...run.regionalHunts, [run.round]: opponent};
         if (reachedWorld) {
             next.world = run.act
                 ? {location: run.act, completed: [...run.world.completed, run.act]}
@@ -211,7 +215,8 @@
     }
 
     function activeAct() {
-        return worldContent?.regions[run.act]?.act;
+        const region = worldContent?.regions[run.act];
+        return run.campaign ? region?.act : region?.legacyAct ?? region?.act;
     }
 
     function contentPackPaused() {
@@ -223,7 +228,7 @@
     }
 
     function encounterInfo(id) {
-        return run.act ? activeRounds()[run.round][id] ?? activeAct()?.detours?.[id]
+        return run.act ? activeRounds()[run.round][id] ?? activeAct()?.detours?.[run.round]?.[id] ?? activeAct()?.retiredBosses?.[id]
             : id === content.cave.id ? content.cave.enemy
             : content.archive[id] || content.rounds[run.round][id];
     }
@@ -243,19 +248,9 @@
         const heading = setupHeading('Choose a hero');
         const parent = cardChoices();
         for (const [id, hero] of Object.entries(content.heroes)) {
-            cardButton(hero.name, hero.hero, () => showBounty(id), parent);
+            cardButton(hero.name, hero.hero, () => showBackground(id), parent);
         }
         if (focus) heading.focus();
-    }
-
-    function showBounty(hero) {
-        view.replaceChildren();
-        narrate(dialogue.tavern.bounty);
-        const heading = setupHeading('Choose a bounty');
-        const parent = cardChoices();
-        cardButton('The bounty for Ira', 'rogue008', () => showBackground(hero), parent);
-        button('Back', () => showSetup(true));
-        heading.focus();
     }
 
     function showBackground(hero) {
@@ -267,7 +262,7 @@
         for (const [id, background] of Object.entries(content.heroes[hero].backgrounds)) {
             // Arakni's backgrounds all share Spider's Bite as their first weapon.
             const art = hero === 'arakni' ? background.gear[1] : background.gear[0];
-            const choice = button(background.name, () => beginRun(hero, id), parent, '', `/TCGEngine/FaBSim/WebpImages/${art}.webp`);
+            const choice = button(background.name, () => worldContent ? showRegion(hero, id) : beginRun(hero, id), parent, '', `/TCGEngine/FaBSim/WebpImages/${art}.webp`);
             const copy = choice.querySelector('.fab-run-button-copy');
             const title = copy.firstElementChild;
             title.id = `fab-background-${id}`;
@@ -286,7 +281,22 @@
             copy.append(loadout);
             choice.setAttribute('aria-describedby', loadout.id);
         }
-        button('Back', () => showBounty(hero));
+        button('Back', () => showSetup(true));
+        heading.focus();
+    }
+
+    function showRegion(hero, background) {
+        view.replaceChildren();
+        const heading = setupHeading('Choose a region');
+        const parent = choices();
+        const frontier = worldContent.start;
+        button(worldContent.regions[frontier].name, () => beginRun(hero, background, frontier), parent,
+            'Track Ira across the frontier.');
+        for (const [id, region] of Object.entries(worldContent.regions)) {
+            if (region.act) button(region.name, () => beginRun(hero, background, id), parent,
+                'Follow the missing hunting party and take on optional hunts.');
+        }
+        button('Back', () => showBackground(hero));
         heading.focus();
     }
 
@@ -302,8 +312,15 @@
             route: content.rounds.map(entries => events.pick(Object.keys(entries), 2))};
     }
 
-    function beginRun(hero, background) {
+    function beginRun(hero, background, campaign = 'solana_frontier') {
         const next = createRun(hero, background);
+        next.campaign = campaign;
+        const act = worldContent?.regions[campaign]?.act;
+        if (act) {
+            next.act = campaign;
+            next.actArrival = Boolean(act.intro);
+            next.route = act.rounds.map(Object.keys);
+        }
         next.travel = [{...events.offer(next, {slots: ['Power', 'Power', 'Power']}), mandatory: true, openingReward: true}];
         update(next);
     }
@@ -379,7 +396,7 @@
             const round = run.round + (frame.cave || frame.detour ? 0 : 1);
             let travel;
             if (frame.cave) travel = [events.event(10)];
-            else if (frame.detour) travel = run.travel.filter(stop => !isRegionalMapStop(stop));
+            else if (frame.detour) travel = run.travel.filter(stop => stop.kind !== 'regionalDetour');
             else if (run.act) travel = regionalTravel(round);
             else {
                 travel = [events.crossroads(next)];
@@ -394,7 +411,7 @@
         const act = activeAct();
         const stops = [];
         if (act?.travel?.[round]?.length) stops.push({kind: 'regionalCrossroads', ids: act.travel[round]});
-        if (act?.detours && round === act.rounds.length - 1) stops.push({kind: 'regionalDetour'});
+        if (act?.detours?.[round]) stops.push({kind: 'regionalDetour'});
         return stops;
     }
 
@@ -413,7 +430,7 @@
         if (frame.kind === 'regionalResult') {
             showRegionalResult(frame, remaining);
         } else if (frame.kind === 'cards') {
-            if (frame.openingReward) narrate(dialogue.tavern.reward);
+            if (frame.openingReward) narrate(run.act ? 'Take one power with you into the Savage Lands.' : dialogue.tavern.reward);
             showCardChoice(frame, (next, card) => {
                 if (frame.regionalEvent && card) {
                     const name = content.cardNames[card] ?? card;
@@ -800,10 +817,11 @@
                     status.textContent = cleared ? `You’ve completed ${region.name}.` : `${region.name} is not yet available.`;
                     return;
                 }
-                const route = region.act.rounds.map(row => Object.keys(row));
-                const actArrival = Boolean(region.act.intro);
+                const act = region.legacyAct ?? region.act;
+                const route = act.rounds.map(Object.keys);
+                const actArrival = Boolean(act.intro);
                 update({...run, act: id, actArrival, world: {...run.world, location: id}, round: 0, route, routeHistory: {},
-                    finalOpponent: null, openingTravelDone: false, regionalHistory: {}, regionalHunt: null, scouted: false, washedScent: false});
+                    finalOpponent: null, openingTravelDone: false, regionalHistory: {}, regionalHunts: {}, scouted: false, washedScent: false});
                 document.getElementById(actArrival ? 'fab-act-arrival-heading' : 'fab-route-heading')?.focus();
             }, map);
             hotspot.className = 'fab-run-world-hotspot';
@@ -893,7 +911,7 @@
         showRunStats(header);
         const location = document.createElement('div');
         location.className = 'fab-run-location';
-        const heading = setupHeading(act?.title ?? 'Act I · Solana Frontier', location, 'h2');
+        const heading = setupHeading(act?.title ?? (run.campaign ? 'Solana Frontier' : 'Act I · Solana Frontier'), location, 'h2');
         heading.id = 'fab-route-heading';
         showAbandonButton(location);
         header.append(location);
@@ -918,12 +936,13 @@
                 const available = !active ? [] : round === 0 ? (run.openingTravelDone ? [] : stops) : pendingEvents;
                 rows.push({ids: stops, round, kind: 'event', available, visited: run.regionalHistory?.[round]});
             }
-            if (act?.detours && round === run.route.length - 1) {
-                const hunts = Object.keys(act.detours);
-                rows.push({ids: hunts, round, kind: 'hunt', available: active && huntAvailable ? hunts : [], visited: run.regionalHunt});
+            if (act?.detours?.[round]) {
+                const hunts = Object.keys(act.detours[round]);
+                rows.push({ids: hunts, round, kind: 'hunt', available: active && huntAvailable ? hunts : [], visited: run.regionalHunts?.[round]});
             }
             return [...rows, combat];
         });
+        if (stages.length > 8) field.style.minHeight = `${stages.length * 62}px`;
         const rows = stages.map(({ids, round, kind, available, visited}, row) => ids.map((id, index) => ({
             id,
             round,
@@ -958,7 +977,7 @@
         for (const nodes of rows) {
             for (const {id, round, kind, x, y, visited, active} of nodes) {
                 const isEvent = kind === 'event';
-                const opponent = isEvent ? events.regionalEvents[id] : kind === 'hunt' ? act.detours[id] : rounds[round][id];
+                const opponent = isEvent ? events.regionalEvents[id] : kind === 'hunt' ? act.detours[round][id] : rounds[round][id];
                 const detail = isEvent ? 'Optional travel event'
                     : `${opponent.name} · ${opponent.health} life${opponent.gold ? ` · ${opponent.gold} gold on victory` : ''}`;
                 const marker = active
@@ -1033,7 +1052,7 @@
         if (run.act) {
             paragraph(`${opponent.health} life${opponent.gold ? ` · ${opponent.gold} gold on victory` : ''}`);
             if (opponent.threat) paragraph(opponent.threat);
-            if (activeAct()?.detours?.[id]) {
+            if (activeAct()?.detours?.[run.round]?.[id]) {
                 paragraph(opponent.reward ? `Victory reward · ${content.cardNames[opponent.reward]}` : 'Victory reward · A rare power');
             }
             if (id === 'rogue004' && run.washedScent) paragraph('Bloodroot Ford weakens the Brawnhide’s first attack by 2.');
@@ -1058,7 +1077,7 @@
             showWorldMap();
             return;
         }
-        const arrivalAct = run.actArrival ? activeAct() : null;
+        const arrivalAct = run.actArrival && !travel[0]?.openingReward ? activeAct() : null;
         const mapTravel = !travel.length || (run.act && travel.every(isRegionalMapStop));
         const showingMap = !paused && !arrivalAct && !run.archiveFight && !result && !battle && !rewardFrame && !market && mapTravel
             && !(encounterPreview && (run.act || testMode));
@@ -1164,15 +1183,15 @@
 
         for (const [id, {name, act}] of Object.entries(worldContent?.regions ?? {})) {
             if (!act) continue;
-            const state = {act: id, world: {location: id, completed: []}};
+            const state = {act: id, campaign: id};
             const route = act.rounds.map(Object.keys);
             if (act.intro) checkpoints.push([`${name} arrival`, {...state, route, actArrival: true}]);
             checkpoints.push([`${name} route map`, {...state, route}]);
             regionPresets.push([act.title, encounterPresets(act.rounds, state)]);
             if (act.detours) {
-                const round = act.rounds.length - 1;
-                regionPresets.push([`${name} optional hunts`, Object.entries(act.detours).map(([id, enemy]) =>
-                    [enemy.name, {...state, route, round, encounterPreview: id}])]);
+                regionPresets.push([`${name} optional hunts`, Object.entries(act.detours).flatMap(([round, hunts]) =>
+                    Object.entries(hunts).map(([id, enemy]) =>
+                        [enemy.name, {...state, route, round: Number(round), encounterPreview: id}]))]);
             }
             if (act.travel) {
                 regionPresets.push([`${name} travel events`, act.travel.flatMap((stops, round) => stops.map(id =>

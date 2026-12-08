@@ -33,6 +33,9 @@ try {
             if (!is_string($input[$field] ?? null)) throw new InvalidArgumentException('Invalid encounter setup.');
         }
         if (isset($input['act']) && !is_string($input['act'])) throw new InvalidArgumentException('Invalid encounter act.');
+        if (isset($input['campaign']) && !in_array($input['campaign'], ['solana_frontier', 'savage_lands'], true)) {
+            throw new InvalidArgumentException('Invalid campaign region.');
+        }
         if (isset($input['washedScent']) && !is_bool($input['washedScent'])) throw new InvalidArgumentException('Invalid trail preparation.');
         if (!is_int($input['round'] ?? null) || !is_int($input['health'] ?? null)) {
             throw new InvalidArgumentException('Invalid encounter setup.');

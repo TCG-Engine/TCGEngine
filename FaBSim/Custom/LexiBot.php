@@ -22,12 +22,16 @@ function FaBLexiArsenalScore(object $o,int $p): float {
     return FaBLexiKeepValue($o,$p)+10+(FaBHasType($o,'Lightning')?5:0)+(FaBWTRBase($o->CardID)==='electrify'?4:0);
 }
 function FaBLexiEncounterRanger(int $p): bool {
-    return in_array(FaBRoguelikeHero($p), ['rogue016', 'rogue024'], true);
+    return in_array(FaBRoguelikeHero($p), ['rogue016', 'rogue024', 'rogue043'], true);
 }
 function FaBLexiPlayScore(int $p,object $o,string $zone): float {
     $b=FaBWTRBase($o->CardID);$s=FaBGetState();$mine=$p===intval(GetTurnPlayer());
     if($b==='lightning_press')return intval($s['attacker'])===$p&&FaBAttackPower($s)<=FaBDefenseValue($s,intval($s['defender']))+3?18:-100;
     if($b==='pitfall_trap')return FaBIsDefendingHero($p,$s)&&FaBAttackPower($s)>FaBDefenseValue($s,$p)?20:-100;
+    if ($b === 'boulder_trap' && FaBRoguelikeHero($p) === 'rogue043' && FaBIsDefendingHero($p, $s)) {
+        $remaining = FaBAttackPower($s) - FaBDefenseValue($s, $p);
+        return FaBOUTTrapCondition($o) || $remaining >= GetHealth($p) ? 20 : -100;
+    }
     if(!$mine)return -100;
     // Older encounters can already have a support action occupying the only arrow slot.
     if ($zone === 'Arsenal' && FaBLexiEncounterRanger($p) && FaBHasType($o, 'Action')

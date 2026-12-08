@@ -77,6 +77,12 @@ test('Savage Lands travel choices change life, gold, decks, and the next fight',
     assert.equal(tribute.mandatory, true);
     assert.equal(blessing.stock.length, 3);
     assert.ok(blessing.stock.every(id => content.legacy.powers[id].rarity === 'Rare'));
+    const [safeRoute, shortcut] = choices('trapped_pathway');
+    assert.equal(safeRoute[1]().health, undefined);
+    assert.equal(safeRoute[1]().gold, undefined);
+    assert.equal(shortcut[1]().health, run.health - 3);
+    assert.equal(shortcut[1]().gold, run.gold + 5);
+    assert.equal(regionalEvents.trapped_pathway.choices({...run, health: 3})[1][2], false);
 });
 
 test('original shops, rarities, and deck-changing events', () => {
@@ -193,7 +199,7 @@ test('converts a browser save from the combat-only port', async () => {
         replaceChildren(...children) { this.textContent = ''; this.children = children; }
         addEventListener(type, listener) { this.events[type] = listener; }
         querySelectorAll(tag) {
-            return this.children.flatMap(child => [...(child.tag === tag ? [child] : []), ...child.querySelectorAll(tag)]);
+            return this.children.flatMap(child => [...(child.tag === tag ? [child] : []), ...(child.querySelectorAll?.(tag) ?? [])]);
         }
     }
     const events = {};

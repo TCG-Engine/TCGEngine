@@ -60,6 +60,7 @@ function FaBRoguelikeRangerStalemate(): bool {
 // Encounter-only card definitions live outside the constructed deck catalog.
 function FaBRoguelikeRegisterCards(): void {
     global $nameData, $typesData, $healthData, $intelligenceData, $powerData, $rarityData;
+    global $functional_textData, $functional_text_plainData, $type_textData;
     foreach (FaBRoguelikeLegacyDecks()['encounters'] as $id => [$name, $health, $intellect, $class]) {
         $nameData[$id] = $name;
         $typesData[$id] = [$class, 'Hero'];
@@ -70,9 +71,13 @@ function FaBRoguelikeRegisterCards(): void {
         foreach (FaBRoguelikeWorldData()['opponents'] as $id => $opponent) {
             if (!isset($opponent['intellect'])) continue;
             $nameData[$id] = $opponent['name'];
-            $typesData[$id] = [$opponent['class'], 'Hero'];
+            $typesData[$id] = array_merge($opponent['traits'] ?? [], [$opponent['class'], 'Hero']);
             $healthData[$id] = $opponent['health'];
             $intelligenceData[$id] = $opponent['intellect'];
+            if (isset($opponent['rules'])) {
+                $functional_textData[$id] = $functional_text_plainData[$id] = $opponent['rules'];
+                $type_textData[$id] = implode(' ', $typesData[$id]);
+            }
         }
     }
     foreach (['rogue002' => ['Tusk', 2], 'rogue005' => ['Greater Tusk', 4], 'rogue032' => ['Shock and Claw', 2]] as $id => [$name, $power]) {
@@ -94,7 +99,79 @@ function FaBRoguelikeHero(int $player): string {
 }
 
 function FaBRoguelikeSetup(int $player): void {
-    if (FaBRoguelikeHero($player) === 'rogue016') AddHand($player, 'searing_shot_red');
+    switch (FaBRoguelikeHero($player)) {
+        case 'rogue016':
+            AddHand($player, 'searing_shot_red');
+            break;
+        case 'rogue037':
+            AddArsenal($player, CardID: 'sink_below_red', Owner: $player, Controller: $player, FaceDown: 1);
+            break;
+        case 'rogue043':
+            AddArsenal($player, CardID: 'boulder_trap_yellow', Owner: $player, Controller: $player, FaceDown: 0);
+            break;
+        case 'rogue048':
+            if (!FaBChoiceRefs($player, 'Hand', ['base' => 'cast_bones'])) {
+                $ref = FaBChoiceRefs($player, 'Deck', ['base' => 'cast_bones'])[0] ?? '';
+                if ($ref !== '') FaBMoveUID(FaBPENUID($ref), 'Hand', $player);
+            }
+            break;
+    }
+}
+
+function FaBRoguelikeRandomDiscard(int $player, object $discarded): void {
+    if (FaBRoguelikeHero($player) !== 'rogue042' || FaBHVYOwnedPower($player, $discarded) < 6) return;
+    $ref = FaBChoiceRefs($player, 'Equipment', ['base' => 'hide_tanner'])[0] ?? '';
+    if ($ref === '' || HasNoAbilities(FaBIdentityFromMZ($ref)['object'])) return;
+    FaBMONDestroy(FaBPENUID($ref));
+    FaBHVYToken($player, 'might', 2, $player, false);
+}
+
+function FaBRoguelikeIntellectModifier(int $player): int {
+    if (FaBRoguelikeHero($player) !== 'rogue037') return 0;
+    return -min(2, FaBGetState()['roguelikeEncounter']['oracleTurns'] ?? 0);
+}
+
+function FaBRoguelikeSurajOpening(int $player): void {
+    // Keep his opening hand size, but supply the attack and spell if he spent either defending.
+    $opening = ['destructive_deliberation_red', 'zap_red'];
+    foreach ($opening as $card) {
+        $hand = array_filter(GetHand($player), fn($object) => is_object($object) && empty($object->removed));
+        $heldCounts = array_count_values(array_column($hand, 'CardID'));
+        if (isset($heldCounts[$card])) continue;
+        $incoming = null;
+        foreach (GetDeck($player) as $object) {
+            if (is_object($object) && empty($object->removed) && $object->CardID === $card) {
+                $incoming = intval($object->UniqueID);
+                break;
+            }
+        }
+        if ($incoming === null) continue;
+        // Exchange a low-pitch card first so he can still pay for the attack.
+        usort($hand, fn($a, $b) => intval(CardPitch($a->CardID)) <=> intval(CardPitch($b->CardID)));
+        foreach ($hand as $held) {
+            if (in_array($held->CardID, $opening, true) && $heldCounts[$held->CardID] === 1) continue;
+            FaBMoveUID(intval($held->UniqueID), 'Deck', $player);
+            FaBMoveUID($incoming, 'Hand', $player);
+            break;
+        }
+    }
+}
+
+function FaBRoguelikeBoneseerRitual(int $player): void {
+    $refs = array_slice(FaBChoiceRefs($player, 'Deck'), 0, 3);
+    if (!$refs) return;
+    FaBRevealChoices($player, implode('&', $refs));
+    $cards = array_map(fn($ref) => FaBIdentityFromMZ($ref)['object'], $refs);
+    usort($cards, fn($a, $b) => FaBBotKeepValue($b, $player) <=> FaBBotKeepValue($a, $player));
+    FaBMoveUID(intval(array_shift($cards)->UniqueID), 'Hand', $player);
+    if (!$cards) return;
+    usort($cards, fn($a, $b) => intval(CardPitch($b->CardID)) <=> intval(CardPitch($a->CardID)));
+    $pitched = FaBMoveUID(intval(array_shift($cards)->UniqueID), 'Pitch', $player);
+    if ($pitched !== null) {
+        AddResources($player, intval(GetResources($player)) + FaBMONPitchValue($player, $pitched->CardID), 'PITCH');
+        FaBRunSourceMacro('CardPitched', $player, $pitched->CardID, ['mzID' => FaBDTDSource(intval($pitched->UniqueID))]);
+    }
+    if ($cards) FaBARCToDeck($player, intval($cards[0]->UniqueID), false);
 }
 
 function FaBRoguelikeCost(int $player, string $cardID, bool $ability): int {
@@ -107,6 +184,49 @@ function FaBRoguelikeCost(int $player, string $cardID, bool $ability): int {
 function FaBRoguelikeStartTurn(int $player): void {
     $opponent = FaBDefaultDefender($player);
     switch (FaBRoguelikeHero($player)) {
+        case 'rogue036':
+            FaBRoguelikeBoneseerRitual($player);
+            break;
+        case 'rogue037':
+            $state = FaBGetState();
+            $turns = ($state['roguelikeEncounter']['oracleTurns'] ?? 0) + 1;
+            $state['roguelikeEncounter']['oracleTurns'] = $turns;
+            FaBSetState($state);
+            if ($turns === 1) FaBRoguelikeSurajOpening($player);
+            if ($turns <= 2 && function_exists('SetFlashMessage')) {
+                SetFlashMessage('Suraj will draw up to ' . (5 - $turns) . ' intellect at the end of this turn.');
+            }
+            break;
+        case 'rogue038':
+            AddHand($player, 'gore_belching_red');
+            break;
+        case 'rogue043':
+            $state = FaBGetState();
+            $turns = ($state['roguelikeEncounter']['wranglerTurns'] ?? 0) + 1;
+            $state['roguelikeEncounter']['wranglerTurns'] = $turns;
+            FaBSetState($state);
+            if ($turns === 2) {
+                $trap = FaBChoiceRefs($player, 'Arsenal', ['base' => 'boulder_trap'])[0] ?? '';
+                if ($trap !== '') FaBMoveUID(FaBPENUID($trap), 'Graveyard', $player);
+            }
+            break;
+        case 'rogue040':
+            $state = FaBGetState();
+            $turns = ($state['roguelikeEncounter']['stampedeTurns'] ?? 0) + 1;
+            $charging = $turns % 2 === 1;
+            $interrupted = !empty($state['roguelikeEncounter']['stampedeInterrupted']);
+            $state['roguelikeEncounter']['stampedeTurns'] = $turns;
+            $state['roguelikeEncounter']['stampedeCharged'] = $charging && !$interrupted;
+            unset($state['roguelikeEncounter']['stampedeInterrupted']);
+            FaBSetState($state);
+            if (function_exists('SetFlashMessage')) {
+                SetFlashMessage(match (true) {
+                    !$charging => 'The Stampede Alpha prepares its next charge. Hit it on your turn to stop the bonus.',
+                    $interrupted => 'Your hit broke the Stampede Alpha’s charge.',
+                    default => 'The Stampede Alpha charges. Its first attack gets +3 power.',
+                });
+            }
+            break;
         case 'rogue034':
             if (!empty(FaBGetState()['roguelikeEncounter']['strixScattered'])) FaBWTRAddEffect($player, 'NO_GO_AGAIN');
             break;
@@ -158,6 +278,13 @@ function FaBRoguelikeAttack(int $player, object $attack): void {
     $hero = FaBRoguelikeHero($player);
     $state = FaBGetState();
     $encounter = $state['roguelikeEncounter'] ?? [];
+    if (FaBCRUCount($player, 'ATTACKS') === 1) {
+        if ($hero === 'rogue037' && ($encounter['oracleTurns'] ?? 0) === 1) FaBWTRTag($attack, 'GO_AGAIN');
+        if ($hero === 'rogue040' && !empty($encounter['stampedeCharged'])) FaBWTRTag($attack, 'WTR_POWER:3');
+        if ($hero === 'rogue047' && !FaBHasKeyword($attack, 'Wager') && FaBFaiHeroHit()) {
+            FaBHVYWager($player, intval($attack->UniqueID), intval($state['defender']), ['vigor']);
+        }
+    }
     if (($encounter['act'] ?? '') === 'savage_lands') {
         if (in_array($hero, ['rogue004', 'rogue033'], true) && empty($encounter['opened'])) {
             $state['roguelikeEncounter']['opened'] = true;
@@ -185,6 +312,25 @@ function FaBRoguelikeAttack(int $player, object $attack): void {
 
 function FaBRoguelikeHit(int $player, string $source, object $attack, int $amount): void {
     $hero = FaBRoguelikeHero($player);
+    $state = FaBGetState();
+    if ($hero === 'rogue041' && FaBCRUCount($player, 'ATTACKS') === 1
+        && ($state['roguelikeEncounter']['scarbitTurn'] ?? -1) !== intval(GetTurnNumber())) {
+        $state['roguelikeEncounter']['scarbitTurn'] = intval(GetTurnNumber());
+        FaBSetState($state);
+        FaBWTRTag($attack, 'GO_AGAIN');
+        AddHand($player, 'wounding_blow_blue');
+    }
+    if ($hero === 'rogue038' && ($state['roguelikeEncounter']['belcherHitTurn'] ?? -1) !== intval(GetTurnNumber())) {
+        $state['roguelikeEncounter']['belcherHitTurn'] = intval(GetTurnNumber());
+        FaBSetState($state);
+        FaBWTRTag($attack, 'GO_AGAIN');
+    }
+    $defender = intval($state['defender']);
+    if (FaBFaiHeroHit() && $defender !== $player && FaBRoguelikeHero($defender) === 'rogue040'
+        && ($state['roguelikeEncounter']['stampedeTurns'] ?? 0) % 2 === 0) {
+        $state['roguelikeEncounter']['stampedeInterrupted'] = true;
+        FaBSetState($state);
+    }
     if ($hero === 'rogue016' && FaBWTRIsAttackAction($attack)) {
         AddDeck($player, 'searing_shot_red');
         $deck = &GetDeck($player);
@@ -209,6 +355,19 @@ function FaBRoguelikeHit(int $player, string $source, object $attack, int $amoun
     if ($hero === 'rogue029' && FaBWTRIsWeapon($attack)) {
         $weapon = FaBFindUID(intval(FaBObjectCounters($attack)['WEAPON_UID'] ?? 0))['object'] ?? null;
         if ($weapon !== null) FaBSetObjectCounter($weapon, 'POWER', (FaBPowerCounters($weapon) + 1) * ($amount >= 4 ? 2 : 1));
+    }
+}
+
+function FaBRoguelikeChainLinkResolved(int $player, array $state): void {
+    if (FaBRoguelikeHero($player) === 'rogue039' && FaBCRUCount($player, 'ATTACKS') === 1
+        && $state['attackPower'] > 0 && $state['defenseValue'] >= $state['attackPower']) {
+        FaBSUPCrowd($player, false);
+    }
+}
+
+function FaBRoguelikeBoo(int $player): void {
+    if (FaBRoguelikeHero($player) === 'rogue039' && !FaBSEAHeroCreationBlocked($player)) {
+        FaBHVYToken($player, 'vigor', 1, $player, false);
     }
 }
 
