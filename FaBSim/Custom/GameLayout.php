@@ -48,7 +48,8 @@ include __DIR__ . '/Playmats.php';
   --fab-panel:rgba(13,16,18,.88);
   --fab-slot:rgba(255,255,255,.045);
   --fab-line:rgba(255,255,255,.1);
-  --fab-card-size:clamp(68px,4.8vw,92px);
+  --fab-card-size:min(7.8vw,calc(14vh - 20px));
+  --fab-side:20px;
 }
 html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;font-family:Inter,Segoe UI,sans-serif}
 .fab-board{position:absolute;inset:0}
@@ -56,11 +57,11 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 .fab-board-opponent{top:0;border-bottom:1px solid var(--fab-field-line);background-color:var(--fab-field-cool);background-image:var(--fab-opponent-playmat,radial-gradient(ellipse at 50% 90%,var(--fab-light-cool),transparent 75%))}
 .fab-board-local{bottom:0;background-color:var(--fab-field-warm);background-image:var(--fab-local-playmat,radial-gradient(ellipse at 50% 10%,var(--fab-light-warm),transparent 75%))}
 #fab-duel-layout{
-  --fab-hand-card:clamp(68px,5.2vw,98px);
+  --fab-hand-card:max(68px,var(--fab-card-size));
   --fab-hand-inset:calc(var(--fab-hand-card) + 19px);
   --fab-arsenal-size:max(32px,calc(var(--fab-card-size)/2));
   --fab-hero-inset:max(20%,calc(var(--fab-hand-inset) + var(--fab-arsenal-size) + var(--fab-arsenal-gap)));
-  --fab-row-step:calc(var(--fab-card-size) + 8px);
+  --fab-row-step:calc(var(--fab-card-size) + 2px + 1vh);
   --fab-row-outer:calc(var(--fab-hero-inset) - var(--fab-row-step));
 }
 
@@ -76,7 +77,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 .fab-zone:not(.fab-stat)>div>span>span:not([data-mzid]):not([id]){display:none}
 
 /* Center ordinary hands and let larger hands scroll from the first card to the last. */
-#myHandSlot,#theirHandSlot{left:31%;right:31%;width:auto;height:var(--fab-hand-inset);padding:4px 4px 0;border-color:transparent;background:transparent;box-shadow:none;z-index:24;pointer-events:none}
+#myHandSlot,#theirHandSlot{left:25%;right:25%;width:auto;height:var(--fab-hand-inset);padding:4px 4px 0;border-color:transparent;background:transparent;box-shadow:none;z-index:24;pointer-events:none}
 #myHandSlot [data-mzid],#theirHandSlot [data-mzid]{pointer-events:auto}
 #myHandSlot{bottom:0}#theirHandSlot{top:8px}
 #myHandSlot:before,#theirHandSlot:before{display:none}
@@ -89,7 +90,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 
 /* Equipment uses one three-card column plus arms beside chest. P2 is turned 180 degrees on wider screens. */
 #myEquipmentSlot,#theirEquipmentSlot{width:calc(var(--fab-row-step) + var(--fab-card-size) + 4px);height:calc(var(--fab-row-step)*2 + var(--fab-card-size) + 4px);padding:0;border:0;background:transparent;box-shadow:none}
-#myEquipmentSlot{left:15px;bottom:calc(var(--fab-row-outer) + 3px)}#theirEquipmentSlot{right:15px;top:calc(var(--fab-row-outer) + 3px)}
+#myEquipmentSlot{left:calc(var(--fab-side) + 3px);bottom:calc(var(--fab-row-outer) + 3px)}#theirEquipmentSlot{right:calc(var(--fab-side) + 3px);top:calc(var(--fab-row-outer) + 3px)}
 #myEquipmentSlot:before,#theirEquipmentSlot:before{display:none}
 #myEquipment,#theirEquipment{position:relative!important;display:block!important;width:100%;height:100%;overflow:visible}
 #myEquipment,#theirEquipment{color:transparent;font-size:0}
@@ -109,7 +110,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 /* Hero in the middle, weapons flanking it, arsenal immediately beneath/above. */
 #myHeroSlot,#theirHeroSlot{left:calc(50% - (var(--fab-card-size) + 10px)/2);z-index:23}
 #theirHeroSlot{top:var(--fab-hero-inset)}#myHeroSlot{bottom:var(--fab-hero-inset)}
-#myWeaponsSlot,#theirWeaponsSlot{left:calc(50% - var(--fab-card-size)*1.5 - 10px);width:calc(var(--fab-card-size)*3 + 20px);height:calc(var(--fab-card-size) + 10px);padding:5px 0 0;border:0;background:transparent;box-shadow:none}
+#myWeaponsSlot,#theirWeaponsSlot{left:calc(50% - var(--fab-card-size)*1.5 - 1vh - 4px);width:calc(var(--fab-card-size)*3 + 2vh + 8px);height:calc(var(--fab-card-size) + 10px);padding:5px 0 0;border:0;background:transparent;box-shadow:none}
 #theirWeaponsSlot{top:var(--fab-hero-inset)}#myWeaponsSlot{bottom:var(--fab-hero-inset)}
 #myWeaponsSlot:before,#theirWeaponsSlot:before{display:none}
 #myWeapons,#theirWeapons{justify-content:space-between!important;align-items:center!important;width:100%;color:transparent;font-size:0}
@@ -124,7 +125,7 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 
 /* Compact Arena rows sit beside the equipment, toward the center line. */
 .fab-duel-arena{
-  position:absolute;z-index:22;left:calc(var(--fab-card-size)*2 + 36px);right:max(55%,calc(50% + 187px));
+  position:absolute;z-index:22;left:calc(var(--fab-side) + var(--fab-row-step) + var(--fab-card-size) + 16px);right:max(55%,calc(50% + var(--fab-card-size)*1.5 + 1vh + 8px));
   overflow:auto;scrollbar-width:thin
 }
 #fab-my-arena{top:calc(50% + 8px)}
@@ -135,13 +136,13 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 
 /* Equal-sized utility slots: graveyard / deck / banish, pitch beside deck. */
 #myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot,#myPitchSlot,#theirPitchSlot,#myHeroSlot,#theirHeroSlot{padding:4px}
-#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot{right:12px}
+#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot{right:var(--fab-side)}
 #theirBanishSlot{top:var(--fab-row-outer)}
 #theirDeckSlot,#theirPitchSlot{top:var(--fab-hero-inset)}
 #theirGraveyardSlot{top:calc(var(--fab-hero-inset) + var(--fab-row-step))}
 #myGraveyardSlot{bottom:calc(var(--fab-hero-inset) + var(--fab-row-step))}
 #myDeckSlot,#myPitchSlot{bottom:var(--fab-hero-inset)}
-#myPitchSlot,#theirPitchSlot{right:calc(var(--fab-row-step) + 12px)}
+#myPitchSlot,#theirPitchSlot{right:calc(var(--fab-side) + var(--fab-row-step))}
 #mySoulSlot{left:22%;bottom:4%}
 #theirSoulSlot{left:22%;top:4%}
 #myBanishSlot{bottom:var(--fab-row-outer)}
@@ -185,9 +186,9 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #theirHealthSlot{left:calc(50% - 20px);top:calc(var(--fab-hero-inset) + var(--fab-card-size) - 15px);z-index:27}
 #myChiSlot{right:calc(var(--fab-card-size)*2 + 28px);bottom:calc(4% + var(--fab-card-size) + 2px);z-index:27}
 #theirChiSlot{right:calc(var(--fab-card-size)*2 + 28px);top:calc(4% + var(--fab-card-size)*2 - 28px);z-index:27}
-#myResourcesSlot{right:calc(var(--fab-card-size)*1.5 + 5px);bottom:calc(var(--fab-hero-inset) + var(--fab-card-size)/2 - 15px);z-index:27}
-#theirResourcesSlot{right:calc(var(--fab-card-size)*1.5 + 5px);top:calc(var(--fab-hero-inset) + var(--fab-card-size)/2 - 15px);z-index:27}
-#myActionPointsSlot,#theirActionPointsSlot{position:absolute;right:calc(var(--fab-card-size) + 26px);z-index:27}
+#myResourcesSlot{right:calc(var(--fab-side) + var(--fab-row-step) + var(--fab-card-size)/2 - 15px);bottom:calc(var(--fab-hero-inset) + var(--fab-card-size)/2 - 15px);z-index:27}
+#theirResourcesSlot{right:calc(var(--fab-side) + var(--fab-row-step) + var(--fab-card-size)/2 - 15px);top:calc(var(--fab-hero-inset) + var(--fab-card-size)/2 - 15px);z-index:27}
+#myActionPointsSlot,#theirActionPointsSlot{position:absolute;right:calc(var(--fab-side) + var(--fab-card-size) + 14px);z-index:27}
 #myActionPointsSlot{bottom:calc(var(--fab-row-outer) + (var(--fab-card-size) - 40px)/2)}
 #theirActionPointsSlot{top:calc(4% + (var(--fab-card-size) - 40px)/2)}
 #theirActionPointsSlot .widget-button-pass{display:none}
@@ -195,12 +196,12 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 @media (min-width:600px){
   #theirEquipment>:is([data-equipment-slot="legs"],[data-equipment-slot="chest"],[data-equipment-slot="head"]){left:var(--fab-row-step)}
   #theirEquipment>:is([data-equipment-slot="arms"],[data-equipment-slot="off-hand"]){left:0}
-  #theirDeckSlot,#theirGraveyardSlot,#theirBanishSlot{left:12px;right:auto}
-  #theirPitchSlot{left:calc(var(--fab-row-step) + 12px);right:auto}
-  #theirResourcesSlot{left:calc(var(--fab-card-size)*1.5 + 5px);right:auto}
-  #theirActionPointsSlot{left:calc(var(--fab-card-size) + 26px);right:auto;top:calc(var(--fab-row-outer) + (var(--fab-card-size) - 40px)/2)}
-  #myChiSlot{right:calc(var(--fab-card-size)*2 + 18px);bottom:calc(var(--fab-hero-inset) - 16px)}
-  #theirChiSlot{left:calc(var(--fab-card-size)*2 + 18px);right:auto;top:calc(var(--fab-hero-inset) + var(--fab-card-size) - 46px)}
+  #theirDeckSlot,#theirGraveyardSlot,#theirBanishSlot{left:var(--fab-side);right:auto}
+  #theirPitchSlot{left:calc(var(--fab-side) + var(--fab-row-step));right:auto}
+  #theirResourcesSlot{left:calc(var(--fab-side) + var(--fab-row-step) + var(--fab-card-size)/2 - 15px);right:auto}
+  #theirActionPointsSlot{left:calc(var(--fab-side) + var(--fab-card-size) + 14px);right:auto;top:calc(var(--fab-row-outer) + (var(--fab-card-size) - 40px)/2)}
+  #myChiSlot{right:calc(var(--fab-side) + var(--fab-row-step) + var(--fab-card-size) - 2px);bottom:calc(var(--fab-hero-inset) - 16px)}
+  #theirChiSlot{left:calc(var(--fab-side) + var(--fab-row-step) + var(--fab-card-size) - 2px);right:auto;top:calc(var(--fab-hero-inset) + var(--fab-card-size) - 46px)}
 }
 
 @media (max-width:900px){
@@ -218,7 +219,9 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
     --fab-pile-size:clamp(29px,min(12vw,calc((100dvh - 300px) / 8)),44px);
     --fab-pile-step:calc(var(--fab-pile-size) + 8px);
     --fab-side-inset:calc(var(--fab-pile-size) + 18px);
-    --fab-rail-bottom:calc(var(--fab-mobile-hand-inset) + 2px)
+    --fab-rail-bottom:calc(var(--fab-mobile-hand-inset) + 2px);
+    --fab-row-step:calc(var(--fab-card-size) + 8px);
+    --fab-side:12px
   }
   #myWeaponsSlot,#theirWeaponsSlot{
     left:50%;transform:translateX(-50%);
@@ -289,9 +292,6 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 
 @media (min-width:1200px) and (min-height:820px){
   #fab-table.fab-roguelike-table #fab-duel-layout{
-    --fab-card-size:clamp(94px,min(6.1vw,12vh),144px);
-    --fab-hand-card:calc(var(--fab-card-size) + 8px);
-    --fab-hand-inset:calc(var(--fab-hand-card) + 16px);
     width:min(100%,clamp(1280px,150vh,1920px));margin-inline:auto
   }
   .fab-roguelike-table .fab-board{left:50%;right:auto;width:100vw;transform:translateX(-50%)}
