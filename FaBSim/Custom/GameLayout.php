@@ -143,6 +143,36 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 #mySoulSlot{left:22%;bottom:4%}
 #theirSoulSlot{left:22%;top:4%}
 #myBanishSlot{bottom:4%}
+:is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot,#myPitchSlot,#theirPitchSlot):not(:has([data-mzid])),:is(#myDeckSlot,#theirDeckSlot)[data-empty]{border-color:transparent;border-radius:8px;background:rgba(50,50,50,.5);box-shadow:none}
+:is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot,#myPitchSlot,#theirPitchSlot):not(:has([data-mzid]))::before,:is(#myDeckSlot,#theirDeckSlot)[data-empty]::before{inset:0;display:grid;place-items:center;color:#f4eded;font-size:13px;font-weight:400;text-transform:none;letter-spacing:0}
+:is(#myDeckSlot,#theirDeckSlot)[data-empty] [data-mzid]{display:none}
+:is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot){
+  --fab-pile-count:calc(var(--fab-card-size)*.32);
+  --zone-count-size:var(--fab-pile-count);
+  --zone-count-font-size:calc(var(--fab-pile-count)*.58);
+  --zone-count-line-height:calc(var(--fab-pile-count) - 3px);
+  --zone-count-border-width:1.5px;
+  --zone-count-border-color:#1b1b1b;
+  --zone-count-surface:#f6f2e9;
+  --zone-count-text:#171717;
+  --zone-count-text-shadow:none;
+  --zone-count-font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --zone-count-font-weight:400;
+  --zone-count-shadow:0 1px 3px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.9)
+}
+:is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot){--zone-count-top:50%;--fab-pile-depth:calc(var(--fab-pile-cards,0)*.24px*var(--fab-pile-depth-scale,1))}
+:is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot) .counter-bubble{font-variant-numeric:tabular-nums}
+:is(#myDeck,#theirDeck,#myGraveyard,#theirGraveyard,#myBanish,#theirBanish)>[data-mzid]{transform:translate(calc(var(--fab-pile-depth)/2),calc(var(--fab-pile-depth)/-2))}
+:is(#myDeck,#theirDeck,#myGraveyard,#theirGraveyard,#myBanish,#theirBanish)>[data-mzid]>a{border-radius:6px;box-shadow:
+  calc(var(--fab-pile-depth)/-6) calc(var(--fab-pile-depth)/6) 0 #7e7d7d,
+  calc(var(--fab-pile-depth)/-3) calc(var(--fab-pile-depth)/3) 0 #5e5d5d,
+  calc(var(--fab-pile-depth)/-2) calc(var(--fab-pile-depth)/2) 0 #7e7d7d,
+  calc(var(--fab-pile-depth)*-2/3) calc(var(--fab-pile-depth)*2/3) 0 #5e5d5d,
+  calc(var(--fab-pile-depth)*-5/6) calc(var(--fab-pile-depth)*5/6) 0 #7e7d7d,
+  calc(var(--fab-pile-depth)*-1) var(--fab-pile-depth) 0 #5e5d5d,
+  calc(var(--fab-pile-depth)*-1) calc(var(--fab-pile-depth) + 3px) 8px rgba(0,0,0,.6)}
+:is(#myPitchSlot,#theirPitchSlot):not(:has([data-mzid]))::before{place-items:end center;padding-bottom:5px;box-sizing:border-box}
+#myEquipment>.fab-equipment-empty,#theirEquipment>.fab-equipment-empty{position:absolute;box-sizing:border-box;width:calc(var(--fab-card-size) + 2px);height:calc(var(--fab-card-size) + 2px);margin:1px;display:grid;place-items:center;border-radius:8px;background:rgba(50,50,50,.5);color:#f4eded;font-size:13px;font-weight:400;pointer-events:none}
 
 /* Counters belong to the objects they describe instead of occupying board zones. */
 .fab-stat{display:grid;place-items:center;width:36px;height:36px;padding:0;border:2px solid rgba(214,170,77,.75);border-radius:50%;background:rgba(7,9,10,.94);box-shadow:0 3px 12px rgba(0,0,0,.7);font-size:18px;font-weight:900;line-height:1}
@@ -198,6 +228,8 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
       #myBanishSlot,#theirBanishSlot,#myPitchSlot,#theirPitchSlot) img{
     width:var(--fab-pile-size)!important;height:var(--fab-pile-size)!important
   }
+  :is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot){--fab-pile-count:max(14px,calc(var(--fab-pile-size)*.5));--fab-pile-depth-scale:.5}
+  :is(#myDeckSlot,#theirDeckSlot,#myGraveyardSlot,#theirGraveyardSlot,#myBanishSlot,#theirBanishSlot,#myPitchSlot,#theirPitchSlot):not(:has([data-mzid]))::before,:is(#myDeckSlot,#theirDeckSlot)[data-empty]::before{font-size:7px}
   #myBanishSlot{bottom:var(--fab-rail-bottom)}
   #myDeckSlot{bottom:calc(var(--fab-rail-bottom) + var(--fab-pile-step))}
   #myGraveyardSlot{bottom:calc(var(--fab-rail-bottom) + 2 * var(--fab-pile-step))}
@@ -364,6 +396,23 @@ function FaBArrangeEquipment(zoneID) {
     card.dataset.equipmentSlot = slot;
     card.setAttribute('aria-label', slot.charAt(0).toUpperCase() + slot.slice(1) + ' equipment');
   });
+  if (!/^(my|their)Equipment$/.test(zoneID)) return;
+  var filled = {};
+  cards.forEach(function(card) { filled[card.dataset.equipmentSlot] = true; });
+  ['head', 'chest', 'arms', 'legs'].forEach(function(slot) {
+    var placeholder = zone.querySelector(':scope > .fab-equipment-empty[data-equipment-slot="' + slot + '"]');
+    if (filled[slot]) {
+      if (placeholder) placeholder.remove();
+      return;
+    }
+    if (placeholder) return;
+    placeholder = document.createElement('span');
+    placeholder.className = 'fab-equipment-empty';
+    placeholder.dataset.equipmentSlot = slot;
+    placeholder.setAttribute('aria-hidden', 'true');
+    placeholder.textContent = slot.charAt(0).toUpperCase() + slot.slice(1);
+    zone.appendChild(placeholder);
+  });
 }
 
 function FaBRefreshLifeTotals() {
@@ -399,6 +448,14 @@ function FaBRefreshOptionalCounters() {
 
 function FaBRefreshLungeVisibility() {
   document.body.classList.toggle('fab-lunge-active', !!document.querySelector('.tcg-card-lunge-clone'));
+}
+
+function FaBRefreshPileDepth(slot) {
+  var bubble = slot.querySelector('.counter-bubble');
+  var isDeck = /DeckSlot$/.test(slot.id);
+  var count = bubble ? (parseInt(bubble.textContent, 10) || 0) : (isDeck ? 0 : (slot.querySelector('[data-mzid]') ? 1 : 0));
+  slot.style.setProperty('--fab-pile-cards', String(Math.min(count, 60)));
+  slot.toggleAttribute('data-empty', count === 0);
 }
 
 window.SelectionMessageSettings = {
@@ -442,6 +499,12 @@ document.addEventListener('DOMContentLoaded', function() {
   ['myHealthSlot', 'theirHealthSlot', 'myChiSlot', 'theirChiSlot', 'mySoulSlot', 'theirSoulSlot', 'myActionPointsSlot', 'theirActionPointsSlot'].forEach(function(slotID) {
     var healthSlot = document.getElementById(slotID);
     if (healthSlot) new MutationObserver(FaBRefreshLifeTotals).observe(healthSlot, {childList:true, subtree:true});
+  });
+  ['myDeckSlot', 'theirDeckSlot', 'myGraveyardSlot', 'theirGraveyardSlot', 'myBanishSlot', 'theirBanishSlot'].forEach(function(slotID) {
+    var pileSlot = document.getElementById(slotID);
+    if (!pileSlot) return;
+    new MutationObserver(function() { FaBRefreshPileDepth(pileSlot); }).observe(pileSlot, {childList:true, subtree:true});
+    FaBRefreshPileDepth(pileSlot);
   });
   new MutationObserver(FaBRefreshLungeVisibility).observe(document.body, {childList:true});
   FaBArrangeEquipment('myEquipment');
