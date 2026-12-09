@@ -115,6 +115,7 @@ function SWUCosmeticCatalog() {
             'ash-key-art' => ['label'=>'ASH Key Art', 'asset'=>'./Assets/Playmats/SWUSim/ash-key-art.webp', 'isDefault'=>false],
             'hmw-key-art' => ['label'=>'HMW Key Art', 'asset'=>'./Assets/Playmats/SWUSim/hmw-key-art.webp', 'isDefault'=>false],
             'ic27-key-art' => ['label'=>'IC27 Key Art', 'asset'=>'./Assets/Playmats/SWUSim/ic27-key-art.webp', 'isDefault'=>false],
+            'darth-plagueis' => ['label'=>'Darth Plagueis', 'asset'=>'./Assets/Playmats/SWUSim/darth-plagueis.webp', 'isDefault'=>false],
             //new playmats above this line
         ],
     ];
