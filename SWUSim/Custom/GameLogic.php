@@ -1559,6 +1559,7 @@ $turnEffectRegistry = [
     'JTL_177' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Stay on Target: base damage → draw'],            // granted hit-trigger this attack
     'JTL_193' => ['kind' => 'MARKER', 'duration' => SWU_DUR_PHASE, 'label' => 'Damage to it prevented this attack'],           // I Have You Now — survives the mid-combat SWU_DUR_ATTACK sweep so it still covers a survivor-observer redirect (Tarfful/Jabba) that resolves after attack damage; explicitly cleared at the action boundary in SWUAfterAction (phase-expiry is only a fallback)
     'TWI_096' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Combat damage to it prevented this attack'],    // Aayla Secura (Coordinate)
+    'TS26_59' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Combat damage to it prevented this attack'],    // Brothers — unregistered, SWUExpireTurnEffects never dropped it: the prevention lasted forever (bug report 2026-12-10)
     // ── Stat debuffs (-power/-hp, this phase). params = power_hp (amounts to subtract).
     'SOR_054' => ['kind' => 'STAT_DEBUFF', 'label' => '-{0}/-{1}'], // Jedi Lightsaber (granted on-attack)
     'JTL_035' => ['kind' => 'STAT_DEBUFF', 'label' => '-{0}/-{1}'], // Tam Ryvora (granted on-attack arena debuff)

@@ -166,3 +166,72 @@ WithP3GroundArena: LAW_124:1:0
 SEATCOUNT:3
 SEATLIVE:2:false
 P1SELECTABLEEXACT:myGroundArena-0
+
+---
+
+# PreventionEndsWithTheAttack_FirstAttacker
+#// TS26_59 Brothers — "prevent all combat damage that would be dealt to each of them FOR THESE ATTACKS". It is
+#// attack-length, not permanent. Dodonna (4/4) attacks LAW_124 (4/7) and takes no counter damage; the second attack is
+#// declined. Next round Dodonna attacks LAW_124 again (it has 4 damage, so it dies): that attack is NOT one of "these
+#// attacks", so LAW_124's 4 counter damage is dealt and Dodonna is defeated.
+#// Bug report (Discord, 2026-12-10): "both units have forever the effect on them".
+
+## GIVEN
+CommonSetup: ggk/rrk/{myResources:3;handCardIds:TS26_59}
+SkipPreGame: true
+WithActivePlayer: 1
+WithP1GroundArena: [SOR_242:1:0 SOR_230:1:0]
+WithP2GroundArena: LAW_124:1:0
+WithP1Deck: [SOR_095 SOR_095 SOR_095]
+WithP2Deck: [SOR_095 SOR_095 SOR_095]
+
+## WHEN
+- P1>PlayHand:0
+- P1>AnswerDecision:myGroundArena-0
+- P1>AnswerDecision:theirGroundArena-0
+- P1>AnswerDecision:-
+- P2>Pass
+- P1>Pass
+- P2>Pass
+- P1>ResourcePass
+- P2>ResourcePass
+- P1>AttackGroundArena:0:0
+
+## EXPECT
+P2GROUNDARENACOUNT:0
+P1GROUNDARENACOUNT:1
+P1GROUNDARENAUNIT:0:CARDID:SOR_230
+
+---
+
+# PreventionEndsWithTheAttack_SecondAttacker
+#// TS26_59 Brothers — the same for the SECOND unit of the pair (the report says BOTH keep the effect). Dodonna then
+#// Veers attack LAW_124 (4/7) and kill it with no counter damage. Next round Veers (3/3) attacks SOR_046 (3/7): no
+#// longer one of "these attacks", so the 3 counter damage is dealt and Veers is defeated.
+
+## GIVEN
+CommonSetup: ggk/rrk/{myResources:3;handCardIds:TS26_59}
+SkipPreGame: true
+WithActivePlayer: 1
+WithP1GroundArena: [SOR_242:1:0 SOR_230:1:0]
+WithP2GroundArena: [LAW_124:1:0 SOR_046:1:0]
+WithP1Deck: [SOR_095 SOR_095 SOR_095]
+WithP2Deck: [SOR_095 SOR_095 SOR_095]
+
+## WHEN
+- P1>PlayHand:0
+- P1>AnswerDecision:myGroundArena-0
+- P1>AnswerDecision:theirGroundArena-0
+- P1>AnswerDecision:myGroundArena-1
+- P1>AnswerDecision:theirGroundArena-0
+- P2>Pass
+- P1>Pass
+- P2>Pass
+- P1>ResourcePass
+- P2>ResourcePass
+- P1>AttackGroundArena:1:0
+
+## EXPECT
+P1GROUNDARENACOUNT:1
+P1GROUNDARENAUNIT:0:CARDID:SOR_242
+P2GROUNDARENACOUNT:1
