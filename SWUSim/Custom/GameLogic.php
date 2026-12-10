@@ -8663,6 +8663,7 @@ function _SWURegroupStartRest(): void {
         SWUClearGlobalEffectsByPrefix($p, 'SWU_BASEDMG_AMT_');        // SOR_013 Cassian "≥3 base damage this phase" amount
         // SOR_115 Kallus / SOR_013 Cassian once-per-round now reset via SWUResetAllNumUses (NumUses).
         SWUClearGlobalEffectsByPrefix($p, 'SWU_EVENT_PLAYED_ROUND');  // SOR_089 Relentless "first event each round"
+        SWUClearGlobalEffectsByPrefix($p, 'SWU_SKY115_BLANK_');       // SKY_115 Rose Tico: an unused "next event" flag does not outlive the round
         SWUClearGlobalEffectsByPrefix($p, 'SWU_CARDS_PLAYED');        // clear ALL (multiple plays stack)
         SWUClearGlobalEffectsByPrefix($p, 'SWU_UNITS_PLAYED_ROUND');  // HMW_145 Shyyyo's 1st/2nd/3rd ladder
         SWUClearGlobalEffectsByPrefix($p, 'SWU_DISCARDED_HAND');      // LAW_179 "cards discarded from hand this phase"
@@ -11687,6 +11688,18 @@ function OnDefenseTrigger($player, $cardID, $mzID): void {
         SetSWUVar('SWU_PENDING_DEF_REACTION', '1');
     }
 }
+// "When Defense Ends" — see _SWUCollectDefenseEndTriggers (CombatLogic.php). $mzID is 'U<uid>' (the defender's UniqueID); it is
+// resolved NOW, in the controller's frame, to the unit's current mzID — or '' when the defender died in that combat.
+function OnDefenseEndTrigger($player, $cardID, $mzID): void {
+    global $onDefenseEndAbilities, $playerID;
+    $playerID = intval($player);
+    $mz = '';
+    if (preg_match('/^U(\d+)$/', (string)$mzID, $m)) $mz = SWUFindMzByUID(intval($m[1])) ?? '';
+    SWULogSetSource(intval($player), (string)$cardID);
+    $key = $cardID . ':0';
+    if (isset($onDefenseEndAbilities[$key])) SWULogNoEffectRun(intval($player), (string)$cardID, fn() => $onDefenseEndAbilities[$key]($player, $mz));
+}
+
 function OnAttackEndTrigger($player, $cardID, $mzID): void {
     global $onAttackEndAbilities;
     _SWURecordDamageSource(intval($player), $mzID); // TWI_016 — the attacker is the source for its On Attack End damage
@@ -11697,8 +11710,14 @@ function OnAttackEndTrigger($player, $cardID, $mzID): void {
 
 // SOR_036 Gideon Hask reaction: give an Experience token to a friendly unit ($player = Gideon's
 // controller). Mandatory; 1 friendly auto-resolves.
+// ⚠ "a FRIENDLY unit" is TEAM-WIDE (owner ruling 2026-09-26: a Team Suns teammate's unit is friendly), so the pool is
+// side 'friendly' — GiveTokenUpgrade's default 'my' is self-only and silently dropped the teammate. Identical to 'my'
+// outside a team game. Shared by SOR_036 Gideon, SEC_051 Bo-Katan and SKY_097 Trudgen (same text).
 function GideonExpReaction($player): void {
-    GiveTokenUpgrade($player, '', ['token'=>'EXPERIENCE','prompt'=>'Give_an_Experience_token_to_a_friendly_unit']);
+    SWUOfferUnitTarget($player, '', [
+        'continuation' => 'GIVE_EXPERIENCE', 'amount' => 1, 'side' => 'friendly', 'block' => 1,
+        'prompt' => 'Give_an_Experience_token_to_a_friendly_unit', 'question' => 'Give_an_Experience_token_to_a_friendly_unit',
+    ]);
 }
 
 // SOR_002 Iden Versio (deployed leader unit) reaction: "Heal 1 damage from your base." Mandatory,
@@ -12535,8 +12554,10 @@ function DispatchTrigger($player, $triggerType, $cardID, $mzID, $extra = []): vo
         // prevention is offered at the combat commit (_SWUOfferCombatPreventions, CombatLogic.php).
         case 'OnDefense':    OnDefenseTrigger($player, $cardID, $mzID);   break;
         case 'OnAttackEnd':  OnAttackEndTrigger($player, $cardID, $mzID); break;
+        case 'OnDefenseEnd': OnDefenseEndTrigger($player, $cardID, $mzID); break;   // SKY_257 Osha — the defender's twin of OnAttackEnd
         case 'SOR_036':    GideonExpReaction($player);    break;
         case 'SEC_051':    GideonExpReaction($player);    break;   // Bo-Katan — same "Exp to a friendly" reaction
+        case 'SKY_097':    GideonExpReaction($player);    break;   // Trudgen — same "Exp to a friendly" reaction
         case 'SOR_002':     IdenHealReaction($player);     break;
         case 'SOR_105':    KrellDrawReaction($player);    SWUCollectThrawnReuse($player, $cardID, $mzID, $cardID);    break; // General Krell — granted "When Defeated: you may draw a card" (JTL_002 Thrawn reuse fix, see comment above)
         case 'SOR_015': BobaLeftPlayReaction($player); break;
@@ -13812,6 +13833,12 @@ function SWUCollectLeavePlayReactions(array $leftCards, bool $defeated): void {
             $bokatans = _SWUSimulObserverCount($opp, 'SEC_051', $leftCards);
             for ($i = 0; $i < $bokatans; $i++) {
                 AddTrigger($opp, 'SEC_051', 'SEC_051', '');
+            }
+            // SKY_097 Trudgen (controlled by $opp): "When an enemy unit is defeated: give an Experience token to a
+            // friendly unit." Same shape as Gideon / Bo-Katan, same batch supplement.
+            $trudgens = _SWUSimulObserverCount($opp, 'SKY_097', $leftCards);
+            for ($i = 0; $i < $trudgens; $i++) {
+                AddTrigger($opp, 'SKY_097', 'SKY_097', '');
             }
             // LOF_130 HK-47 (controlled by $opp): "When an enemy unit is defeated: deal 1 damage to its
             // controller's base." $controller is the defeated unit's controller (the enemy from HK-47's view).
@@ -18073,6 +18100,7 @@ function SWUGetUpgradeValidTargets(int $player, string $cardID, $upgradeObj = nu
         case 'HMW_127': // Chewbacca's Bowcaster
         case 'SKY_167': // The Skywalker Lightsaber
         case 'SKY_053': // Kylo Ren's Lightsaber (Watch Your Fingers)
+        case 'SKY_219': // Leia's Lightsaber (Finish My Journey)
         case 'SKY_250': // Kylo Ren's Helmet (Reforged)
             // "Attach to a non-Vehicle unit." No "friendly" qualifier → any non-Vehicle unit, friendly OR
             // enemy, is a legal host (CR 2.e — a player may play an upgrade onto an enemy unit; if it grants
@@ -19193,6 +19221,12 @@ function ActivateCard($player, $mzID, $ignoreCost, $discount = 0, $prepaid = 0, 
             && $evCount('SOR_089') > 0) {
             $eventBlanked = true;
             AddGameLogEntry('ABILITY', GameLogCardRef($cardID) . " loses all abilities (Relentless)");
+        }
+        // SKY_115 Rose Tico (enemy armed this round): "The next event played by each opponent this round loses all
+        // abilities." Consumes the armed flag whether or not Relentless already blanked this event.
+        if (function_exists('_SWUSky115ConsumeForEvent') && _SWUSky115ConsumeForEvent(intval($player))) {
+            if (!$eventBlanked) AddGameLogEntry('ABILITY', GameLogCardRef($cardID) . " loses all abilities (Rose Tico)");
+            $eventBlanked = true;
         }
         AddGlobalEffects(intval($player), 'SWU_EVENT_PLAYED_ROUND');
         if ($hasAltCost && !$eventBlanked) {

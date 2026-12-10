@@ -1578,9 +1578,36 @@ function CollectCombatStep1Triggers($activePlayer, $attackerMzID, $defenderMzID,
     }
 }
 
+// "When Defense Ends" — the defender-side twin of "When Attack Ends" (SKY_257 Osha; the Advantage token's "attack or
+// defense ends"). TIMING is the official Advantage ruling (07/21/2026): "When Attack Ends/When Defense Ends abilities
+// trigger at the same time as units deal combat damage" — so, exactly like a dead attacker (CR 16.c), a DEFENDER that
+// died to that combat damage still triggers (it is recognised by the UID/CardID/controller captured before damage; the
+// handler gets mzID '' once the unit is gone). Only a UNIT defender has a defense: a base attack (UID 0) has none, and a
+// defender that was defeated BEFORE damage never reaches this step (the fizzle path returns earlier). The trigger is the
+// DEFENDER'S CONTROLLER's — it parks on that seat's queue like the defender's When Defeated. A defender that lost its
+// abilities fires nothing. $ctx carries defenderUID / defenderCardID / defenderController.
+function _SWUCollectDefenseEndTriggers($defenderMzID, array $ctx): void {
+    global $onDefenseEndAbilities;
+    $uid    = intval($ctx['defenderUID'] ?? 0);
+    $cardID = strval($ctx['defenderCardID'] ?? '');
+    $ctrl   = intval($ctx['defenderController'] ?? 0);
+    if ($uid <= 0 || $cardID === '' || $ctrl <= 0 || !isset($onDefenseEndAbilities[$cardID . ':0'])) return;
+    $d = ($defenderMzID !== '') ? GetZoneObject($defenderMzID) : null;
+    if ($d !== null && intval($d->UniqueID ?? 0) === $uid && LostAbilities($d)) return;
+    AddTrigger($ctrl, 'OnDefenseEnd', $cardID, 'U' . $uid);   // the UID rides the mzID field (the flat trigger path drops extraParams)
+}
+
 // Step 3: collect When Defeated and On Attack End triggers after damage resolution.
 function CollectCombatStep3Triggers($activePlayer, $attackerMzID, $defenderMzID, array $defeatedCards, array $combatCtx = []): void {
     CollectWhenDefeatedTriggers($activePlayer, $defeatedCards);
+    // "When Defense Ends" for the defender(s): the DEFENDER's controller is the other seat, so these park flat on THAT seat's queue
+    // (FlushTriggerBag, exactly like the defender's When Defeated just above) and drain independently. They must NOT go through
+    // CollectAfterAttackTriggers' FlushEntryTriggerBag: a lone trigger owned by the non-active seat makes that flush queue the ACTIVE
+    // player's turn-resume on the foreign queue, which spins once the foreign seat has an optional pick pending (a hang under
+    // P1OnlyActions / goldfish). A two-defender attack (Maul) hands each defender's identity over in 'defenseEndExtra'.
+    _SWUCollectDefenseEndTriggers($defenderMzID, $combatCtx);
+    foreach (($combatCtx['defenseEndExtra'] ?? []) as [$_dxmz, $_dxctx]) _SWUCollectDefenseEndTriggers($_dxmz, $_dxctx);
+    FlushTriggerBag($activePlayer);
     // After-attack triggers always fire; conditions ("if survived", "if defeated defender") live inside handlers.
     CollectAfterAttackTriggers($activePlayer, $attackerMzID, $defenderMzID, $combatCtx);
     _SWUCollectOnUnitDamagedReactions($activePlayer, $attackerMzID, $defenderMzID, $combatCtx);
@@ -3653,6 +3680,10 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
         if (!empty($combatCtx['defenderDefeated'])) SetSWUVar('SWU_LAST_DEFENDER_DEFEATED', '1'); // ASH_033/036/223 OnAttackEnd condition (own + Support-lent)
         $combatCtx['excess'] = $combatCtx['defenderDefeated'] ? max(0, -$defenderHP) : 0;
         $combatCtx['defenderCardID'] = $target->CardID ?? ''; // for "equal to the defeated unit's cost" (LOF_086)
+        // Defender identity for its "When Defense Ends" (see _SWUCollectDefenseEndTriggers): a dead defender's arena slot is
+        // reused, so it is recognised by UID, and its controller is read now (the object may be gone by then).
+        $combatCtx['defenderUID']        = intval($target->UniqueID ?? 0);
+        $combatCtx['defenderController'] = intval($target->Controller ?? ($target->Owner ?? 0));
         $combatCtx['defenderOwner']  = intval($target->Owner ?? 0); // SHD_122 — put the defeated unit into play as a resource under your control
 
         // Combat damage is simultaneous (CR 1.9.10): when both units die they are defeated in the SAME event, and
@@ -4801,6 +4832,13 @@ function _SWUMaulDoubleCombat(int $player, string $attackerMzID, string $def1Mz,
     // The "attacked this phase" bookkeeping and CR 3.3 Condemn suppression happen in
     // _SWUMaulBeginDoubleAttack, before step-1 trigger collection — not here.
 
+    // "When Defense Ends" identities (see _SWUCollectDefenseEndTriggers), captured before any damage — BOTH defenders defend.
+    $defenseEndCtxs = [];
+    foreach ([[$def1Mz, $def1, $d1Gone], [$def2Mz, $def2, $d2Gone]] as [$_dmz, $_dobj, $_dgone]) {
+        if ($_dgone) continue;
+        $defenseEndCtxs[] = [$_dmz, ['defenderUID' => intval($_dobj->UniqueID ?? 0), 'defenderCardID' => strval($_dobj->CardID ?? ''),
+                                      'defenderController' => intval($_dobj->Controller ?? ($_dobj->Owner ?? 0))]];
+    }
     // Snapshot all powers BEFORE any damage (simultaneity).
     $P  = intval(ObjectCurrentPower($attacker));
     // "Deals combat damage equal to its remaining HP instead of its power" (SWU_HP_AS_DAMAGE — LOF_206 Babu Frik, SKY_003 Kylo Ren):
@@ -4951,6 +4989,7 @@ function _SWUMaulDoubleCombat(int $player, string $attackerMzID, string $def1Mz,
     $combatCtx = ['dealtToUnit' => true, 'dealtToBase' => false, 'defenderDefeated' => $anyDefDefeated || $defDefeatedCount > 0,
                   'defendersDefeated' => $defDefeatedCount,
                   'defenderIsLeader' => ((!$d1Gone && IsLeaderUnit($def1)) || (!$d2Gone && IsLeaderUnit($def2))), 'excess' => 0];
+    $combatCtx['defenseEndExtra'] = $defenseEndCtxs;   // both defenders' "When Defense Ends" (see CollectAfterAttackTriggers)
     CollectCombatStep3Triggers($player, $attackerMzID, $def1Mz, $defeatedCards, $combatCtx);
     DecisionQueueController::CleanupRemovedCards();
 

@@ -1563,7 +1563,11 @@ if($rootName == "SWUSim") {
             && strpos($combined, '"When this unit completes an attack (and survives):') === false)
         // "When Attack Ends:" phrasing (LAW_074 Maz Kanata) — same onAttackEnd window.
         || (strpos($combined, "When Attack Ends:") !== false
-            && strpos($combined, '"When Attack Ends:') === false))) {
+            && strpos($combined, '"When Attack Ends:') === false)
+        // "When Attack or Defense Ends:" (SKY_257 Osha) — its attack half is this same window; the defense half is
+        // collected from $onDefenseEndAbilities in CollectCombatStep3Triggers (no Has-check needed).
+        || (strpos($combined, "When Attack or Defense Ends:") !== false
+            && strpos($combined, '"When Attack or Defense Ends:') === false))) {
       $stubs["onAttackEnd"][] = $cardId;
     }
   }
