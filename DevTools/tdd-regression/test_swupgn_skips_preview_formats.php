@@ -6,11 +6,13 @@
 require __DIR__ . '/../../SWUSim/DevTools/tests/fixtures/bot_test_bootstrap.php';
 require_once './SWUSim/Custom/SwuPgnWriter/_include.php';
 
-$game = function (string $pool, array $p1Deck = []) use ($build) {
-    $build(function ($b) use ($p1Deck) {
+$game = function (string $pool, array $p1Deck = [], array $p2Deck = [], string $mode = '') use ($build) {
+    $build(function ($b) use ($p1Deck, $p2Deck) {
         foreach ($p1Deck as $c) $b->WithCardInDeckForPlayer(1, $c);
+        foreach ($p2Deck as $c) $b->WithCardInDeckForPlayer(2, $c);
     });
     DecisionQueueController::StoreVariable('SWUCardPool', $pool);
+    if ($mode !== '') AddGlobalEffects(1, 'SWU_MODE_' . strtoupper($mode));
 };
 
 $game('premier');
@@ -27,5 +29,25 @@ $game('open', ['SKY_212']);
 $check(SwuPgnRecShouldRecord() === false, 'an Open game whose deck holds a SKY card records nothing');
 $game('premier', ['SKY_212']);
 $check(SwuPgnRecShouldRecord() === false, 'any game whose deck holds a preview-set card records nothing');
+
+// Arenabot (botpractice) records like PvP — except where a deck can hold a preview-set card (either seat's).
+$game('premier', [], [], 'botpractice');
+$check(SwuPgnRecShouldRecord() === true, 'an Arenabot Premier game records');
+$game('open', ['SOR_095'], ['SOR_095'], 'botpractice');
+$check(SwuPgnRecShouldRecord() === true, 'an Arenabot Open game with no preview-set card records');
+$game('premier', [], [], 'botpractice'); SetSWUBotPlayers([1, 2]);
+$check(SwuPgnRecShouldRecord() === false, 'bot vs bot (self-play, both seats bots) records nothing by default');
+$game('premier', [], [], 'botpractice'); SetSWUBotPlayers([2]);
+$check(SwuPgnRecShouldRecord() === true, 'one bot seat and one human records');
+$game('premier', ['SKY_212'], [], 'botpractice');
+$check(SwuPgnRecShouldRecord() === false, 'an Arenabot game whose human deck holds a SKY card records nothing');
+$game('open', [], ['SKY_212'], 'botpractice');
+$check(SwuPgnRecShouldRecord() === false, 'an Arenabot game whose bot deck holds a SKY card records nothing');
+$game('preview', [], [], 'botpractice');
+$check(SwuPgnRecShouldRecord() === false, 'an Arenabot Premier Preview game records nothing');
+$game('open', [], [], 'goldfish');
+$check(SwuPgnRecShouldRecord() === false, 'goldfish still records nothing');
+$game('open', [], [], 'hotseat');
+$check(SwuPgnRecShouldRecord() === false, 'hotseat still records nothing');
 
 bot_test_finish();

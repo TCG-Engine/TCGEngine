@@ -1,6 +1,7 @@
 <?php
-// SWU-PGN writer start: SWUSetupGame starts a recording for human 2-seat PvP games only, with the setup events,
-// the post-shuffle deck orders and the meta the finished file needs.
+// SWU-PGN writer start: SWUSetupGame starts a recording for human 2-seat PvP and Arenabot (botpractice) games — never
+// goldfish/hotseat, a room with a bot seat, or a game holding a preview-set card — with the setup events, the
+// post-shuffle deck orders and the meta the finished file needs.
 //   docker exec -w /var/www/html/TCGEngine otmtcge-swusim-web-server-1 php DevTools/tdd-regression/test_swupgn_writer_start.php
 error_reporting(E_ALL & ~E_DEPRECATED); ini_set('display_errors', 1);
 chdir('/var/www/html/TCGEngine');
@@ -39,7 +40,7 @@ $setup = function (string $format, int $seats = 2, array $extra = [], array $opt
     for ($s = 1; $s <= $seats; $s++) $l->players[] = new _PgnStartPlayer($s, 100 + $s, $extra['bots'][$s] ?? '');
     if (isset($extra['botPlayers'])) $l->botPlayers = $extra['botPlayers'];
     if (array_key_exists('noFormat', $extra)) unset($l->format);
-    $resolved = []; for ($s = 1; $s <= $seats; $s++) $resolved[$s] = $deck;
+    $resolved = []; for ($s = 1; $s <= $seats; $s++) $resolved[$s] = $extra['decks'][$s] ?? $deck;
     ob_start();
     try { $g = SWUSetupGame($l, $opts + ['forcedFirstPlayer' => 1, 'resolvedDecks' => $resolved]); }
     finally { ob_end_clean(); }
@@ -83,11 +84,26 @@ SwuPgnTestCheck(!empty($state['setup']) && isset($state['prev']['seats'][2]), 's
 // ── Not recorded: modes, bots, Twin Suns, the off switch ─────────────────────────────────────────
 SwuPgnTestCheck(!$recorded($setup('goldfish')), 'goldfish is not recorded');
 SwuPgnTestCheck(!$recorded($setup('hotseat')), 'hotseat is not recorded');
-SwuPgnTestCheck(!$recorded($setup('botpractice', 2, ['botPlayers' => [2]])), 'Arenabot is not recorded');
+$skyDeck = $deck; $skyDeck['mainDeck'][0] = 'SKY_212';
 SwuPgnTestCheck(!$recorded($setup('twinsuns', 3)), 'a Twin Suns 3-seat game is not recorded');
 SwuPgnTestCheck(!$recorded($setup('premier', 2, ['bots' => [2 => 'normal']])), 'a room with a bot seat is not recorded');
+// ── Arenabot (botpractice) records like PvP, unless a deck holds a preview-set card (SKY) ─────────
+$g = $setup('botpractice', 2, ['botPlayers' => [2]]);
+SwuPgnTestCheck($recorded($g), 'Arenabot is recorded');
+SwuPgnTestEq((SwuPgnMetaRead($g) ?? [])['mode'] ?? null, 'botpractice', 'an Arenabot recording carries meta.mode = botpractice');
+SwuPgnTestEq((SwuPgnMetaRead($g) ?? [])['recording'] ?? null, true, 'an Arenabot game is recording');
+SwuPgnTestEq((SwuPgnMetaRead($setup('premier')) ?? [])['mode'] ?? null, '', 'a PvP recording has an empty meta.mode');
+// Bot vs bot (the self-play harness: every sweep and meta run) is botpractice with BOTH seats bot-driven: never recorded by
+// default — thousands of games — unless the harness opts in (--swupgn → $opts['swupgnRecord']).
+SwuPgnTestCheck(!$recorded($setup('botpractice', 2, ['botPlayers' => [1, 2]])), 'bot vs bot (self-play) is not recorded');
+SwuPgnTestCheck($recorded($setup('botpractice', 2, ['botPlayers' => [1, 2]], ['swupgnRecord' => true])), 'bot vs bot is recorded when the harness opts in');
+SwuPgnTestCheck($recorded($setup('botpractice', 2, ['botPlayers' => [1]])), 'Arenabot recorded with the bot in seat 1 (a human in seat 2)');
+SwuPgnTestCheck(!$recorded($setup('botpractice', 2, ['botPlayers' => [2], 'decks' => [1 => $skyDeck]])), 'Arenabot is not recorded when the human\'s deck holds a SKY card');
+SwuPgnTestCheck(!$recorded($setup('botpractice', 2, ['botPlayers' => [2], 'decks' => [2 => $skyDeck]])), 'Arenabot is not recorded when the bot\'s deck holds a SKY card');
+SwuPgnTestCheck(!$recorded($setup('premier', 2, ['decks' => [2 => $skyDeck]])), 'PvP is still not recorded when a deck holds a SKY card');
 putenv('SWUPGN_WRITER_OFF=1');
 SwuPgnTestCheck(!$recorded($setup('premier')), 'SWUPGN_WRITER_OFF=1 starts no recording');
+SwuPgnTestCheck(!$recorded($setup('botpractice', 2, ['botPlayers' => [2]])), 'SWUPGN_WRITER_OFF=1 starts no Arenabot recording');
 putenv('SWUPGN_WRITER_OFF');
 
 // Game names are reused: a recording left by an earlier game of the same name is never adopted — not by an unrecorded

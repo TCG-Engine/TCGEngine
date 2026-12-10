@@ -25,8 +25,10 @@ function SWUForgeDeckIdFromLink(string $deckLink): string {
 }
 
 // May this game go to SWU Forge at all? Never a Limited or Dualing Suns game (spec 2026-11-04-swusim-limited §3.9) — the
-// recorder already skips them (SwuPgnRecShouldRecord); this is the second guard at the queue itself.
+// recorder already skips them (SwuPgnRecShouldRecord); this is the second guard at the queue itself. An Arenabot game
+// IS recorded (the player's own Export SWUPGN / Replays) but never delivered: Forge takes human PvP games only.
 function SWUForgeShouldEnqueue(array $meta): bool {
+    if (($meta['mode'] ?? '') === 'botpractice') return false;
     return !SWUFormatRecordsNothing($meta['format'] ?? '');
 }
 

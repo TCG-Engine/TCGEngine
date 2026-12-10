@@ -453,10 +453,16 @@ function SwuPgnLedgerAdopt(array &$ledger, array $snap): void {
     }
 }
 
-// Record only human 2-seat PvP: no game mode (goldfish/hotseat/Arenabot), no bot seat, exactly two seats — and never a
-// Limited or Dualing Suns game, which record nothing anywhere (SWU Forge included; spec 2026-11-04-swusim-limited §3.9).
+// Record human 2-seat PvP and Arenabot (botpractice, owner 2026-12-10): no other game mode (goldfish/hotseat), no room
+// bot seat, exactly two seats — and never a Limited or Dualing Suns game, which record nothing anywhere (SWU Forge
+// included; spec 2026-11-04-swusim-limited §3.9). Preview-set cards (SKY) in EITHER seat's deck — the bot's included —
+// keep a game unrecorded below, Arenabot or not. Arenabot means a HUMAN against the bot: the self-play harness (every
+// sweep and meta run) is also botpractice, with both seats bots, and must not write a recording per game unless it opts
+// in (SwuPgnRecStart's $opts['swupgnRecord'], the harness's --swupgn).
 function SwuPgnRecShouldRecord(): bool {
-    return SWUGameMode() === '' && !SWUHasBotSeats() && SeatCountForGame() === 2
+    $mode = SWUGameMode();
+    if ($mode === 'botpractice' && count(GetSWUBotPlayers()) >= 2) return false;
+    return in_array($mode, ['', 'botpractice'], true) && !SWUHasBotSeats() && SeatCountForGame() === 2
         && !SWUFormatRecordsNothing(strval(SWUGameCardPool()))
         && !SWUFormatIsPreview(strval(SWUGameCardPool())) && !_SwuPgnDecksUsePreviewSets();
 }
@@ -519,6 +525,7 @@ function SwuPgnRecStart($lobby, array $opts = [], bool $deckLoadOk = true): void
             'cardPool' => SWUFormatLegalSets($format), 'matchId' => $matchId,
             'gameNumber' => isset($opts['gameNumber']) ? intval($opts['gameNumber']) : null,
             'seed' => strval(GetSWUVar('RNG_SEED', '')), 'finished' => false, 'undos' => 0, 'recorderErrors' => 0,
+            'mode' => SWUGameMode(),   // '' (PvP) or 'botpractice': an Arenabot game is never delivered to SWU Forge
             'accounts' => $accounts, 'setup' => $setup, 'decks' => $decks,
         ]);
         SwuPgnEventsTruncate($g, 0);

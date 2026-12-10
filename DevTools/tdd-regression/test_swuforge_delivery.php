@@ -61,6 +61,8 @@ try {
     check('a game finished again (a bookmark reopened it) replaces its row, not a second one',
         SWUForgeEnqueueGame(G, $meta, $pgn . "x\n", NOW + 5, $match) === 1 && count($rows(D_A)) === 1 && $rows(D_A)[0]['pgn'] === $pgn . "x\n");
     check('a guest seat (no account) and a game with no accounts queue nothing', SWUForgeEnqueueGame(G . '2', ['accounts' => ['1' => null, '2' => null]], $pgn, NOW, $match) === 0);
+    check('an Arenabot game is never queued, even for a linked seat', SWUForgeEnqueueGame(G . '4', $meta + ['mode' => 'botpractice'], $pgn, NOW, $match) === 0
+        && SWUForgeShouldEnqueue(['mode' => 'botpractice']) === false && SWUForgeShouldEnqueue(['mode' => '', 'format' => 'premier']) === true);
     check('a non-Forge deck link has no deck id; a deck with no name sends none', SWUForgeDeckIdFromLink('https://swudb.com/deck/xyz') === ''
         && SWUForgeDeckIdFromLink('swuforge.com/decks/Q-9_z') === 'Q-9_z');
     check('a file over 4 MB is not queued (Forge would answer 413)', SWUForgeEnqueueGame(G . '3', $meta, str_repeat('x', 4 * 1024 * 1024 + 1), NOW, $match) === 0);
