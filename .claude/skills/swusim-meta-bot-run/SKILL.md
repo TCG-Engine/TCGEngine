@@ -90,6 +90,11 @@ HMW extras: curated fixtures with the owner's deck-by-deck style labels in `SWUS
   real matches.
 - ⚠ **Small-set caveat (HMW):** every game uses seed `tb001`, so a list in seat 1 opens with the same hand every game — the effective n is
   far below 538. A few-game swing is noise; read significance from the sign test, and treat single-archetype moves as leads to inspect.
+- **SCREENED-SAMPLE sets (IC27, `meta-baselines/ic27/`) — read the POOL column.** The set holds a 500-match sample of 3,712 real matches, so an
+  archetype's "real" WR comes from a few dozen matches (IC27 2026-12-11: Mace Red's 33 sampled sides went 35%, all 212 real sides 55%).
+  `<meta>/pool.json` (`pool.py`) keeps the full-field game WR per archetype; `analyze.py` then prints `ARCHETYPES vs POOL`, `STYLE BIAS vs POOL`, and a
+  `| POOL real …  gap vs POOL …` tail on every listed archetype, and ranks the under/over lists by the POOL gap. Judge a bot gap by that one, not the sample's.
+  Guard: `SWUSim/DevTools/rl/meta_baseline_pool_test.py`.
 - **Pairing:** same matches, same seed, same seats, deterministic bots — a changed winner is the code's doing.
 - **Variant on both seats:** a `try-x` run changes every deck that can use the lever, opponents included — read it as the field-wide effect.
 - **Intro Battle: Hoth bases are ignored** (owner 2026-10-12): IBH_054 / IBH_002 are double-sided and the sims play the 20 HP side;
@@ -143,7 +148,8 @@ from the file times which commit the games ran on and set `codeRef` by hand. Wit
    take the classifier's style: show the owner the flagged ones.
 4. **Store:** `COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf <meta>/fixtures.tar.gz -C <work> fx` (without those flags macOS
    metadata makes the Linux tar warn), `gzip -c <work>/matches.tsv > <meta>/matches.tsv.gz`, copy `labels.json`, write `events.txt` and
-   `meta.json` (copy the HMW one's shape, thresholds included). Then Mode A (+ Mode B if the owner wants a baseline).
+   `meta.json` (copy the HMW one's shape, thresholds included). A SCREENED SAMPLE (not every match) also needs the full field's results:
+   `python3 SWUSim/DevTools/rl/meta_baseline/pool.py <work>/matches.tsv <meta>/pool.json`. Then Mode A (+ Mode B if the owner wants a baseline).
 
 ## Gotchas already hit
 

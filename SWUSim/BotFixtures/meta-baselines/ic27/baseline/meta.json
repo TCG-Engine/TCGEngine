@@ -1,18 +1,19 @@
 {
- "frozen": "2026-12-11T02:25:23Z",
- "gitHead": "2e1bad865",
+ "frozen": "2026-12-11T05:34:36Z",
+ "gitHead": "dd5d42880",
  "treeDirty": false,
- "codeRef": "2e1bad865",
+ "codeRef": "dd5d42880",
  "arm": "superset+seeds:tb+pairs:pairs.txt",
- "games": 901,
- "failed": 0,
+ "seeds": 5,
+ "games": 4504,
+ "failed": 1,
  "matches": 500,
- "run": ".claude/tmp/ic27-meta-runs/baseline-v1",
- "note": "IC27 screened-sample baseline v1 (owner 2026-12-10): 500-match proportional sample of 21 IC27 qualifiers, champion lists, sideboards folded in; code HEAD 2e1bad865 (incl. p79 landosure); 901 games, 0 failed; first baseline of the IC27 meta \u2014 codeRef set by hand: commit 2e1bad865 (02:12:36Z) preceded the run start (02:12:56Z) and no engine file changed after; freeze saw only baseline/ untracked.",
+ "run": ".claude/tmp/ic27-meta-runs/seeds5",
+ "note": "IC27 baseline v2 (owner 2026-12-10): the 500-match sample on 5 SEEDS (tb001-tb005), champion lists, sideboards folded in; replaces v1 (single seed tb001, commit dd5d42880's history). Code = HEAD dd5d42880 (incl. p79 landosure). 4,504 of 4,505 games ok: ONE genuine hang, Lando Blue Naboo (9687d10f) vs Ahsoka Nabat Village (5c44dd3c) on seed tb003 times out even at 300 s. A 3/5-seed stability read is in the run dir. codeRef set by hand: the engine/bot files on disk equal HEAD dd5d42880; only the uncommitted picker registry (Custom/BotDeckLabels.json) and meta-baseline tooling differ.",
  "speed": {
   "pct": 5.0,
   "games": 45,
-  "minRounds": 12,
-  "stepsShare": 0.097
+  "minRounds": 11.8,
+  "stepsShare": 0.086
  }
 }

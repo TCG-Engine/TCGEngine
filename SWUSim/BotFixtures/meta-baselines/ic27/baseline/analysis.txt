@@ -1,21 +1,23 @@
-RUN .claude/tmp/ic27-meta-runs/baseline-v1: 500/500 real matches replayed, 901 games (0 failed), median 6 rounds, seat-1 win 51.7%
+RUN .claude/tmp/ic27-meta-runs/seeds5: 500/500 real matches replayed, 4504 games (1 failed), median 6.0 rounds, seat-1 win 51.5%   [5 seeds tb001…tb005: each match's bot result is the mean over its seeds]
 0 matches on an Intro Battle: Hoth base ignored (20 HP in the sims, 30 HP in real play)
 
 ######## THIS RUN vs REAL
-ARCHETYPES (30+ matches): 8   Pearson -0.24   Spearman -0.17   MAE 0.175 (constant 50%: 0.071)   spread SD real 8.8pp / bot 16.6pp
-STYLE BIAS (bot − real game WR, match-weighted): hyperaggro -0.6pp   midrange +5.5pp   softcontrol -0.4pp
-most under-performing:
-   Lando Calrissian (LAW) Yellow (Tatooine)       midrange    real 48%  bot 26%  gap -22.3  (n=33)
-   Bossk (HMW) Red (Endor)                        hyperaggro  real 60%  bot 38%  gap -22.0  (n=32)
-   Lando Calrissian (LAW) Blue (Naboo)            softcontrol real 47%  bot 41%  gap  -6.2  (n=43)
-   Mace Windu (IC27) Blue (Kashyyyk)              midrange    real 51%  bot 49%  gap  -2.3  (n=103)
-   Doctor Hemlock (HMW) Red (Naboo)               softcontrol real 63%  bot 69%  gap  +6.1  (n=39)
-   Darth Vader (JTL) Yellow                       hyperaggro  real 48%  bot 66%  gap +17.9  (n=37)
-most over-performing:
-   Mace Windu (IC27) Red (Kashyyyk)               midrange    real 36%  bot 77%  gap +41.0  (n=33)
-   Darth Maul (LOF) Blue Force                    midrange    real 37%  bot 59%  gap +21.8  (n=34)
-   Darth Vader (JTL) Yellow                       hyperaggro  real 48%  bot 66%  gap +17.9  (n=37)
-   Doctor Hemlock (HMW) Red (Naboo)               softcontrol real 63%  bot 69%  gap  +6.1  (n=39)
-   Mace Windu (IC27) Blue (Kashyyyk)              midrange    real 51%  bot 49%  gap  -2.3  (n=103)
-   Lando Calrissian (LAW) Blue (Naboo)            softcontrol real 47%  bot 41%  gap  -6.2  (n=43)
-MATCHUP CELLS (ordered, 10+ matches): 0   Pearson +nan   MAE nan (constant 50%: nan)   favourite right 0%
+ARCHETYPES (15+ matches): 18   Pearson -0.04   Spearman +0.05   MAE 0.114 (constant 50%: 0.063)   spread SD real 8.1pp / bot 11.4pp
+STYLE BIAS (bot − real game WR, match-weighted): hyperaggro +7.0pp   softaggro +16.4pp   midrange +5.1pp   softcontrol -1.4pp   hardcontrol -1.1pp
+ARCHETYPES vs POOL real (full field, 3712 real matches): 18   Pearson +0.02   Spearman -0.03   MAE 0.098 (constant 50%: 0.043)   spread SD pool 4.6pp
+STYLE BIAS vs POOL (bot − pool game WR, match-weighted): hyperaggro +5.5pp   softaggro +14.2pp   midrange +1.7pp   softcontrol -3.2pp   hardcontrol -10.7pp
+most under-performing (ranked by the gap to the POOL):
+   Lando Calrissian (LAW) Yellow (Tatooine)       midrange    real 48%  bot 31%  gap -16.8  (n=33)   | POOL real 52% (n=231)  gap vs POOL -21.3
+   Lando Calrissian (LAW) Blue                    softcontrol real 56%  bot 42%  gap -13.9  (n=18)   | POOL real 56% (n=173)  gap vs POOL -13.6
+   Bossk (HMW) Red (Endor)                        hyperaggro  real 60%  bot 41%  gap -18.6  (n=32)   | POOL real 53% (n=229)  gap vs POOL -11.8
+   Dedra Meero (SEC) Colossus                     hardcontrol real 47%  bot 46%  gap  -1.1  (n=15)   | POOL real 57% (n=114)  gap vs POOL -10.7
+   Lando Calrissian (LAW) Blue (Naboo)            softcontrol real 47%  bot 43%  gap  -3.5  (n=43)   | POOL real 54% (n=333)  gap vs POOL -10.2
+   Boba Fett (JTL) Lake Country                   hyperaggro  real 48%  bot 45%  gap  -3.0  (n=23)   | POOL real 52% (n=165)  gap vs POOL  -7.1
+most over-performing (ranked by the gap to the POOL):
+   Darth Vader (JTL) Yellow                       hyperaggro  real 48%  bot 79%  gap +30.6  (n=37)   | POOL real 47% (n=275)  gap vs POOL +31.4
+   Luke Skywalker (JTL) Data Vault                softaggro   real 51%  bot 67%  gap +16.4  (n=22)   | POOL real 53% (n=149)  gap vs POOL +14.2
+   Darth Maul (LOF) Blue Force                    midrange    real 37%  bot 58%  gap +21.2  (n=34)   | POOL real 49% (n=268)  gap vs POOL  +9.5
+   Luke Skywalker (ASH) Green (Kashyyyk)          midrange    real 53%  bot 57%  gap  +3.9  (n=15)   | POOL real 48% (n=119)  gap vs POOL  +9.0
+   Mace Windu (IC27) Red (Kashyyyk)               midrange    real 36%  bot 64%  gap +28.0  (n=33)   | POOL real 55% (n=212)  gap vs POOL  +8.9
+   Wicket (HMW) Green (Endor)                     hyperaggro  real 37%  bot 55%  gap +18.5  (n=28)   | POOL real 46% (n=209)  gap vs POOL  +8.6
+MATCHUP CELLS (ordered, 3+ matches): 20   Pearson -0.22   MAE 0.207 (constant 50%: 0.096)   favourite right 57%

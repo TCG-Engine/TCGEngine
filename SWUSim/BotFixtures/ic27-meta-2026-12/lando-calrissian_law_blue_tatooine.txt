@@ -1,9 +1,8 @@
 # Real-deck self-play fixture — Lando Calrissian, Full Sabacc - Dune Sea
 # Source: melee.gg 519585 (Sector Qualifier Melbourne, 2026-12-05), #2 of 228 (11-1-1), player MjHawzy
 #   https://melee.gg/Decklist/View/a1910f43-3955-4d30-9ce3-b51600bb6adf — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
-#   IC27 Meta fixture (owner 2026-12-10): the champion list of Lando Calrissian (LAW) Blue (Tatooine) — one of the 24 most-played archetypes (0.86% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Lando Calrissian (LAW) Blue (Tatooine) — one of the most-played archetypes (0.86% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
 #   Main 51 (base minimum 50), sideboard 10.
-# Variant: Hero Variant
 # Archetype: softcontrol — carried from the owner's label of the same leader + base colour (a different Homeworlds trait) — AWAITING THE OWNER'S CHECK
 # Style: softcontrol
 

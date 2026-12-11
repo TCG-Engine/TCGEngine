@@ -722,7 +722,16 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
     body.swu-home #swuTheirResBadge { display: none !important; }
     body.swu-home .swu-home-strips { top: 8px; bottom: calc(var(--swu-midline) + 4px);
         left: 0; right: var(--swu-sidebar-w, 0px);   /* stay in the board area — left of the chat/log sidebar */
-        height: auto; align-items: stretch; padding: 8px 12px; }
+        height: auto; align-items: stretch; padding: 8px 12px;
+        /* ⚠ NEVER `center` HERE — IT PUSHED THE FIRST OPPONENT OFF THE LEFT EDGE OF THE SCREEN (Petranaki P-55 / P-56).
+           Each strip has a content-driven minimum width (~440px), so three of them need ~1,260px of board beside
+           the chat/log sidebar — more than a laptop or an iPad Pro 11" in landscape has. `justify-content: center`
+           splits an overflow EQUALLY between both edges, and the LEFT half sits at negative x, where no scrollbar
+           can reach it: ST-149 could not take a token off Doctor Evazan, the first tile of the first strip.
+           The strips grow to fill the row (flex: 1 1 0, max-width: none), so there is no slack to centre when they
+           FIT — `flex-start` changes nothing on a wide window and, when they don't fit, anchors the overflow to the
+           RIGHT, where overflow-x: auto lets it be scrolled to. Pair: Visual/TwinSuns_HomeStrips_NarrowViewport.md. */
+        justify-content: flex-start; overflow-x: auto; scrollbar-width: thin; }
     /* ⚠ `top` was --swu-hand-h, reserving the opponent's HAND ROW above the tiles — but this view
        hides #theirHandSlot, and the seat-chip bar that used to sit up there is gone too, so that band
        was empty. The tiles start at the top of the board now and take the height back.

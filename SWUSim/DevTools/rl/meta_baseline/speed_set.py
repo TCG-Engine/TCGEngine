@@ -15,19 +15,20 @@ def build(meta, run, pct=None):
     if pct is None:
         try: pct = float(json.load(open(os.path.join(meta, 'meta.json'))).get('speedPct', 5))
         except (OSError, ValueError): pct = 5.0
-    games = []
+    per = {}      # (deck1, deck2) -> [rounds, steps] per seed: a game's length is its MEAN over the run's seeds (one seed: the game itself)
     for l in open(os.path.join(run, 'sweep', 'results.tsv') if os.path.isdir(os.path.join(run, 'sweep')) else os.path.join(run, 'results.tsv')):
         p = l.rstrip('\n').split('\t')
         if len(p) < 5 or not p[3].startswith('SWUBOT_METRICS ') or '"fail":0' not in p[4]: continue
         m, r = json.loads(p[3].split(' ', 1)[1]), json.loads(p[4].split(' ', 1)[1])
-        games.append((-int(m.get('rounds') or 0), -int(r.get('steps') or 0), p[0], p[1]))
+        x = per.setdefault((p[0], p[1]), [[], []]); x[0].append(int(m.get('rounds') or 0)); x[1].append(int(r.get('steps') or 0))
+    games = [(-sum(x[0]) / len(x[0]), -sum(x[1]) / len(x[1]), d1, d2) for (d1, d2), x in per.items()]
     games.sort()   # longest first: rounds, then steps, then the deck ids (a stable cut)
     pick = games[:round(len(games) * pct / 100)]
     B = os.path.join(meta, 'baseline')
     with open(os.path.join(B, 'speed.games'), 'w') as f:
         for _, _, d1, d2 in pick: f.write(f'{d1} {d2}\n')
     steps = sum(-g[1] for g in games)
-    info = {'pct': pct, 'games': len(pick), 'minRounds': -pick[-1][0], 'stepsShare': round(sum(-g[1] for g in pick) / steps, 3)}
+    info = {'pct': pct, 'games': len(pick), 'minRounds': round(-pick[-1][0], 1) if pick else 0, 'stepsShare': round(sum(-g[1] for g in pick) / steps, 3) if steps else 0}
     mp = os.path.join(B, 'meta.json')
     bm = json.load(open(mp)) if os.path.exists(mp) else {}
     bm['speed'] = info

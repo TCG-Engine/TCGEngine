@@ -988,6 +988,7 @@ function HasConditionalKeyword_Sentinel($obj) {
     if (_SWUUnitHasActiveUpgrade($obj, 'TWI_071')) return true;   // Unshakeable Will — "Attached unit gains Sentinel."
     if (_SWUUnitHasActiveUpgrade($obj, 'TS26_22')) return true;   // The Darksaber — same
     if (_SWUUnitHasActiveUpgrade($obj, 'JTL_058')) return true;   // Academy Graduate (pilot) — same
+    if (_SWUUnitHasActiveUpgrade($obj, 'JTL_003')) return true;   // Lando Calrissian (leader deployed as a pilot) — same (Petranaki P-52)
     if (_SWUUnitHasActiveUpgrade($obj, 'ASH_198')) return true;   // Nowhere to Hide — same
     if (_SWUUnitHasActiveUpgrade($obj, 'SEC_071') && intval($obj->Status ?? 1) === 0) return true;   // only while the host is EXHAUSTED
     if (_SWUUnitHasActiveUpgrade($obj, 'ASH_066') && SWUObjectTitle($obj) === 'Luke Skywalker') return true;   // Luke's Jedi Lightsaber — only on Luke

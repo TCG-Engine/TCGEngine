@@ -1,0 +1,43 @@
+# Real-deck self-play fixture — Vel Sartha, Aldhani Insurgent - Dendroid Wilds
+# Source: melee.gg 468275 (Planetary Qualifier Lebanon, 2026-12-06), #6 of 42 (4-1-2), player STAR_RelicRelic
+#   https://melee.gg/Decklist/View/e57cd20a-dc81-4350-849c-b518002e438a — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Vel Sartha (LAW) Red (Endor) — one of the most-played archetypes (0.77% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Archetype: softaggro — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: softaggro
+
+Leader
+1 LAW_006
+
+Base
+1 HMW_029
+
+Deck
+3 LAW_191
+3 SEC_148
+3 HMW_073
+3 ASH_062
+3 IC27_035
+3 LAW_045
+2 HMW_177
+2 IC27_037
+2 SEC_046
+2 SEC_163
+2 IC27_119
+3 JTL_147
+3 ASH_253
+2 ASH_153
+2 JTL_151
+3 HMW_193
+1 JTL_078
+3 SEC_069
+3 SEC_176
+2 SEC_256
+
+Sideboard
+2 HMW_081
+2 ASH_031
+2 SOR_166
+2 HMW_186
+1 JTL_078
+1 SEC_046

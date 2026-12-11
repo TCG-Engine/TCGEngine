@@ -244,3 +244,49 @@ TURNPLAYER:2
 P1GROUNDARENACOUNT:0
 P1HANDCOUNT:1
 P1NODECISION
+
+---
+
+# DeployAsPilot_AttachedUnitGainsSentinel
+#// JTL_003 Lando Calrissian (leader) — the Pilot side reads "Sentinel / Attached unit is a leader unit. /
+#// Attached unit gains Sentinel." Deployed as an upgrade onto a space Vehicle, the vehicle has Sentinel
+#// (Petranaki P-52, game 12164: Lando on Jendirian Valley did not give it Sentinel). The next section is
+#// the control: the same Vehicle with no Lando has none, so this assertion cannot pass by accident.
+
+## GIVEN
+CommonSetup: bbw/bbk/{
+  myLeader:JTL_003;
+  myBase:SOR_021;
+  theirBase:SOR_021
+}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1Resources: 7
+WithP1SpaceArena: SOR_237:1:0
+
+## WHEN
+- P1>DeployLeader
+- P1>AnswerDecision:Pilot
+
+## EXPECT
+P1LEADER:DEPLOYED
+P1SPACEARENAUNIT:0:HASKEYWORD:Sentinel
+
+---
+
+# DeployAsPilot_Control_VehicleWithoutLandoHasNoSentinel
+#// CONTROL for the section above: the same Vehicle, Lando not deployed — no Sentinel.
+
+## GIVEN
+CommonSetup: bbw/bbk/{
+  myLeader:JTL_003;
+  myBase:SOR_021;
+  theirBase:SOR_021
+}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1Resources: 7
+WithP1SpaceArena: SOR_237:1:0
+
+## EXPECT
+P1SPACEARENAUNIT:0:NOTKEYWORD:Sentinel

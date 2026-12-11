@@ -1,9 +1,8 @@
 # Real-deck self-play fixture — Wicket, Few Greater Battles to Fight - Imperial Command Complex
 # Source: melee.gg 519585 (Sector Qualifier Melbourne, 2026-12-05), #1 of 228 (12-1-0), player GGM8_Paradyme
 #   https://melee.gg/Decklist/View/0b064d33-c6b7-4949-8b5b-b5160158783d — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
-#   IC27 Meta fixture (owner 2026-12-10): the champion list of Wicket (HMW) Green Splash — one of the 24 most-played archetypes (1.10% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Wicket (HMW) Green Splash — one of the most-played archetypes (1.10% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
 #   Main 50 (base minimum 50), sideboard 10.
-# Variant: Variant
 # Archetype: hyperaggro — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
 # Style: hyperaggro
 

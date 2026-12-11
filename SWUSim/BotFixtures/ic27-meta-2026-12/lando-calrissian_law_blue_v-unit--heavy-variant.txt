@@ -1,11 +1,12 @@
 # Real-deck self-play fixture — Lando Calrissian, Full Sabacc - Great Grass Plains
 # Source: melee.gg 519585 (Sector Qualifier Melbourne, 2026-12-05), #5 of 228 (9-3-0), player SC_cheffadaphef
 #   https://melee.gg/Decklist/View/a8b2346d-ac95-4bd9-b17f-b51600a23613 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
-#   IC27 Meta fixture (owner 2026-12-10): the champion list of Lando Calrissian (LAW) Blue — one of the 24 most-played archetypes (2.33% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   IC27 Meta fixture (owner 2026-12-10): a build of Lando Calrissian (LAW) Blue — one of the most-played archetypes (2.33% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size), or the best of its build.
 #   Main 50 (base minimum 50), sideboard 10.
-# Variant: Hero Variant
-# Archetype: softcontrol — carried from the owner's label of the same leader + base colour (a different Homeworlds trait) — AWAITING THE OWNER'S CHECK
-# Style: softcontrol
+#   What makes this build unique: Unit pile ramping into ground bombs: ~48 units and only ~1.6 events per deck, average cost 5.2 (Tech, The Mandalorian 8-drop, Luke 8-drop, Depa Billaba, Blue Ace). 13 real lists.
+# Variant: Unit-Heavy Variant
+# Archetype: midrange — the classifier's read (shape) of THIS build (Unit-Heavy Variant) — AWAITING THE OWNER'S CHECK
+# Style: midrange
 
 Leader
 1 LAW_018

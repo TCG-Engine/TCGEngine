@@ -1,7 +1,7 @@
 # Real-deck self-play fixture — Dedra Meero, Not Wasting Time - Colossus
 # Source: melee.gg 467852 (Planetary Qualifier Immendingen, 2026-11-28), #1 of 39 (7-1-1), player PlanB
 #   https://melee.gg/Decklist/View/bd330657-a6be-43df-8731-b50f016799b2 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
-#   IC27 Meta fixture (owner 2026-12-10): the champion list of Dedra Meero (SEC) Colossus — one of the 24 most-played archetypes (1.54% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Dedra Meero (SEC) Colossus — one of the most-played archetypes (1.54% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
 #   Main 54 (base minimum 50), sideboard 10.
 # Archetype: hardcontrol — the owner's label from hmw-meta-2026-09/dedra-meero_sec_colossus.txt
 # Style: hardcontrol

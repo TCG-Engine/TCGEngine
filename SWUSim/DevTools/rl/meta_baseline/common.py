@@ -35,12 +35,39 @@ def load_matches(meta, include_ibh=False):
     return out
 
 
+def pool_from_matches(matches):
+    """{archetype: [gamesWon, gamesLost, matches]} over a list of load_matches() rows — every real match both sides played in."""
+    out = {}
+    for m in matches:
+        for k, w, l in ((m['ka'], m['w'], m['l']), (m['kb'], m['l'], m['w'])):
+            x = out.setdefault(k, [0, 0, 0]); x[0] += w; x[1] += l; x[2] += 1
+    return out
+
+
+def load_pool(meta):
+    """The FULL-FIELD real results of a SCREENED-SAMPLE set (<meta>/pool.json, written by pool.py), or None. A sample of a few hundred
+    matches says little about a 30-match archetype (IC27, 2026-12-11: Mace Red's 33 sampled sides went 35% against 55% over all 212), so
+    analyze.py prints the pool's game win rate beside the sample's."""
+    path = os.path.join(meta, 'pool.json')
+    return json.load(open(path)) if os.path.exists(path) else None
+
+
+def pool_wr(pool, key):
+    """(pool real game WR, pool matches) for an archetype, or None when the pool does not know it or has no decided games."""
+    x = (pool or {}).get('archetypes', {}).get(key)
+    return (x[0] / (x[0] + x[1]), x[2]) if x and x[0] + x[1] else None
+
+
 def load_labels(meta):
     return json.load(open(os.path.join(meta, 'labels.json')))
 
 
+DEFAULT_SEED = 'tb001'   # the one seed every pre-2026-12-11 run and baseline was played on
+
+
 def load_run(run_dir):
-    """(deck1, deck2) -> (winner seat 1/2 or 0, rounds) from a sweep's results.tsv. Failed games are skipped."""
+    """(deck1, deck2, seed) -> (winner seat 1/2 or 0, rounds) from a sweep's results.tsv. Failed games are skipped.
+    A run played on N seeds (run.sh SEEDS=N: tb001…tbNNN) holds N games per ordered pair; a one-seed run holds one."""
     bot, fails = {}, 0
     for l in open(os.path.join(run_dir, 'results.tsv')):
         p = l.rstrip('\n').split('\t')
@@ -48,27 +75,40 @@ def load_run(run_dir):
         d1, d2, s, m, r = p[:5]
         if not m.startswith('SWUBOT_METRICS ') or '"fail":0' not in r: fails += 1; continue
         met = json.loads(m.split(' ', 1)[1])
-        bot[(d1, d2)] = (int(met.get('winner', 0) or 0), int(met.get('rounds', 0) or 0))
+        bot[(d1, d2, s)] = (int(met.get('winner', 0) or 0), int(met.get('rounds', 0) or 0))
     return bot, fails
 
 
 def load_baseline(meta):
+    """The frozen baseline's games, keyed like load_run. bot_games.tsv.gz is 'deck1 deck2 winner rounds [seed]' — a baseline frozen before the
+    multi-seed runs has no seed column and was played on DEFAULT_SEED."""
     path = os.path.join(meta, 'baseline', 'bot_games.tsv.gz')
     if not os.path.exists(path): return None
     bot = {}
     for l in _open(path):
-        d1, d2, w, r = l.rstrip('\n').split('\t')
-        bot[(d1, d2)] = (int(w), int(r))
+        p = l.rstrip('\n').split('\t')
+        bot[(p[0], p[1], p[4] if len(p) > 4 else DEFAULT_SEED)] = (int(p[2]), int(p[3]))
     return bot
 
 
+def seeds_of(bot):
+    return sorted({k[2] for k in bot})
+
+
 def replay(matches, bot):
-    """Attach the bot's two games to each real match: botA / botB = games each side won (0-2)."""
+    """Attach the bot's games to each real match: botA / botB = games each side won PER SEED PAIR (0-2), averaged over the seeds on which BOTH
+    seat orders of the pair finished — a one-seed run gives the plain 0-2 integers (as floats). m['seeds'] = how many seeds that was."""
+    by = collections.defaultdict(dict)                      # (d1, d2) -> {seed: winner}
+    for (d1, d2, s), v in bot.items(): by[(d1, d2)][s] = v[0]
     done = []
     for m in matches:
-        g1 = bot.get((m['a'], m['b'])); g2 = bot.get((m['b'], m['a']))
-        if g1 is None or g2 is None: continue
-        m = dict(m); m['botA'] = (g1[0] == 1) + (g2[0] == 2); m['botB'] = (g1[0] == 2) + (g2[0] == 1)
+        g1 = by.get((m['a'], m['b'])); g2 = by.get((m['b'], m['a']))
+        if not g1 or not g2: continue
+        S = sorted(set(g1) & set(g2))
+        if not S: continue
+        m = dict(m); m['seeds'] = len(S)
+        m['botA'] = sum((g1[s] == 1) + (g2[s] == 2) for s in S) / len(S)
+        m['botB'] = sum((g1[s] == 2) + (g2[s] == 1) for s in S) / len(S)
         done.append(m)
     return done
 

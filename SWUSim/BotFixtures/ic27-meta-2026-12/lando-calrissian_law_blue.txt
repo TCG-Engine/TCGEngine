@@ -1,0 +1,41 @@
+# Real-deck self-play fixture — Lando Calrissian, Full Sabacc - Great Grass Plains
+# Source: melee.gg 467073 (Planetary Qualifier Altamonte Springs, 2026-12-05), #1 of 43 (7-1-1), player ECL_Reflex
+#   https://melee.gg/Decklist/View/7fac70ba-85a2-449a-ad0f-b51700545925 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Lando Calrissian (LAW) Blue — one of the most-played archetypes (2.33% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Archetype: midrange — the classifier's read (shape) of THIS build — AWAITING THE OWNER'S CHECK
+# Style: midrange
+
+Leader
+1 LAW_018
+
+Base
+1 HMW_020
+
+Deck
+3 SEC_051
+3 SEC_046
+3 LAW_089
+3 HMW_078
+3 LOF_200
+3 IC27_151
+3 ASH_062
+3 IC27_157
+3 IC27_035
+2 IC27_039
+2 LAW_219
+2 IC27_163
+2 IC27_037
+1 IC27_041
+3 LAW_224
+3 IC27_043
+3 TWI_052
+3 IC27_166
+2 HMW_218
+
+Sideboard
+3 SEC_204
+2 LOF_199
+2 JTL_207
+2 IC27_042
+1 IC27_039

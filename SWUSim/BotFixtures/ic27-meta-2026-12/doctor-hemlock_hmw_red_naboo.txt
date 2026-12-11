@@ -1,9 +1,9 @@
 # Real-deck self-play fixture — Doctor Hemlock, Emotion Has No Place Here - Bioweapons Lab
 # Source: melee.gg 519585 (Sector Qualifier Melbourne, 2026-12-05), #4 of 228 (9-2-2), player raytan
 #   https://melee.gg/Decklist/View/53a9f65e-d1ad-478e-9b73-b516016340ee — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
-#   IC27 Meta fixture (owner 2026-12-10): the champion list of Doctor Hemlock (HMW) Red (Naboo) — one of the 24 most-played archetypes (3.79% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Doctor Hemlock (HMW) Red (Naboo) — one of the most-played archetypes (3.79% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
 #   Main 53 (base minimum 50), sideboard 10.
-# Archetype: softcontrol — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Archetype: softcontrol — the classifier's read (shape) of THIS build — AWAITING THE OWNER'S CHECK
 # Style: softcontrol
 
 Leader

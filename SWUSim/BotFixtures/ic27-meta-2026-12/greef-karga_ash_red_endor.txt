@@ -1,7 +1,7 @@
 # Real-deck self-play fixture — Greef Karga, Gracious Magistrate - Dendroid Wilds
 # Source: melee.gg 468275 (Planetary Qualifier Lebanon, 2026-12-06), #5 of 42 (4-1-2), player Slagleevan
 #   https://melee.gg/Decklist/View/ea7a72dd-fbc6-433e-b547-b517013b2711 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
-#   IC27 Meta fixture (owner 2026-12-10): the champion list of Greef Karga (ASH) Red (Endor) — one of the 24 most-played archetypes (0.85% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Greef Karga (ASH) Red (Endor) — one of the most-played archetypes (0.85% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
 #   Main 50 (base minimum 50), sideboard 10.
 # Archetype: softaggro — carried from the owner's label of the same leader + base colour (a different Homeworlds trait) — AWAITING THE OWNER'S CHECK
 # Style: softaggro

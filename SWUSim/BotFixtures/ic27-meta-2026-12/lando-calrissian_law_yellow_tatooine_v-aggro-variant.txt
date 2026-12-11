@@ -1,10 +1,11 @@
 # Real-deck self-play fixture — Lando Calrissian, Full Sabacc - Mos Eisley
 # Source: melee.gg 500030 (Planetary Qualifier Warszawa, 2026-11-28), #1 of 42 (7-1-1), player Jedrzej
 #   https://melee.gg/Decklist/View/97ba7650-ef29-423c-b42f-b50f01362541 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
-#   IC27 Meta fixture (owner 2026-12-10): the champion list of Lando Calrissian (LAW) Yellow (Tatooine) — one of the 24 most-played archetypes (3.11% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   IC27 Meta fixture (owner 2026-12-10): a build of Lando Calrissian (LAW) Yellow (Tatooine) — one of the most-played archetypes (3.11% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size), or the best of its build.
 #   Main 50 (base minimum 50), sideboard 10.
-# Variant: Cunning Variant
-# Archetype: midrange — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+#   What makes this build unique: Rebel pilot and Credit-theft tempo: N-1 Starfighter x3, Han Solo, Rose Tico, Lt. Gorn (steals a Credit), Commence Patrol (X-Wing tokens), Breaking In; the lowest curve of the three builds. 17 real lists.
+# Variant: Aggro Variant
+# Archetype: midrange — the classifier's read (shape) of THIS build (Aggro Variant) — AWAITING THE OWNER'S CHECK
 # Style: midrange
 
 Leader

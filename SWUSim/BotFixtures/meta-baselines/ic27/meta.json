@@ -1,17 +1,25 @@
 {
  "meta": "ic27",
  "events": 21,
- "dates": "2026-11-28 – 2026-12-06",
- "eyebrow": "SWUSim meta screen · IC27 — 500-match proportional sample of 21 Premier qualifiers",
+ "dates": "2026-11-28 \u2013 2026-12-06",
+ "eyebrow": "SWUSim meta screen \u00b7 IC27 \u2014 500-match proportional sample of 21 Premier qualifiers",
  "matrixTitle": "IC27 Bot vs Real Matchups (screened sample)",
  "curatedFixtures": "SWUSim/BotFixtures/hmw-meta-2026-11",
  "source": "21 IC27-legal Premier qualifiers with 32+ players from swu-competitivehub (owner 2026-12-10): 20 Planetary Qualifiers + Sector Qualifier Melbourne (melee 519585, 228 players); 1,210 decks, 3,712 matches with both lists public, 242 archetypes. SCREENED SAMPLE, not a full matrix: 500 real matches drawn systematically (matches sorted by archetype pairing, interval 7.424, seed 1) so archetype and pairing shares track the real field; each side plays its archetype's CHAMPION list (best placement percentile inside the top 12.5% of its event; otherwise best match win rate with >=5 matches played; 191 archetypes, 191 fixtures). The real result of the drawn match is kept as the 'real' side. 469 distinct champion pairs -> ~938 games per arm.",
- "sample": {"matches": 500, "seed": 1, "method": "systematic", "poolMatches": 3712, "championCut": 0.125, "fallback": "win rate, min 5 matches"},
+ "sample": {
+  "matches": 500,
+  "seed": 1,
+  "method": "systematic",
+  "poolMatches": 3712,
+  "championCut": 0.125,
+  "fallback": "win rate, min 5 matches"
+ },
  "superset": true,
  "seedPrefix": "tb",
  "decks": 191,
  "analyzeArgs": "--min 15 --cell-min 3",
  "matrixArgs": "--min 1",
  "pairedMin": 15,
- "speedPct": 5
+ "speedPct": 5,
+ "seeds": 5
 }
