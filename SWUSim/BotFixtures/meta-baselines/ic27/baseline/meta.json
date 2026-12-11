@@ -1,0 +1,18 @@
+{
+ "frozen": "2026-12-11T02:25:23Z",
+ "gitHead": "2e1bad865",
+ "treeDirty": false,
+ "codeRef": "2e1bad865",
+ "arm": "superset+seeds:tb+pairs:pairs.txt",
+ "games": 901,
+ "failed": 0,
+ "matches": 500,
+ "run": ".claude/tmp/ic27-meta-runs/baseline-v1",
+ "note": "IC27 screened-sample baseline v1 (owner 2026-12-10): 500-match proportional sample of 21 IC27 qualifiers, champion lists, sideboards folded in; code HEAD 2e1bad865 (incl. p79 landosure); 901 games, 0 failed; first baseline of the IC27 meta \u2014 codeRef set by hand: commit 2e1bad865 (02:12:36Z) preceded the run start (02:12:56Z) and no engine file changed after; freeze saw only baseline/ untracked.",
+ "speed": {
+  "pct": 5.0,
+  "games": 45,
+  "minRounds": 12,
+  "stepsShare": 0.097
+ }
+}

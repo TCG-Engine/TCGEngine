@@ -1,0 +1,21 @@
+RUN .claude/tmp/ic27-meta-runs/baseline-v1: 500/500 real matches replayed, 901 games (0 failed), median 6 rounds, seat-1 win 51.7%
+0 matches on an Intro Battle: Hoth base ignored (20 HP in the sims, 30 HP in real play)
+
+######## THIS RUN vs REAL
+ARCHETYPES (30+ matches): 8   Pearson -0.24   Spearman -0.17   MAE 0.175 (constant 50%: 0.071)   spread SD real 8.8pp / bot 16.6pp
+STYLE BIAS (bot − real game WR, match-weighted): hyperaggro -0.6pp   midrange +5.5pp   softcontrol -0.4pp
+most under-performing:
+   Lando Calrissian (LAW) Yellow (Tatooine)       midrange    real 48%  bot 26%  gap -22.3  (n=33)
+   Bossk (HMW) Red (Endor)                        hyperaggro  real 60%  bot 38%  gap -22.0  (n=32)
+   Lando Calrissian (LAW) Blue (Naboo)            softcontrol real 47%  bot 41%  gap  -6.2  (n=43)
+   Mace Windu (IC27) Blue (Kashyyyk)              midrange    real 51%  bot 49%  gap  -2.3  (n=103)
+   Doctor Hemlock (HMW) Red (Naboo)               softcontrol real 63%  bot 69%  gap  +6.1  (n=39)
+   Darth Vader (JTL) Yellow                       hyperaggro  real 48%  bot 66%  gap +17.9  (n=37)
+most over-performing:
+   Mace Windu (IC27) Red (Kashyyyk)               midrange    real 36%  bot 77%  gap +41.0  (n=33)
+   Darth Maul (LOF) Blue Force                    midrange    real 37%  bot 59%  gap +21.8  (n=34)
+   Darth Vader (JTL) Yellow                       hyperaggro  real 48%  bot 66%  gap +17.9  (n=37)
+   Doctor Hemlock (HMW) Red (Naboo)               softcontrol real 63%  bot 69%  gap  +6.1  (n=39)
+   Mace Windu (IC27) Blue (Kashyyyk)              midrange    real 51%  bot 49%  gap  -2.3  (n=103)
+   Lando Calrissian (LAW) Blue (Naboo)            softcontrol real 47%  bot 41%  gap  -6.2  (n=43)
+MATCHUP CELLS (ordered, 10+ matches): 0   Pearson +nan   MAE nan (constant 50%: nan)   favourite right 0%

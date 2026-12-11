@@ -2177,9 +2177,32 @@ function _SWUBotLandoSureCall(int $seat): ?string {
     return count($shared) === 1 ? $shared[0] : null;
 }
 
+// The ONE aspect (any of the six, Heroism / Villainy included) that at least SWU_BOT_SURE_ASPECT_SHARE of my remaining deck carries, else null.
+// A card counts once per aspect it has (a double-aspect card is not two hits), so the share IS the chance a milled card matches. The deck is
+// my own: its contents are known to me, its order is not read.
+const SWU_BOT_SURE_ASPECT_SHARE = 0.90;
+function _SWUBotSureAspect(int $seat): ?string {
+    $cards = array_filter(GetDeck($seat), fn($o) => $o !== null && empty($o->removed));
+    $n = count($cards);
+    if ($n === 0) return null;
+    $counts = [];
+    foreach ($cards as $o) {
+        $asp = [];
+        foreach (explode(',', strval(CardAspect(strval($o->CardID ?? '')) ?? '')) as $a) { $a = trim($a); if ($a !== '') $asp[$a] = true; }
+        foreach ($asp as $a => $_) $counts[$a] = ($counts[$a] ?? 0) + 1;
+    }
+    arsort($counts);
+    $top = array_key_first($counts);
+    return ($top !== null && $counts[$top] / $n >= SWUBotLeverNum('SURE_ASPECT_SHARE', SWU_BOT_SURE_ASPECT_SHARE)) ? strval($top) : null;
+}
+
 // 'landocall': milling MY deck before the flip, name my base's color — "blue for Lando blue" — or my leader's on a colorless base ("yellow
 // if my base is Lake Country").
-function _SWUBotLandoOwnCall(int $seat): ?string {
+function _SWUBotLandoOwnCall(int $seat, bool $useSure = true): ?string {
+    // 'landosure' (owner 2026-12-10): a deck that carries ONE aspect on 90%+ of its remaining cards names THAT aspect, whatever the base's color
+    // is — Lando Blue "Hero" builds are Heroism on every card and Vigilance on ~55%, so "blue for Lando blue" missed 4 mills in 10. Reads the
+    // list at runtime (my own remaining deck), so it follows any build: Hero, Vigilance, Cunning (yellow), a splash base.
+    if ($useSure && SWUBotFeatureOn('landosure') && ($sureAspect = _SWUBotSureAspect($seat)) !== null) return $sureAspect;
     $base = GetBase($seat)[0] ?? null;
     $colors = $base === null ? [] : _SWUBotColorAspects(strval($base->CardID ?? ''));
     return $colors[0] ?? (_SWUBotLeaderColorAspects($seat)[0] ?? null);
@@ -2217,6 +2240,8 @@ function _SWUBotLandoDecisionScore(array $ctx, string $c, int $index): ?float {
         $call = $sure ?? ($post || !SWUBotFeatureOn('landocall') ? null : _SWUBotLandoOwnCall($seat));
         if ($call !== null && $c === $call) {
             _SWUBotFired('landocall', $seat);
+            // 'landosure' coverage = only the calls it CHANGED (the 90%+ aspect is not the base's color).
+            if ($sure === null && !$post && SWUBotFeatureOn('landosure') && $call !== _SWUBotLandoOwnCall($seat, false)) _SWUBotFired('landosure', $seat);
             return 3.0 - $index * 1e-6;
         }
         $counts = _SWUBotLandoAspectCounts($seat, $post);
