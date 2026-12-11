@@ -1,0 +1,44 @@
+# Real-deck self-play fixture — Bossk, Cruel Hunter - Dendroid Wilds
+# Source: melee.gg 470951 (Planetary Qualifier Málaga, 2026-11-28), #2 of 48 (7-1-1), player FerFR
+#   https://melee.gg/Decklist/View/56fd4162-60e5-473c-bfeb-b50f0073be10 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Bossk (HMW) Red (Endor) — one of the 24 most-played archetypes (3.08% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 51 (base minimum 50), sideboard 10.
+# Archetype: hyperaggro — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: hyperaggro
+
+Leader
+1 HMW_015
+
+Base
+1 HMW_029
+
+Deck
+3 LAW_174
+3 HMW_177
+3 LAW_173
+3 IC27_098
+3 HMW_159
+3 LOF_130
+3 LOF_183
+3 IC27_102
+2 LAW_075
+1 LAW_191
+1 ASH_148
+1 SEC_163
+3 JTL_140
+3 ASH_146
+3 HMW_203
+2 ASH_194
+1 JTL_143
+3 HMW_193
+2 LAW_217
+2 HMW_207
+3 LAW_077
+
+Sideboard
+3 SEC_220
+2 LAW_191
+2 LAW_202
+1 JTL_143
+1 SEC_163
+1 ASH_194

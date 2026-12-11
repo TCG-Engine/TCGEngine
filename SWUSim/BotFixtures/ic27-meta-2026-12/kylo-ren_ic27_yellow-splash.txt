@@ -1,0 +1,39 @@
+# Real-deck self-play fixture — Kylo Ren, Supreme Leader - Partisan Hideout
+# Source: melee.gg 467073 (Planetary Qualifier Altamonte Springs, 2026-12-05), #2 of 43 (6-1-2), player ECL_Chrispy
+#   https://melee.gg/Decklist/View/bb0576d1-a2d4-4d50-b337-b5170042cc92 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Kylo Ren (IC27) Yellow Splash — one of the 24 most-played archetypes (1.14% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Archetype: softaggro — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: softaggro
+
+Leader
+1 IC27_003
+
+Base
+1 LAW_030
+
+Deck
+3 LOF_179
+3 LOF_062
+3 SEC_082
+3 IC27_058
+3 SEC_080
+3 SEC_111
+3 LOF_183
+2 HMW_055
+1 SEC_186
+3 IC27_063
+3 HMW_232
+3 JTL_182
+3 JTL_242
+3 JTL_221
+3 HMW_203
+2 ASH_222
+3 IC27_168
+3 LOF_091
+
+Sideboard
+3 LAW_191
+3 LAW_076
+2 SEC_163
+2 ASH_135

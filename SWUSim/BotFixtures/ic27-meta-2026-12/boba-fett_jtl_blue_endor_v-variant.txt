@@ -1,0 +1,43 @@
+# Real-deck self-play fixture — Boba Fett, Any Methods Necessary - Shield Generator Complex
+# Source: melee.gg 471765 (Planetary Qualifier Greer, 2026-12-05), #2 of 59 (7-2-0), player RDR_hawt
+#   https://melee.gg/Decklist/View/e28304ff-53c5-4799-bfb4-b51700515013 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Boba Fett (JTL) Blue (Endor) — one of the 24 most-played archetypes (2.16% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Variant: Variant
+# Archetype: hyperaggro — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: hyperaggro
+
+Leader
+1 JTL_009
+
+Base
+1 JTL_020
+
+Deck
+3 HMW_177
+3 LAW_173
+3 HMW_159
+3 ASH_048
+3 ASH_030
+2 SEC_172
+2 LOF_130
+2 SEC_133
+3 JTL_143
+3 JTL_162
+3 JTL_140
+3 ASH_146
+2 JTL_240
+2 HMW_063
+2 JTL_237
+1 SEC_171
+3 LAW_044
+3 SEC_183
+2 JTL_043
+2 SOR_172
+
+Sideboard
+2 LAW_191
+2 ASH_148
+2 SEC_163
+2 JTL_181
+2 LAW_132

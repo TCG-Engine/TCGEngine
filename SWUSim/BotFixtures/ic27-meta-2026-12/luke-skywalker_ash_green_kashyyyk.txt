@@ -1,0 +1,45 @@
+# Real-deck self-play fixture — Luke Skywalker, I Can Save Him - Origin Tree
+# Source: melee.gg 464898 (Planetary Qualifier Lincoln, 2026-12-05), #5 of 45 (5-2-0), player TheCoachMac
+#   https://melee.gg/Decklist/View/675d87a4-9640-44eb-8ee5-b51601555bea — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Luke Skywalker (ASH) Green (Kashyyyk) — one of the 24 most-played archetypes (1.60% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 52 (base minimum 50), sideboard 10.
+# Archetype: midrange — the owner's label from hmw-meta-2026-09/luke-skywalker_ash_green_kashyyyk.txt
+# Style: midrange
+
+Leader
+1 ASH_005
+
+Base
+1 HMW_024
+
+Deck
+3 IC27_039
+3 SEC_098
+3 HMW_035
+3 ASH_056
+3 LOF_100
+3 SEC_094
+3 LOF_096
+3 LOF_045
+3 HMW_074
+2 SEC_051
+2 LAW_039
+2 ASH_028
+2 ASH_062
+2 ASH_133
+1 LAW_149
+3 IC27_075
+2 JTL_096
+1 IC27_043
+3 HMW_151
+2 LAW_133
+1 SEC_078
+2 ASH_066
+
+Sideboard
+3 ASH_109
+2 SEC_046
+2 ASH_077
+1 SEC_078
+1 HMW_078
+1 LAW_149

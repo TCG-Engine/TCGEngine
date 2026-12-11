@@ -1,0 +1,45 @@
+# Real-deck self-play fixture — Boba Fett, Any Methods Necessary - Lake Country
+# Source: melee.gg 506066 (Planetary Qualifier São Paulo, 2026-11-29), #2 of 51 (6-2-1), player lucmtsu
+#   https://melee.gg/Decklist/View/3fca0c51-07cc-406f-8288-b51100d890ad — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Boba Fett (JTL) Lake Country — one of the 24 most-played archetypes (2.22% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Archetype: hyperaggro — the classifier's read (label) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: hyperaggro
+
+Leader
+1 JTL_009
+
+Base
+1 JTL_031
+
+Deck
+3 LAW_174
+3 JTL_133
+3 LAW_173
+3 SEC_172
+3 SEC_133
+2 SEC_163
+1 ASH_148
+3 JTL_143
+3 JTL_162
+3 JTL_240
+3 JTL_140
+3 JTL_237
+2 ASH_146
+2 JTL_136
+2 SEC_171
+1 JTL_165
+1 JTL_137
+3 LAW_208
+3 SEC_183
+2 JTL_175
+1 JTL_181
+
+Sideboard
+2 LAW_191
+2 SEC_182
+2 JTL_242
+1 SEC_170
+1 JTL_181
+1 JTL_175
+1 JTL_170

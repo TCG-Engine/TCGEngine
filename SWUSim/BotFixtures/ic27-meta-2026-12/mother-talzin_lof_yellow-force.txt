@@ -1,0 +1,46 @@
+# Real-deck self-play fixture — Mother Talzin, Power Through Magick - Crystal Caves
+# Source: melee.gg 470191 (Planetary Qualifier Leipzig, 2026-11-29), #1 of 51 (7-1-1), player TSF_Cancler
+#   https://melee.gg/Decklist/View/5d4b8ca5-8f89-4ec8-846d-b511007bcd34 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Mother Talzin (LOF) Yellow Force — one of the 24 most-played archetypes (3.00% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 51 (base minimum 50), sideboard 10.
+# Archetype: midrange — the owner's label from hmw-meta-2026-09/mother-talzin_lof_yellow-force.txt
+# Style: midrange
+# Flavours: tempo, force
+
+Leader
+1 LOF_002
+
+Base
+1 LOF_029
+
+Deck
+3 LOF_231
+3 SEC_186
+3 LOF_031
+3 HMW_055
+3 LOF_061
+3 LOF_183
+3 LOF_035
+3 SEC_028
+2 ASH_219
+2 ASH_053
+2 LAW_086
+1 ASH_077
+2 HMW_204
+2 ASH_191
+2 ASH_194
+2 HMW_203
+2 TWI_224
+2 LAW_217
+2 JTL_043
+1 IC27_168
+3 LOF_261
+2 HMW_252
+
+Sideboard
+3 JTL_235
+2 LOF_067
+2 ASH_220
+1 ASH_042
+1 SOR_217
+1 ASH_194

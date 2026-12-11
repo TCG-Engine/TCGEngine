@@ -1,0 +1,47 @@
+# Real-deck self-play fixture — Lando Calrissian, Full Sabacc - Mos Eisley
+# Source: melee.gg 500030 (Planetary Qualifier Warszawa, 2026-11-28), #1 of 42 (7-1-1), player Jedrzej
+#   https://melee.gg/Decklist/View/97ba7650-ef29-423c-b42f-b50f01362541 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Lando Calrissian (LAW) Yellow (Tatooine) — one of the 24 most-played archetypes (3.11% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Variant: Cunning Variant
+# Archetype: midrange — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: midrange
+
+Leader
+1 LAW_018
+
+Base
+1 JTL_030
+
+Deck
+3 IC27_163
+3 HMW_219
+3 LAW_221
+3 IC27_157
+3 LAW_229
+2 JTL_203
+2 IC27_167
+2 HMW_234
+2 LAW_223
+1 LOF_199
+1 IC27_155
+1 IC27_165
+1 LOF_200
+1 SEC_209
+3 LOF_192
+2 LAW_224
+3 JTL_205
+3 IC27_168
+3 SEC_211
+3 LAW_246
+3 IBH_052
+1 TWI_224
+1 HMW_238
+
+Sideboard
+3 LAW_219
+3 SEC_204
+1 LOF_199
+1 HMW_238
+1 LOF_200
+1 SEC_209

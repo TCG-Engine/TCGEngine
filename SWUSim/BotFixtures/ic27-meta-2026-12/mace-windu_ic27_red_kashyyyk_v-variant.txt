@@ -1,0 +1,45 @@
+# Real-deck self-play fixture — Mace Windu, Here With Backup - Shadowlands
+# Source: melee.gg 470483 (Planetary Qualifier Menifee, 2026-12-05), #1 of 58 (7-0-2), player SBS_Luke
+#   https://melee.gg/Decklist/View/8304461d-d2d1-4af9-92ad-b5170003b881 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Mace Windu (IC27) Red (Kashyyyk) — one of the 24 most-played archetypes (2.86% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 51 (base minimum 50), sideboard 10.
+# Variant: Variant
+# Archetype: midrange — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: midrange
+
+Leader
+1 IC27_004
+
+Base
+1 HMW_030
+
+Deck
+3 ASH_179
+3 SEC_098
+3 LOF_093
+3 SEC_148
+3 LOF_100
+3 HMW_046
+3 SEC_094
+3 LOF_096
+3 IC27_119
+2 LAW_191
+2 HMW_044
+2 IC27_077
+1 IC27_123
+1 IC27_124
+1 HMW_124
+1 IC27_081
+3 JTL_096
+3 ASH_153
+3 JTL_151
+3 HMW_151
+2 LOF_128
+
+Sideboard
+2 JTL_078
+2 SEC_163
+2 IC27_075
+2 LAW_149
+1 LAW_191
+1 ASH_112

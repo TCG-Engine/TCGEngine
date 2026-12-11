@@ -1,0 +1,41 @@
+# Real-deck self-play fixture — Darth Maul, Sith Revealed - Shadowed Undercity
+# Source: melee.gg 497747 (Planetary Qualifier Saint-Hubert, 2026-11-28), #1 of 73 (8-1-1), player Order514_Damon
+#   https://melee.gg/Decklist/View/1bbfeb84-96a6-48b1-b8f8-b50f01720615 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Darth Maul (LOF) Blue Force — one of the 24 most-played archetypes (3.61% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Archetype: midrange — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: midrange
+
+Leader
+1 LOF_009
+
+Base
+1 LOF_021
+
+Deck
+3 LOF_129
+3 LOF_070
+3 LOF_231
+3 LOF_031
+3 ASH_030
+3 LOF_160
+3 HMW_039
+3 ASH_148
+3 ASH_053
+3 LOF_061
+3 LOF_035
+3 SEC_028
+1 IC27_102
+2 JTL_140
+2 ASH_146
+1 LAW_101
+3 JTL_043
+2 JTL_144
+3 SEC_038
+
+Sideboard
+3 LAW_191
+2 JTL_143
+2 SEC_163
+2 LAW_132
+1 JTL_078

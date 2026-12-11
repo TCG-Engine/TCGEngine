@@ -23,9 +23,9 @@ $groups = $reg['groups'] ?? [];
 // Owner 2026-11-08: the November 2026 set (Utrecht + Baltimore) leads the Arenabot menu, before Force Fam; the Utrecht-only and September
 // HMW sets are hidden from the menu but kept in the registry, like the ASH meta set before them ('menu' => false) — ASH is still the
 // classifier's reviewed label set.
-$check(array_column($groups, 'id') === ['force-fam-IC27-predictions', 'hmw-meta-2026-11', 'force-fam-HMW-predictions', 'hmw-meta-utrecht', 'hmw-meta-2026-09', 'ash-meta-2026-09'],
+$check(array_column($groups, 'id') === ['ic27-meta-2026-12', 'force-fam-IC27-predictions', 'hmw-meta-2026-11', 'force-fam-HMW-predictions', 'hmw-meta-utrecht', 'hmw-meta-2026-09', 'ash-meta-2026-09'],
     'the registry groups, in order', json_encode(array_column($groups, 'id')));
-$check(array_column($groups, 'label') === ['Force Fam IC27 Predictions', 'November 2026 Meta (Pre-Meta Update)', 'Force Fam HMW Predictions', 'HMW Meta Utrecht', 'HMW Meta September 2026', 'ASH Meta September 2026'],
+$check(array_column($groups, 'label') === ['IC27 Meta', 'Force Fam IC27 Predictions', 'November 2026 Meta (Pre-Meta Update)', 'Force Fam HMW Predictions', 'HMW Meta Utrecht', 'HMW Meta September 2026', 'ASH Meta September 2026'],
     'the group labels (owner 2026-10-01 / 2026-10-11 / 2026-11-02 / 2026-11-08 / 2026-11-09)', json_encode(array_column($groups, 'label')));
 $byId = array_column($groups, null, 'id');
 $check(($byId['ash-meta-2026-09']['menu'] ?? true) === false && !empty($byId['ash-meta-2026-09']['classify']),
@@ -38,8 +38,10 @@ $check(($byId['hmw-meta-2026-11']['menu'] ?? true) === false && ($byId['force-fa
     'the November 2026 and Force Fam groups are hidden (2026-11-09 banlist)');
 if (!function_exists('SWUSetupBotPreConGroups')) include_once './SWUSim/Custom/SetupPanels.php';
 $check(($byId['force-fam-IC27-predictions']['menu'] ?? false) === true, 'the Force Fam IC27 group is in the menu');
-$check(array_column(SWUSetupBotPreConGroups(), 'id') === ['force-fam-IC27-predictions'],
-    'the Arenabot picker offers only the Force Fam IC27 group',
+// Owner 2026-12-10: the IC27 Meta group (24 champion lists) sits left of Force Fam in the picker.
+$check(($byId['ic27-meta-2026-12']['menu'] ?? false) === true, 'the IC27 Meta group is in the menu');
+$check(array_column(SWUSetupBotPreConGroups(), 'id') === ['ic27-meta-2026-12', 'force-fam-IC27-predictions'],
+    'the Arenabot picker offers IC27 Meta, then the Force Fam IC27 group',
     json_encode(array_column(SWUSetupBotPreConGroups(), 'id')));
 $classifyIds = array_column(array_filter($groups, fn($g) => !empty($g['classify'])), 'id');
 $check($classifyIds === ['ash-meta-2026-09'], 'only the reviewed tournament set feeds the classifier', json_encode($classifyIds));

@@ -1,0 +1,49 @@
+# Real-deck self-play fixture — Admiral Piett, Commanding the Armada - Shadowlands
+# Source: melee.gg 519585 (Sector Qualifier Melbourne, 2026-12-05), #9 of 228 (8-3-0), player Megalychee
+#   https://melee.gg/Decklist/View/c9982c6a-3701-452c-a95b-b51600c6eef8 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Admiral Piett (JTL) Red (Kashyyyk) — one of the 24 most-played archetypes (1.19% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 54 (base minimum 50), sideboard 10.
+# Archetype: midrange — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: midrange
+
+Leader
+1 JTL_005
+
+Base
+1 HMW_030
+
+Deck
+3 SEC_110
+3 SEC_080
+3 LAW_075
+3 ASH_097
+2 IC27_057
+2 LOF_155
+2 HMW_159
+2 LOF_130
+2 LAW_058
+1 ASH_118
+3 JTL_143
+3 JTL_118
+3 HMW_247
+3 JTL_089
+2 IC27_068
+2 ASH_149
+2 ASH_102
+1 SEC_142
+1 IC27_110
+3 HMW_151
+2 SOR_172
+2 JTL_181
+2 JTL_131
+2 LOF_091
+
+Sideboard
+2 LAW_191
+2 JTL_121
+1 HMW_143
+1 IC27_068
+1 SOR_172
+1 SEC_163
+1 ASH_102
+1 JTL_131

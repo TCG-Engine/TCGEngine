@@ -1,0 +1,48 @@
+# Real-deck self-play fixture — Darth Sidious, There Is No Mercy - Origin Tree
+# Source: melee.gg 502567 (Planetary Qualifier Brno, 2026-12-05), #1 of 34 (7-0-2), player SB_ondrejvodak
+#   https://melee.gg/Decklist/View/e979dafe-b5d9-49e6-97d2-b516014fab8c — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Darth Sidious (HMW) Green (Kashyyyk) — one of the 24 most-played archetypes (1.32% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Archetype: midrange — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: midrange
+
+Leader
+1 HMW_011
+
+Base
+1 HMW_024
+
+Deck
+3 LAW_174
+3 LAW_173
+3 IC27_098
+3 IC27_058
+3 LOF_130
+3 LOF_084
+3 HMW_046
+3 HMW_108
+2 HMW_135
+2 HMW_159
+2 ASH_148
+1 LAW_191
+1 ASH_179
+1 IC27_065
+1 IC27_067
+1 HMW_043
+1 IC27_109
+1 ASH_147
+2 JTL_143
+3 SOR_172
+3 HMW_151
+1 HMW_114
+1 LAW_168
+3 LOF_091
+
+Sideboard
+2 LAW_191
+2 HMW_043
+2 JTL_140
+1 ASH_179
+1 IC27_068
+1 JTL_112
+1 SEC_163

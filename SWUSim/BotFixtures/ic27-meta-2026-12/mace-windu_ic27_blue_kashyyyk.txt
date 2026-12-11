@@ -1,0 +1,44 @@
+# Real-deck self-play fixture — Mace Windu, Here With Backup - Kachirho
+# Source: melee.gg 513319 (Planetary Qualifier Madrid, 2026-12-05), #2 of 87 (7-2-1), player CarlosR
+#   https://melee.gg/Decklist/View/bc39bf82-37bf-4561-a683-b516011a4f62 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Mace Windu (IC27) Blue (Kashyyyk) — one of the 24 most-played archetypes (10.64% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Archetype: midrange — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: midrange
+
+Leader
+1 IC27_004
+
+Base
+1 HMW_021
+
+Deck
+3 SEC_051
+3 LOF_093
+3 HMW_035
+3 ASH_056
+3 LOF_100
+3 SEC_094
+3 LOF_045
+2 SEC_098
+2 SEC_046
+2 HMW_036
+2 LAW_039
+2 LOF_096
+2 ASH_062
+2 IC27_035
+1 HMW_078
+2 JTL_096
+2 IC27_043
+3 LAW_133
+3 HMW_151
+2 SEC_078
+2 HMW_081
+
+Sideboard
+2 IC27_039
+2 JTL_078
+2 IC27_042
+2 LAW_149
+1 SEC_046
+1 SEC_078

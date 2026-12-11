@@ -1,0 +1,43 @@
+# Real-deck self-play fixture — Darth Vader, Victor Squadron Leader - Freetown
+# Source: melee.gg 500030 (Planetary Qualifier Warszawa, 2026-11-28), #2 of 42 (6-1-2), player MikaelPL
+#   https://melee.gg/Decklist/View/c4a6813d-c6c9-4eab-9286-b50f013e3fcd — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Darth Vader (JTL) Yellow — one of the 24 most-played archetypes (3.70% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Archetype: hyperaggro — the classifier's read (label) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: hyperaggro
+
+Leader
+1 JTL_006
+
+Base
+1 ASH_026
+
+Deck
+3 SEC_082
+2 SEC_186
+1 HMW_136
+3 SEC_213
+3 LAW_211
+3 JTL_115
+3 JTL_217
+3 JTL_081
+3 SEC_189
+3 SEC_185
+3 JTL_221
+3 SOR_225
+3 JTL_085
+3 HMW_203
+2 SEC_215
+2 LAW_135
+2 SEC_195
+2 LAW_217
+1 IC27_168
+2 LOF_091
+
+Sideboard
+3 ASH_194
+2 HMW_136
+2 LAW_246
+1 LOF_091
+1 IC27_168
+1 SEC_186

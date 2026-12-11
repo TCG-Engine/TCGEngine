@@ -1,0 +1,43 @@
+# Real-deck self-play fixture — Lando Calrissian, Full Sabacc - Great Grass Plains
+# Source: melee.gg 488735 (Planetary Qualifier Sotteville-lès-Rouen, 2026-11-28), #1 of 73 (8-1-1), player 90PF_darkcamillus
+#   https://melee.gg/Decklist/View/9687d10f-855f-457a-a6b3-b50f013eb213 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Lando Calrissian (LAW) Blue (Naboo) — one of the 24 most-played archetypes (4.49% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 50 (base minimum 50), sideboard 10.
+# Archetype: softcontrol — carried from the owner's label of the same leader + base colour (a different Homeworlds trait) — AWAITING THE OWNER'S CHECK
+# Style: softcontrol
+
+Leader
+1 LAW_018
+
+Base
+1 HMW_020
+
+Deck
+3 LOF_070
+3 SEC_051
+3 SEC_046
+3 LAW_089
+3 SHD_055
+3 LOF_057
+3 HMW_094
+3 ASH_062
+2 IC27_039
+2 IC27_041
+2 IC27_037
+2 HMW_078
+2 IC27_035
+2 HMW_056
+3 ASH_043
+3 IC27_043
+3 LAW_133
+2 SEC_078
+1 JTL_043
+2 HMW_081
+
+Sideboard
+2 HMW_218
+2 ASH_053
+2 ASH_077
+2 LAW_132
+1 SEC_078
+1 IC27_042

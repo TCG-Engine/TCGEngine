@@ -1,0 +1,43 @@
+# Real-deck self-play fixture — Wicket, Few Greater Battles to Fight - Bright Tree Village
+# Source: melee.gg 519585 (Sector Qualifier Melbourne, 2026-12-05), #3 of 228 (10-3-0), player FringoLingo
+#   https://melee.gg/Decklist/View/a870cb11-f96e-4f47-9554-b51600c9d21f — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Wicket (HMW) Green (Endor) — one of the 24 most-played archetypes (2.82% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 51 (base minimum 50), sideboard 10.
+# Archetype: hyperaggro — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: hyperaggro
+
+Leader
+1 HMW_014
+
+Base
+1 HMW_023
+
+Deck
+3 HMW_177
+3 HMW_254
+3 HMW_130
+3 SEC_148
+3 HMW_115
+3 HMW_045
+3 ASH_168
+3 SOR_236
+3 ASH_034
+2 LAW_191
+2 IC27_119
+1 HMW_175
+1 ASH_154
+3 JTL_096
+3 JTL_151
+2 JTL_153
+3 HMW_193
+2 ASH_163
+3 HMW_126
+2 SEC_104
+
+Sideboard
+2 ASH_154
+2 SEC_163
+2 ASH_171
+2 HMW_118
+1 LAW_191
+1 ASH_163
