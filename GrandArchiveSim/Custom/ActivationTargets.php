@@ -111,6 +111,8 @@ function GAContinueTargetDeclaration($player, $obj, $payload) {
             SetFlashMessage('The selected mode has no legal targets. Activation canceled.');
             unset($obj->Counters['targetDeclarationToken'], $obj->Counters['activationTargets']);
             DecisionQueueController::ClearVariable('pendingTargetDeclaration');
+            $state = json_decode(base64_decode($payload), true);
+            if (isset($state['context']['singingOriginal'])) $obj->Remove();
             return;
         }
         if(empty($spec['targets']) && $spec['min'] === 0) {
@@ -142,6 +144,11 @@ function GAContinueTargetDeclaration($player, $obj, $payload) {
         $arguments[] = true;
         foreach($state['context'] ?? [] as $key=>$value) DecisionQueueController::StoreVariable($key,$value);
         DoActivateCard(...$arguments);
+        if (isset($state['context']['singingOriginal'])) {
+            if (!$obj->removed) $obj->Remove();
+            foreach (['singingOriginal','temporaryActivationCopyCardID','activationSourceZoneOverride'] as $key)
+                DecisionQueueController::ClearVariable($key);
+        }
         foreach(['limitlessDefianceFreeReserve','threeVisitsActivationSource','peerDepthsIgnoreElement','shadowreaverIgnoreElement'] as $key) DecisionQueueController::ClearVariable($key);
     }
 }
@@ -460,6 +467,12 @@ function GAFilterActionTargets($refs) {
 }
 
 function GADeclarationSourceRef($obj) {
+    if (($obj->Location ?? '') === 'TempZone') {
+        global $playerID;
+        foreach ([1, 2] as $owner) foreach (GetTempZone($owner) as $i => $candidate)
+            if ($candidate === $obj) return ($owner == $playerID ? 'my' : 'their').'TempZone-'.$i;
+        return '';
+    }
     if(($obj->Location ?? '') === 'EffectStack') {
         foreach(GetEffectStack() as $i=>$candidate) if($candidate === $obj) return 'EffectStack-'.$i;
         return '';

@@ -10,7 +10,7 @@ ServerInclude: /TurnController.php
 ServerInclude: /GeneratedCode/GeneratedMacroCode.php
 ServerInclude: /GeneratedCode/GeneratedKeywordCode.php
 AssetReflection: GrandArchiveSim
-Module: Versions=TurnPlayer,CurrentPhase,TurnNumber,PhaseParameters,myHand,myTempZone,myGraveyard,myDeck,myDecisionQueue,myHealth,myMastery,myGlobalEffects,myMaterial,myField,myIntent,myMemory,myBanish,theirHand,theirTempZone,theirGraveyard,theirDeck,theirDecisionQueue,theirHealth,theirMastery,theirGlobalEffects,theirMaterial,theirField,theirIntent,theirMemory,theirBanish,DecisionQueueVariables,EffectStack,MacroTurnIndex,UniqueIDCounter,MacroGameIndex,RandomCounter,Telemetry
+Module: Versions=TurnPlayer,CurrentPhase,TurnNumber,PhaseParameters,myHand,myTempZone,myGraveyard,myDeck,myDecisionQueue,myHealth,myMastery,myGlobalEffects,myMaterial,myField,myIntent,myMemory,myBanish,theirHand,theirTempZone,theirGraveyard,theirDeck,theirDecisionQueue,theirHealth,theirMastery,theirGlobalEffects,theirMaterial,theirField,theirIntent,theirMemory,theirBanish,DecisionQueueVariables,EffectStack,MacroTurnIndex,UniqueIDCounter,MacroGameIndex,RandomCounter,Telemetry,mySong,theirSong
 Module: UniqueID=Field,UniqueID,UniqueIDCounter
 Module: SkipRemovedMZMoves=myDeck,theirDeck
 Module: ShortcutWindows={"REC_START":{"label":"Recollection Start","default":false,"group":"Phase","order":10},"END_START":{"label":"End Phase Start","default":false,"group":"Phase","order":20},"STACK_RESPONSE":{"label":"Effect Stack Response","default":false,"group":"Priority","order":30},"ENTER_RESPONSE":{"label":"On Enter Response","default":true,"group":"Priority","order":35},"TRIGGER_RESPONSE":{"label":"Triggered Abilities","default":true,"group":"Priority","order":37},"ABILITY_RESPONSE":{"label":"Ability Response","default":false,"group":"Priority","order":40},"COMBAT_DAMAGE":{"label":"Combat Damage Window","default":false,"group":"Combat","order":50},"COMBAT_RETALIATION":{"label":"Combat Retaliation","default":false,"group":"Combat","order":60}}
@@ -33,6 +33,7 @@ Macro: Name=GrantedAbility(mzID); Action={}
 Macro: Name=CardActivationDeclared(cardID,element,type,targets); Action={}
 Macro: Name=ActivationTargets(mzID); Action={}
 Macro: Name=ActivationCompleted(mzID); Action={}
+Macro: Name=Premiere(mzID); Action={}
 Macro: Name=DeclaredCardResolution(mzID); Action={}
 Macro: Name=DeclaredPlayResolution(mzID); Action={}
 Macro: Name=StaticPropertyModifier(property,subjectObj,sourceObj); MacroType=ValueModifier; ReturnType=Int; ModifierMode=Delta; DefaultValue=0
@@ -252,3 +253,5 @@ MatchReplayCommands - Value:string=-
 Display: Visibility=None, Mode=Value, Scope=Global, Display=None
 Telemetry - Value:string=-
 Display: Visibility=None, Mode=Value, Scope=Global, Display=None
+Song - CardID:string, FaceUp:number=0
+Display: Visibility=Public, Mode=All, BindTo=SongSlot

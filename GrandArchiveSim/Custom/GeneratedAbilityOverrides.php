@@ -3507,8 +3507,11 @@ $activateAbilityAbilities["PIcB5KuuMd:0"] = function($player) { //Spellshroud
 // Summer's Glow (a708z5ethq) and Winter's Chill (b4jvyh23y1) print the same hand ability and had no rows either.
 foreach(["pebu7agtcd", "a708z5ethq", "b4jvyh23y1"] as $bloomSeasonID) {
     $handActivatedAbilityAbilities[$bloomSeasonID . ":0"] = function($player) use ($bloomSeasonID) {
-        Empower($player, 2, $bloomSeasonID);
-        Draw($player, 1);
+        if(Empower($player, 2, $bloomSeasonID)) {
+            DecisionQueueController::AddDecision($player, "CUSTOM", "GADrawAfterEmpower", 1);
+        } else {
+            Draw($player, 1);
+        }
     };
     $handActivatedAbilityPrereqs[$bloomSeasonID . ":0"] = function($player, $mzID, $abilityIndex) use ($bloomSeasonID) {
         return IsElementBonusActive($player, $bloomSeasonID);

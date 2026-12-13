@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/SongDeck.php";
+
 
 $debugMode = true;
 $customDQHandlers = [];
@@ -2451,6 +2453,14 @@ function ActivationExtraHandCardCost($cardID) {
 // Intercession's discount read the activating card's _sourceZone, which only exists once announced).
 function ActivationAffordabilityRefused($player, $obj, $ignoreCost, $sourceZone = null) {
     if($ignoreCost || $obj === null || !isset($obj->CardID)) return false;
+    if(CardCost_aria($obj->CardID) >= 0) {
+        $champion = GetPlayerChampion($player);
+        $ariaNeeded = CalculateActivationAriaCost($player, $obj);
+        if($champion === null || GetCounterCount($champion, 'aria') < $ariaNeeded) {
+            SetFlashMessage("Cannot activate " . CardName($obj->CardID) . ": not enough aria counters.");
+            return true;
+        }
+    }
     if(ActivationHasAlternativeReserveCost($obj->CardID)) return false;
     $preview = clone $obj;
     if($sourceZone !== null && $sourceZone !== "") $preview->_sourceZone = $sourceZone;
@@ -2567,7 +2577,7 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
     if(!GAMaterialCanLeave($sourceObject) || (GABanishFaceDown($sourceObject) && !empty($sourceObject->Counters['_sealFaceDown']))) return;
 
     $activationResumeContext = [];
-    foreach(['activationSourceZoneOverride','temporaryActivationCopyCardID','threeVisitsActivationSource','peerDepthsIgnoreElement','shadowreaverIgnoreElement','limitlessDefianceFreeReserve'] as $key) {
+    foreach(['activationSourceZoneOverride','temporaryActivationCopyCardID','singingOriginal','threeVisitsActivationSource','peerDepthsIgnoreElement','shadowreaverIgnoreElement','limitlessDefianceFreeReserve'] as $key) {
         $value = DecisionQueueController::GetVariable($key);
         if($value !== null) $activationResumeContext[$key] = $value;
     }
@@ -2741,6 +2751,7 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
     $temporaryCopyCardID = DecisionQueueController::GetVariable("temporaryActivationCopyCardID");
     if($temporaryCopyCardID !== null && $temporaryCopyCardID !== "" && $temporaryCopyCardID === $obj->CardID) {
         AddTurnEffect("EffectStack-" . $obj->mzIndex, "TEMPORARY_ACTIVATION_COPY");
+        GACommitSungCopy($player, $obj);
         DecisionQueueController::ClearVariable("temporaryActivationCopyCardID");
     }
     $threeVisitsSource = DecisionQueueController::GetVariable("threeVisitsActivationSource");
@@ -2869,6 +2880,12 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
     //1.7 Calculating Reserve Cost
 
     $reserveCost = CalculateActivationReserveCost($player, $obj, false);
+    if(!$ignoreCost && CardCost_aria($obj->CardID) >= 0) {
+        $ariaCost = CalculateActivationAriaCost($player, $obj, false);
+        $championMZ = FindChampionMZ($player);
+        RemoveCounters($player, $championMZ, 'aria', $ariaCost);
+        $obj->Counters['ariaPaid'] = $ariaCost;
+    }
 
 
 
@@ -12470,9 +12487,10 @@ function ResolveBeforeRecollectionPhaseStart($turnPlayer) {
                 case "qktid6zlyt": // Kaleidoscope Barrette: empower X, then preserve top card if X >= 4
                     if(!HasNoAbilities($field[$i])) {
                         $phantasiaCount = count(ZoneSearch("myField", ["PHANTASIA"]));
-                        Empower($turnPlayer, $phantasiaCount, "qktid6zlyt");
+                        $deferred = Empower($turnPlayer, $phantasiaCount, "qktid6zlyt");
                         if($phantasiaCount >= 4) {
-                            PutTopDeckCardIntoMaterialPreserved($turnPlayer);
+                            if($deferred) DecisionQueueController::AddDecision($turnPlayer, "CUSTOM", "GAPreserveAfterEmpower", 1);
+                            else PutTopDeckCardIntoMaterialPreserved($turnPlayer);
                         }
                     }
                     break;
@@ -22228,7 +22246,45 @@ function RecoverChampion($player, $amount=1) {
     return null;
 }
 
+// Returns true when a replacement choice is queued. Native callers with later
+// instructions must queue their continuation; authored calls are awaited by codegen.
 function Empower($player, $amount, $sourceID) {
+    if(intval($amount) <= 0) return false;
+    if(GACanReplaceEmpower($player)) {
+        DecisionQueueController::AddDecision($player, "YESNO", "yes:Aria_counters|no:Empower", 1,
+            tooltip:"Put_".intval($amount)."_aria_counters_on_Casella_instead_of_empowering?");
+        DecisionQueueController::AddDecision($player, "CUSTOM", "GAResolveEmpower|".intval($amount)."|".rawurlencode($sourceID), 1, dontSkipOnPass:1);
+        return true;
+    }
+    GAApplyEmpower($player, $amount, $sourceID);
+    return false;
+}
+
+$customDQHandlers["GAResolveEmpower"] = function($player, $parts, $lastDecision) {
+    $amount = intval($parts[0] ?? 0);
+    if($amount <= 0) return;
+    if($lastDecision === "YES" && GACanReplaceEmpower($player)) {
+        $champion = GetPlayerChampion($player);
+        $champion->Counters["aria"] = GetCounterCount($champion, "aria") + $amount;
+        return;
+    }
+    GAApplyEmpower($player, $amount, rawurldecode($parts[1] ?? ""));
+};
+
+// Native multi-step effects use the same ordered continuation boundary as authored awaits.
+$customDQHandlers["GADrawAfterEmpower"] = function($player, $parts, $lastDecision) { Draw($player, 1); };
+$customDQHandlers["GAPreserveAfterEmpower"] = function($player, $parts, $lastDecision) { PutTopDeckCardIntoMaterialPreserved($player); };
+$customDQHandlers["GAVigorAfterEmpower"] = function($player, $parts, $lastDecision) {
+    $ref = $parts[0] ?? '';
+    $obj = GetZoneObject($ref);
+    if($obj !== null && !$obj->removed) AddTurnEffect($ref, "VIGOR");
+};
+$customDQHandlers["GACrescendoAfterEmpower"] = function($player, $parts, $lastDecision) {
+    VolcanicCrescendoAfterEmpower($player, max(0, intval($parts[0] ?? 0)));
+};
+$customDQHandlers["GAFoundPowerAfterEmpower"] = function($player, $parts, $lastDecision) { FoundPowerAfterEmpower($player); };
+
+function GAApplyEmpower($player, $amount, $sourceID) {
     if(intval($amount) <= 0) return;
     global $playerID;
     $zone = $player == $playerID ? "myField" : "theirField";
@@ -23565,6 +23621,10 @@ function CanChampionLevelUpIntoCard($player, $cardID, $higherLevelOnly = false) 
 
     // Nameless Champion: "This champion can't level up." Excluded here so the level-up is never offered (refusing it after the memory cost was paid lost that cost).
     if(IsNamelessChampionID($champObj->CardID) && !HasNoAbilities($champObj)) return false;
+
+    // Casella Lineage requires the current champion to be Casella.
+    if(in_array($cardID, ['AilaEbfFA9', 'H7UiwwSLS5'], true)
+        && ChampionNameRoot($champObj->CardID) !== 'casella') return false;
 
     $currentLevel = intval($champObj->Counters['_overrides']['baseLevel'] ?? CardLevel($champObj->CardID));
     if($targetLevel === ($currentLevel + 1)) return true;
@@ -26692,9 +26752,10 @@ function CardMemoryCost($obj) {
 }
 
 function ApplyGeneratedReserveLikeCostModifiers($player, $subjectObj, $currentCost, $mode = "reserve") {
-    $evaluators = ["EvaluateReserveCostModifier"];
+    $evaluators = $mode === "aria" ? [] : ["EvaluateReserveCostModifier"];
     if($mode === "play") $evaluators[] = "EvaluatePlayCostModifier";
     if($mode === "activate") $evaluators[] = "EvaluateActivationCostModifier";
+    if($mode === "aria") $evaluators[] = "EvaluateActivationCostModifier";
 
     // The subject is also offered to its own modifiers as their "source". A card still in hand / on the effect stack has no Controller property (generated modifiers read it: "Undefined property: Hand::$Controller"),
     // so the self source carries the activating player as its controller.
@@ -26723,7 +26784,7 @@ function ApplyGeneratedReserveLikeCostModifiers($player, $subjectObj, $currentCo
         }
     }
 
-    if($mode === "activate") $currentCost += GAVoltaicSphereDiscount($player, $subjectObj) + GASurgingObstructionDiscount($player, $subjectObj);
+    if($mode === "activate" || $mode === "aria") $currentCost += GAVoltaicSphereDiscount($player, $subjectObj) + GASurgingObstructionDiscount($player, $subjectObj);
     return max(0, $currentCost);
 }
 
@@ -28600,7 +28661,10 @@ $customDQHandlers["DongZhouResolve"] = function($player, $parts, $lastDecision) 
         }
     }
     if($skipMode !== 2) {
-        Empower($player, 3, "lrbcgpny3d");
+        if(Empower($player, 3, "lrbcgpny3d")) {
+            if($skipMode !== 3) DecisionQueueController::AddDecision($player, "CUSTOM", "GAVigorAfterEmpower|".$mzID, 1);
+            return;
+        }
     }
     if($skipMode !== 3) {
         AddTurnEffect($mzID, "VIGOR");
@@ -28681,7 +28745,15 @@ $customDQHandlers["SlimeEruptionDeal"] = function($player, $parts, $lastDecision
 function VolcanicCrescendoResolve($player) {
     $count = intval(DecisionQueueController::GetVariable("volcanic_banished_count"));
     $amount = 3 + $count;
-    Empower($player, $amount, "W3FveBmY0Z_TRIGGER_ONLY");
+    if(Empower($player, $amount, "W3FveBmY0Z_TRIGGER_ONLY")) {
+        DecisionQueueController::AddDecision($player, "CUSTOM", "GACrescendoAfterEmpower|".$count, 1);
+        return;
+    }
+    VolcanicCrescendoAfterEmpower($player, $count);
+}
+
+function VolcanicCrescendoAfterEmpower($player, $count) {
+    $amount = 3 + $count;
     $championMZ = FindChampionMZ($player);
     if($championMZ !== null) {
         AddTurnEffect($championMZ, "W3FveBmY0Z-" . $amount);
@@ -29732,7 +29804,14 @@ function SunderingMoonPreventResolve($player) {
 }
 
 function FoundPowerResolve($player) {
-    Empower($player, 3, "8pIXnuI1Df");
+    if(Empower($player, 3, "8pIXnuI1Df")) {
+        DecisionQueueController::AddDecision($player, "CUSTOM", "GAFoundPowerAfterEmpower", 1);
+        return;
+    }
+    FoundPowerAfterEmpower($player);
+}
+
+function FoundPowerAfterEmpower($player) {
     if(!ZoneContainsCardID("myField", "k5wrAxBbF9")) return;
     $hand = ZoneSearch("myHand");
     if(empty($hand)) return;
@@ -29782,17 +29861,39 @@ $customDQHandlers["FabledAzuriteFatestoneEndPhase"] = function($player, $parts, 
  * When $dryRun is false, one-shot effects are consumed exactly as DoActivateCard would.
  */
 function CalculateActivationReserveCost($player, $obj, $dryRun = true) {
+    // A Song's printed cost and numeric modifiers are paid in aria. Explicit
+    // additional reserve payments still use the normal additional-cost handlers.
+    if(CardCost_aria($obj->CardID) >= 0) {
+        global $suspendModifierConsumption;
+        $previous = $suspendModifierConsumption ?? false;
+        $suspendModifierConsumption = $dryRun;
+        try {
+            return ApplyGeneratedReserveLikeCostModifiers($player, $obj, 0, 'reserve');
+        } finally {
+            $suspendModifierConsumption = $previous;
+        }
+    }
+    return CalculateActivationPrimaryCost($player, $obj, $dryRun);
+}
+
+function CalculateActivationAriaCost($player, $obj, $dryRun = true) {
+    if(CardCost_aria($obj->CardID) < 0) return 0;
+    return CalculateActivationPrimaryCost($player, $obj, $dryRun);
+}
+
+function CalculateActivationPrimaryCost($player, $obj, $dryRun = true) {
     $cardID    = $obj->CardID;
     $cardType  = CardType($cardID);
     $opponent  = ($player == 1) ? 2 : 1;
     $turnPlayer = &GetTurnPlayer();
     global $playerID, $Efficiency_Cards, $suspendModifierConsumption;
 
-    $reserveCost = intval(CardCost_reserve($cardID));
+    $ariaCost = intval(CardCost_aria($cardID));
+    $reserveCost = $ariaCost >= 0 ? $ariaCost : intval(CardCost_reserve($cardID));
     if(in_array($cardID,["AMI6WJBmQc","pB4ngDOM6F"],true)) $reserveCost = intval($obj->Counters["dtrX"] ?? ($cardID === "pB4ngDOM6F" ? 1 : 0));
     if($cardID === "vve1szpv86") $reserveCost = max(0, intval($obj->Counters["horticounterX"] ?? 0));
     if($cardID === "4yqL9xtzVi") $reserveCost = 2;
-    if(DecisionQueueController::GetVariable("limitlessDefianceFreeReserve") === "YES") {
+    if($ariaCost < 0 && DecisionQueueController::GetVariable("limitlessDefianceFreeReserve") === "YES") {
         $reserveCost = 0;
     }
     if($cardID === "6ilt42sehq" && IsClassBonusActive($player, explode(",", CardClasses($cardID)))) {
@@ -29814,7 +29915,7 @@ function CalculateActivationReserveCost($player, $obj, $dryRun = true) {
 
     $previousSuspendModifierConsumption = $suspendModifierConsumption ?? false;
     $suspendModifierConsumption = $dryRun;
-    $reserveCost = ApplyGeneratedReserveLikeCostModifiers($player, $obj, $reserveCost, "activate");
+    $reserveCost = ApplyGeneratedReserveLikeCostModifiers($player, $obj, $reserveCost, $ariaCost >= 0 ? "aria" : "activate");
     $suspendModifierConsumption = $previousSuspendModifierConsumption;
     if(DecisionQueueController::GetVariable("tributeSingerDiscountCard") === $cardID) {
         $reserveCost = max(0, $reserveCost - 3);

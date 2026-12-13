@@ -151,6 +151,7 @@ if (isset($lobby) && is_object($lobby)) {
 // Load an already-resolved deck (Match system passes pre-resolved / sideboarded decks). Mirrors the
 // resolved-deck path of LoadPlayer. The sideboard is NOT placed on the field — it lives in the Match.
 function LoadResolvedDeck($playerID, array $resolved, $useStrongShuffleEntropy = true) {
+    GALoadSongDeck($playerID, $resolved);
     $gameDeck = &GetDeck($playerID);
     $material = &GetMaterial($playerID);
     foreach (($resolved['material'] ?? []) as $cardID) { array_push($material, new Material($cardID)); }
@@ -167,6 +168,7 @@ function LoadPlayer($playerID, $deckLink, $preconstructedDeck = '', $useStrongSh
     if (!empty($deckLink)) {
         $resolved = GrandArchiveResolveDeckInput($deckLink);
         if ($resolved['success']) {
+            GALoadSongDeck($playerID, $resolved);
             foreach ($resolved['material'] as $cardID) {
                 array_push($material, new Material($cardID));
             }

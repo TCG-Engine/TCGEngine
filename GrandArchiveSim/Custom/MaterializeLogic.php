@@ -58,8 +58,9 @@ function GetMaterializeFloatingChoices($player) {
     $field = GetZone($fieldArrayName);
     for($i = 0; $i < count($field); ++$i) {
         if($field[$i]->removed) continue;
-        if($field[$i]->CardID !== "fjne9ri261") continue;
+        if($field[$i]->CardID !== "fjne9ri261" && !HasActiveMemory($field[$i])) continue;
         if(HasNoAbilities($field[$i])) continue;
+        if(HasActiveMemory($field[$i]) && HasImmortality($field[$i])) continue;
         $choices[] = "myField-" . $i;
     }
     // VelTech Presidential Card: while paying a VelTech card's memory cost,
@@ -72,7 +73,12 @@ function GetMaterializeFloatingChoices($player) {
             $choices[] = "myField-" . $i;
         }
     }
-    return implode("&", $choices);
+    return implode("&", array_unique($choices));
+}
+
+function HasActiveMemory($obj) {
+    if($obj === null || $obj->removed || HasNoAbilities($obj)) return false;
+    return HasGrantedKeyword($obj, 'Active Memory') || HasKeyword_ActiveMemory($obj);
 }
 
 function ShouldQueueCapacitanceMaterialCheck($player) {
@@ -121,7 +127,7 @@ function QueueMaterializeFloatingPaymentChoice($player, $memoryCost) {
     $maxChoices = min($memoryCost, count($floatingChoices));
     if($maxChoices <= 0) return;
     DecisionQueueController::AddDecision($player, "MZMULTICHOOSE", "0|".$maxChoices."|".$floatingIndices, 1,
-        tooltip:"Banish_up_to_".$maxChoices."_floating_memory_cards");
+        tooltip:"Choose_up_to_".$maxChoices."_alternative_memory_payments");
     DecisionQueueController::AddDecision($player, "CUSTOM", "PAYFLOATING|" . $memoryCost, 1);
 }
 
@@ -1020,14 +1026,30 @@ $customDQHandlers["PAYFLOATING"] = function($player, $parts, $lastDecision) {
         $selected = explode("&", $lastDecision);
     }
     $paid = 0;
+    $owed = max(0, intval($parts[0] ?? 0));
+    $candidates = array_fill_keys(explode('&', GetMaterializeFloatingChoices($player)), true);
+    $selected = array_slice(array_values(array_filter(array_unique($selected),
+        fn($mz) => isset($candidates[$mz]) && $mz !== '')), 0, $owed);
+    // Sacrifice/death hooks can compact zones immediately. Pay from higher indexes
+    // first so subsequent selected references still identify the same objects.
+    usort($selected, fn($a, $b) => intval(substr($b, strrpos($b, '-') + 1))
+        <=> intval(substr($a, strrpos($a, '-') + 1)));
     foreach($selected as $mzCard) {
+        if($paid >= $owed) break;
+        if(!isset($candidates[$mzCard])) continue;
         if($mzCard === "" || $mzCard === "-" || $mzCard === "PASS") continue;
         $banishedObj = GetZoneObject($mzCard);
         if($banishedObj === null || $banishedObj->removed) continue;
+        if(strpos($mzCard, 'myField-') === 0 && HasActiveMemory($banishedObj)) {
+            DoSacrificeFighter($player, $mzCard);
+            if($banishedObj->removed) ++$paid;
+            continue;
+        }
         $banishedCardID = $banishedObj->CardID;
         // A card banished from an OPPONENT's graveyard (Orchestrated Seizure) goes to its owner's banishment, not the payer's.
-        MZMove($player, $mzCard, strpos($mzCard, "their") === 0 ? "theirBanish" : "myBanish");
-        if($banishedCardID !== null) {
+        $moved = MZMove($player, $mzCard, strpos($mzCard, "their") === 0 ? "theirBanish" : "myBanish");
+        if($moved === null) continue;
+        if($banishedCardID !== null && strpos($mzCard, 'Graveyard-') !== false) {
             PelagicFatestoneOnFloatingBanished($player, $banishedCardID);
             WeavingManastreamOnFloatingBanished($player, $banishedCardID);
             // Nico's lash counter and Poisonous Apple's 2 unpreventable damage ("whenever a card with floating memory is banished from your graveyard"): the materialize payment skipped them.

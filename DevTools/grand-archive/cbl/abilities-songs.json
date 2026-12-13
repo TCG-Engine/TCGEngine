@@ -1,0 +1,47 @@
+{
+  "root": "GrandArchiveSim",
+  "cards": {
+    "KSPb0OSqiu": [
+      {
+        "macroName": "Premiere",
+        "abilityCode": "Draw($player, 1);\n$choices = implode(\"&\", ZoneSearch(\"myHand\"));\nif($choices !== \"\") {\n    $chosen = await $player.MZChoose($choices);\n    DiscardCard($player, $chosen);\n}"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "$targets = array_merge(ZoneSearch(\"myField\", [\"CHAMPION\"]), ZoneSearch(\"theirField\", [\"CHAMPION\"]));\nreturn [GATargetSpec(\"primary\", $targets)];"
+      },
+      {
+        "macroName": "ActivationCompleted",
+        "abilityCode": "IncrementMacroGameIndexCard(\"CompletedSongActivations\", $player, \"KSPb0OSqiu\");"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$targets = array_merge(ZoneSearch(\"myField\", [\"CHAMPION\"]), ZoneSearch(\"theirField\", [\"CHAMPION\"]));\n$target = GAReadDeclaredTarget(\"primary\", GAFilterActionTargets($targets));\nif($target === \"-\") return;\n$index = json_decode(GetMacroGameIndex(), true) ?: [];\n$amount = 2 + min(3, intval($index[\"CompletedSongActivations\"][$player][\"KSPb0OSqiu\"] ?? 0));\nDealDamage($player, $mzID, $target, $amount);"
+      }
+    ],
+    "Q0WjUaH9Gs": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "if(!IsCasellaBonusActive($player)) return;\n$choices = GASingSongChoices($player);\nif($choices === \"\") return;\n$chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\nGASingSong($player, $chosen);"
+      }
+    ],
+    "oBkxedexOT": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsCasellaBonusActive($player)) return;\n$choices = GASingSongChoices($player);\nif($choices === \"\") return;\n$chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\nGASingSong($player, $chosen);"
+      }
+    ],
+    "PGEOxsS9ns": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "await Empower($player, 2, \"PGEOxsS9ns\");"
+      }
+    ],
+    "AilaEbfFA9": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "await Empower($player, 2, \"AilaEbfFA9\");\n$champion = GetPlayerChampion($player);\nif($champion !== null && GetCounterCount($champion, \"aria\") >= 5) {\n    Draw($player, 1);\n}"
+      }
+    ]
+  }
+}

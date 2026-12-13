@@ -36,6 +36,7 @@ $keywords = [
     [ 'name' => "Pride" ],
     [ 'name' => "Intercept" ],
     [ 'name' => "Floating Memory" ],
+    [ 'name' => "Active Memory" ],
     [ 'name' => "True Sight" ],
     [ 'name' => "Vigor" ],
     [ 'name' => "Efficiency" ],

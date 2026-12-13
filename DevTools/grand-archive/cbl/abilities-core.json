@@ -1,0 +1,53 @@
+{
+  "root": "GrandArchiveSim",
+  "cards": {
+    "Tp4tDzyTBk": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "MZAddZone($player, \"myField\", \"tCTH0Bpfr5\");"
+      }
+    ],
+    "mDamQGdCNR": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "MZAddZone($player, \"myField\", \"3DCP7WmBpx\");"
+      }
+    ],
+    "IYdwFlCzXU": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "MZAddZone($player, \"myField\", \"9WQZUGyMDr\");"
+      }
+    ],
+    "FvXjwolWjH": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "ScavengeForProperty($player, 8, \"subtypeAny\", \"AUTOMATON,ELYSIAN,PROGRAM\");"
+      }
+    ],
+    "Z4c8gfEFJV": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$programs = ZoneSearch(\"myField\", cardSubtypes: [\"PROGRAM\"]);\nRecoverChampion($player, 2 + count($programs));"
+      }
+    ],
+    "grm4QwPcu6": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$champMZ = FindChampionMZ($player);\nif($champMZ === null || $champMZ === \"\") return;\n$champion = GetZoneObject($champMZ);\n$amount = 2 + min(4, max(0, GetCounterCount($champion, \"aria\")));\nAddTurnEffect($champMZ, \"PREVENT_ALL_\" . $amount);"
+      }
+    ],
+    "aqFni5PBXJ": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$hand = ZoneSearch(\"myHand\");\nif(empty($hand)) return;\n$choices = implode(\"&\", $hand);\n$chosen = await $player.MZMayChoose($choices);\nif($chosen === \"-\" || $chosen === \"\" || $chosen === null) return;\n$moved = MZMove($player, $chosen, \"myDeck\");\nif($moved !== null) Draw($player, 1);"
+      }
+    ],
+    "dm110jCKnh": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$allies = ZoneSearch(\"myField\", [\"ALLY\"], cardSubtypes: [\"ELYSIAN\"]);\n$maximum = min(2, count($allies));\nif($maximum === 0) return;\n$amount = await $player.NumberChoose(0, $maximum, \"Choose_how_many_Elysian_allies_to_draw_for\");\nDrawIntoMemory($player, intval($amount));"
+      }
+    ]
+  }
+}

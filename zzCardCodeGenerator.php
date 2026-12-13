@@ -2039,6 +2039,12 @@ function GetPropertyValue($card, $property)
       }
     case "GrandArchiveSim":
       switch($property) {
+        case "cost_aria":
+          // The official API stores aria in the tagged cost object, unlike reserve/memory.
+          // -1 means no aria cost; do not convert absent costs into free Songs.
+          if (($card->cost->type ?? '') !== 'aria') return -1;
+          $value = $card->cost->value ?? null;
+          return is_numeric($value) && intval($value) >= 0 ? intval($value) : -1;
         case "element":
           if(isset($card->elements) && is_array($card->elements) && count($card->elements) > 0) {
             return implode(",", $card->elements);

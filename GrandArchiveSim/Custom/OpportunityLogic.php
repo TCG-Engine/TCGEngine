@@ -423,7 +423,9 @@ function NegateCardActivation($player, $targetMZ, $destinationMode = "default") 
     global $playerID;
     $savedPlayerID = $playerID;
     $playerID = $controller;
-    MZMove($controller, $targetMZ, $dest);
+    if (($target->TriggerType ?? '') === 'PREMIERE'
+        || in_array('TEMPORARY_ACTIVATION_COPY', $target->TurnEffects ?? [], true)) $target->Remove();
+    else MZMove($controller, $targetMZ, $dest);
     $playerID = $savedPlayerID;
     ReconcileEffectStackSourceZones();
     TrackCardActivationNegated($player, $cardID, $controller);
@@ -1437,6 +1439,7 @@ $customDQHandlers["EffectStackOpportunity"] = function($player, $parts, $lastDec
         }
         unset($activation->Counters['activationCostTriggers']);
         GAActivationCompleted(intval($activation->Controller), $activation);
+        GAQueueSongPremiere($activation);
         DispatchMacroListeners("CardActivationDeclared", intval($activation->Controller), [
             "cardID" => $activation->CardID, "element" => EffectiveCardElement($activation),
             "type" => EffectiveCardType($activation),
@@ -1923,6 +1926,10 @@ function ResolveTopOfEffectStack() {
         $sourceUniqueID = intval($topObj->TriggerSourceUniqueID ?? 0);
         $copiedCardID = $topObj->TriggerCopiedCardID ?? "";
         FireEnterTriggeredAbility($cardOwner, $cardID, $sourceUniqueID, $copiedCardID);
+        $topObj->Remove();
+        DecisionQueueController::CleanupRemovedCards();
+    } else if($triggerType === "PREMIERE") {
+        GAFireSongPremiere(intval($cardOwner), $topObj);
         $topObj->Remove();
         DecisionQueueController::CleanupRemovedCards();
     } else if($triggerType === "BREW") {
