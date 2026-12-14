@@ -977,7 +977,13 @@ const SWU_BOT_PART79_FEATURES = ['landosure'];
 // into its combat damage (front: one unit a round via his Action; deployed: every friendly attacker). The human's 1/7 Nala Se with Kylo's
 // Lightsaber hit the Sidious bot's base for 10, 9, 9 while the bot read her as 1 power and raced. An ENEMY unit Kylo can swing now reads
 // attackPower = max(power + Raid, remaining HP) (BotEvaluator.php _SWUBotKyloHpSwings), so every threat/kill/race read that takes
-// attackPower prices it — and damage on it lowers its threat, as the card does. '@no-p80' / '@no-kylohp'.
+// attackPower prices it — and damage on it lowers its threat, as the card does. Also: SKY_053 Kylo's Lightsaber strikes back for remaining
+// HP (view 'defendPower', read by SWUBotCombatOutcome); a hit that leaves such a unit standing earns W[base] x damage x 3 swings
+// (BotFallback.php _SWUBotKyloSwingCut); midrange's target filter keeps it instead of pruning the dying hit (BotStyles.php); gangkill credits
+// it even while the opponent can reply (levers/attrition_gangkill.php). P-64 (game 14178): all three base hits became Nala Se attacks.
+// Paired 24+24 (reporter's Kylo list vs the Sidious list, fixtures ideas/*_p64.txt, same seeds, .claude/tmp/p80-pair/REPORT.md): Sidious
+// 20/24 on vs 16/24 off, 8 seed-games flipped toward ON and 4 away — not significant, not harmful; the Kylo BOT used its Action only 4-5x in
+// 24 games, so the upside (vs a human swinging every round) is unmeasured. '@no-p80' / '@no-kylohp'.
 const SWU_BOT_PART80_FEATURES = ['kylohp'];
 
 function SWUBotFeatureList(): array {

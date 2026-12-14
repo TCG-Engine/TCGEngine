@@ -118,7 +118,11 @@ function SWUBotAllowedTargets(array $ctx, array $att): array {
             if (!$break && !SWUBotOverwhelmKills($att, $u)) continue;   // aggro takes a unit only when Overwhelm carries
         } elseif ($mode === 'normal-trade') {
             $o = SWUBotCombatOutcome($att, $u);                      // midrange: kill-and-survive, or trade up
-            if ($o !== 'kill-survive' && !($o === 'trade' && $u['cost'] > $att['cost'])) continue;
+            // Feature 'kylohp' (p80, P-64): an enemy unit SKY_003 Kylo Ren swings for its remaining HP is weighed, not pruned — every hit on
+            // it shrinks each later swing (_SWUBotKyloSwingCut), but with Kylo's Lightsaber the attacker usually dies, so this filter dropped
+            // it before it was scored (4.80 vs the base's 2.40 on the reported board, and the bot still went face). Aggro is unchanged.
+            $kyloKeep = SWUBotFeatureOn('kylohp') && !empty($u['obj']) && _SWUBotKyloHpSwings($u['obj']);
+            if (!$kyloKeep && $o !== 'kill-survive' && !($o === 'trade' && $u['cost'] > $att['cost'])) continue;
         }
         // the control wing (rank >= 3) keeps every unit
         $keep[] = [$k, $u];

@@ -478,17 +478,19 @@ function _SWUBotSpentTradeOn(array $att, array $W): bool {
 // Feature 'kylohp' (p80, P-63, game 14176): damage on an ENEMY unit SKY_003 Kylo Ren swings for its remaining HP is not chip — it STAYS, and
 // takes that much off every swing it has left. The human's lone Rampart (1/5 + Kylo's Lightsaber + Mastery) hit the Sidious bot for 8, 8, 9,
 // 9 while Arvel Skeen / 0-0-0 hit the base, priced as chip x damage. A hit that leaves it standing (bounce / die) now also earns
-// W[base] x the damage x the swings it still makes (the clock it has on my base, 1-3). Paired with defendPower: with Kylo's Lightsaber it
-// strikes back for its HP, so the hit usually costs the attacker — that trade is now weighed instead of read as a free chip.
+// W[base] x the damage x SWU_BOT_KYLO_SWINGS. Paired with defendPower: with Kylo's Lightsaber it strikes back for its HP, so the hit
+// usually costs the attacker — that trade is now weighed instead of read as a free chip.
+// ⚠ A FLAT 3 swings, not the clock it has on my base (P-64, owner 2026-12-14): capping at that clock (2 on the P-63 board) tied a dying
+// hit with a base hit exactly, and the tie went to the base again — but shrinking the unit also SLOWS its clock, so the damage keeps
+// paying past it. The reporter's next game (Nala Se 7, 10, 13) was the same race.
+const SWU_BOT_KYLO_SWINGS = 3;
 function _SWUBotKyloSwingCut(array $att, array $def, array $W): float {
     if (!SWUBotFeatureOn('kylohp') || empty($def['obj']) || !_SWUBotKyloHpSwings($def['obj'])) return 0.0;
     if (intval($def['shields']) > 0 && empty($att['saboteur'])) return 0.0;   // the hit only pops a Shield
     $dmg = min(max(0, intval($att['attackPower'])), max(0, intval($def['remaining'])));
     if ($dmg <= 0) return 0.0;
-    $clock = SWUBotClock(intval($def['controller']), intval($att['controller']));
-    $swings = ($clock >= SWU_BOT_NO_CLOCK) ? 1 : max(1, min(3, $clock));
     _SWUBotFired('kylohp', intval($att['controller']));
-    return floatval($W['base']) * $dmg * $swings;
+    return floatval($W['base']) * $dmg * SWU_BOT_KYLO_SWINGS;
 }
 
 // SWUBotTargetValue against a unit, before the leader draw.
