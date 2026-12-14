@@ -585,8 +585,8 @@ function SWUDealDamageToBase($damage, $targetPlayer, $damager = null, $isIndirec
     $playerID = $savedPID;
 }
 
-// Return a deployed leader unit to its Leader zone instead of the discard pile.
-// Resets leader zone flags; the arena entry is simply marked removed.
+// A DEFEATED deployed leader unit returns to its Leader zone instead of the discard pile.
+// Resets leader zone flags; the arena entry is simply marked removed. Every caller is a defeat.
 function SWUReturnLeaderToZone(int $ownerPlayer, string $unitMzID): void {
     global $playerID;
     $savedPID = $playerID;
@@ -597,6 +597,15 @@ function SWUReturnLeaderToZone(int $ownerPlayer, string $unitMzID): void {
     // the wrong (or no) arena, leaving the unit on the board (e.g. Takedown on an enemy deployed leader).
     $unitObj = GetZoneObject($unitMzID);
     if ($unitObj !== null && (!isset($unitObj->removed) || !$unitObj->removed)) {
+        // CR 9.3 — the leader unit is leaving play, so its upgrades are defeated (non-tokens to their
+        // OWNER's discard, tokens set aside) exactly as for any other unit. This lives HERE, the one exit
+        // every leader-unit defeat takes, because it used to be the callers' job and only the effect-defeat
+        // caller (SWUDefeatUnit) did it: a deployed leader defeated in COMBAT (either side), by TWI_135 Maul's
+        // two-defender attack, or as SHD_090 Maul's redirect target took its upgrades nowhere — they ceased
+        // to exist (bug report P-58: the Darksaber / Darth Maul's Lightsaber). Before the captive rescue,
+        // which it skips by design. Don't also call it in a caller: SWUDiscardHostSubcards doesn't clear
+        // Subcards, so a second call would discard every upgrade twice.
+        SWUDefeatUpgradesOfLeavingUnit($unitObj, $ownerPlayer);
         // CR 8.34.4: rescue any captives guarded by this leader-unit before it leaves play.
         SWURescueCaptivesOf($unitObj);
         $unitObj->removed = true;
@@ -864,12 +873,8 @@ function SWUDefeatUnit($player, $unitMzID, $skipReplacement = false, $fromDamage
         if ($owner !== intval($player)) AddGlobalEffects(intval($player), 'SWU_ENEMY_DEFEATED');
         AddGlobalEffects($ldrController, 'SWU_FRIENDLY_DEFEATED');
         _SWUMarkHeroismDefeated($ldrController, $ldrCardID);
-        // CR 9.3 — the leader unit is leaving play, so its attached upgrades are DEFEATED and go to their
-        // owners' discard piles, exactly as for any other unit. This early return used to skip the
-        // SWUDiscardHostSubcards() call further down, so an upgrade on a defeated deployed leader simply
-        // CEASED TO EXIST: it was in no discard pile and in no arena. Runs BEFORE the return-to-zone,
-        // which removes $obj (and which rescues CAPTIVES — those are skipped here by design).
-        SWUDefeatUpgradesOfLeavingUnit($obj, $owner);
+        // CR 9.3 — the leader unit's upgrades are defeated INSIDE SWUReturnLeaderToZone (one exit for every
+        // leader-unit defeat; don't add a second call here or they are discarded twice).
         SWUReturnLeaderToZone($owner, $unitMzID);
         DecisionQueueController::CleanupRemovedCards();
         $playerID = $savedPID;
@@ -1859,17 +1864,25 @@ function SWUCollectCombatHitTriggers($activePlayer, $attackerMzID, $defenderMzID
         AddTrigger($activePlayer, 'SOR_013', 'SOR_013', '');
     }
 
-    if (SWUObjGone($attacker)) return; // attacker defeated → its OWN triggers don't fire
-    if (LostAbilities($attacker)) return; // SEC_046 Galen — a named attacker fires no "deals combat damage" trigger
-    $cardID = $attacker->CardID ?? '';
     // ASH_101 The Great Mothers (Support) — When Attack Ends: if it dealt combat damage to 1+ non-leader
     // units, defeat those units (the defending unit). Support-aware: own CardID, OR the SUPPORT_GRANT captured
     // in combatCtx before expiry (the live marker is already stripped by the time this attack-END path runs).
-    $ash101Granted = ($cardID === 'ASH_101') || (($combatCtx['supportGrant']['cardID'] ?? '') === 'ASH_101');
-    if ($ash101Granted
+    // ⚠ ABOVE the attacker-survival return. Official ruling: "The Great Mothers do not need to survive the attack
+    // … so long as they dealt combat damage to those units" (and the Rukh ruling: nor does "the supported unit");
+    // CR 7.6.16.c — a When Attack Ends fires on a dead attacker by default. It sat below the return, so a TRADE
+    // defeated nothing (bug report P-61: a supported Boba Fett died hitting Pre Vizsla, who stayed). A dead
+    // attacker's CardID comes from the ctx. $defenderMzID is the defender's seat's frame; the attacker's death
+    // only compacts the attacker's own arena. A blanked attacker (SEC_046 Galen) still fires nothing.
+    $ash101CardID = !SWUObjGone($attacker) ? strval($attacker->CardID ?? '') : strval($combatCtx['attackerCardID'] ?? '');
+    $ash101Granted = ($ash101CardID === 'ASH_101') || (($combatCtx['supportGrant']['cardID'] ?? '') === 'ASH_101');
+    if ($ash101Granted && !($attacker !== null && LostAbilities($attacker))
         && !empty($combatCtx['dealtToUnit']) && empty($combatCtx['defenderIsLeader'])) {
         AddTrigger($activePlayer, 'ASH_101', 'ASH_101', $defenderMzID);
     }
+
+    if (SWUObjGone($attacker)) return; // attacker defeated → its OWN triggers don't fire
+    if (LostAbilities($attacker)) return; // SEC_046 Galen — a named attacker fires no "deals combat damage" trigger
+    $cardID = $attacker->CardID ?? '';
     // A unit may attack with ANOTHER card's abilities — Support lends them, and ASH_230 Improvised
     // Identity grants a discarded unit's for one attack. Both ride the same SUPPORT_GRANT marker, so the
     // combat-hit triggers below must be dispatched for the granted CardID as well as the attacker's own.
@@ -3722,7 +3735,7 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
                 AddGlobalEffects(SWUMzOwner($targetMzID, $player), 'SWU_ENEMY_DEFEATED');
                 AddGlobalEffects($attCtrl, 'SWU_FRIENDLY_DEFEATED');
                 _SWUMarkHeroismDefeated($attCtrl, $attacker->CardID ?? '');
-                SWUReturnLeaderToZone($atkOwner, $attackerMzID);
+                SWUReturnLeaderToZone($atkOwner, $attackerMzID);   // also defeats its upgrades (CR 9.3)
             } else {
                 $atkHasSecondChance = _SWUUnitHasUpgrade($attacker, 'SHD_053');
                 $atkObj = GetZoneObject($attackerMzID);
@@ -3774,7 +3787,7 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
                 AddGlobalEffects($player, 'SWU_ENEMY_DEFEATED');
                 AddGlobalEffects(intval($target->Controller ?? GetOpponent($player)), 'SWU_FRIENDLY_DEFEATED');
                 _SWUMarkHeroismDefeated(intval($target->Controller ?? GetOpponent($player)), $target->CardID ?? '');
-                SWUReturnLeaderToZone($defOwner, $targetMzID);
+                SWUReturnLeaderToZone($defOwner, $targetMzID);   // also defeats its upgrades (CR 9.3)
             } else {
                 $defHasSecondChance = _SWUUnitHasUpgrade($target, 'SHD_053');
                 $defObj = GetZoneObject($targetMzID);

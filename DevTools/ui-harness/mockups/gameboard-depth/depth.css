@@ -44,7 +44,7 @@
      `.arena`, `.rail`, `.seat`, `.card` and `.btn` all already exist in them. The shipped `.arena`
      carries a 32px padding-top, which silently pushed every unit row down and dropped the last
      Battle Droid onto the seat rail — in all three engines, with every alignment rule here
-     computing exactly as written. This file therefore uses `.field`, `.seatbar`, `.who`, `.lbcard`
+     computing exactly as written. This file therefore uses `.field`, `.band`, `.who`, `.lbcard`
      and `.act`, each verified absent from all four sheets. Grep before you add a generic name.
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 
@@ -93,9 +93,11 @@ body {
 /* ── §2  THE TABLE ──────────────────────────────────────────────────────────────────────────────
    Measured, not fluid. A `1fr` row has min-height:auto, so a seven-unit field that wraps to a
    second line grows past its box and lands on the seat rail:
-     far  = 122 rail + 8 + 306 row     near = 318 row + 8 + 122 rail
-     row  = 1fr | 190 centre | 1fr     units 124px (104 tall), four to a line
-     centre column = 136 + 136 + 20 bar + 2 gaps = 302, inside the 306 far row
+     far  = 136 band + 8 + 360 row     near = 360 row + 8 + 164 band     (v10: no hand row)
+     row  = 1fr | 190 centre | 1fr     units 124px docked / 140px tray, four to a line
+     centre column = 136 + 136 + 12 bar + 2 gaps = 294, inside the 350 rows
+   v10 merged the seat rail and the hand row into one SEAT BAND per seat (§3); the ~90px that saved
+   went to the unit rows, which are now equal (360 / 360 since v11's shorter band).
    1600×1100 is the reference screenshot's own aspect, so density here is density there. */
 
 .board {
@@ -111,14 +113,17 @@ body {
     var(--ground);
   box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9), inset 0 0 0 1px var(--edge);
 
-  display: grid;
-  grid-template-rows: 436px 24px 448px 144px;
-  gap: var(--s-2);
+  display: block;
 }
+/* The 2P table (and the Home-tiles view, which reuses it): their half, the edge, your half. */
+.far-near { display: grid; grid-template-rows: 504px 24px 532px; gap: var(--s-2); block-size: 100%; }
 
 /* Their half and yours are now the same board, at the same scale, under the same light. */
-.far  { display: grid; grid-template-rows: 122px 1fr; gap: var(--s-2); min-block-size: 0; }
-.near { display: grid; grid-template-rows: 1fr 122px; gap: var(--s-2); min-block-size: 0; }
+.far  { display: grid; grid-template-rows: 136px 1fr; gap: var(--s-2); min-block-size: 0; }
+.near { display: grid; grid-template-rows: 1fr 164px; gap: var(--s-2); min-block-size: 0; }
+/* v15 (owner): everything sits INSIDE its seat's playmat — the seat area is padded, the mat fills it. */
+.far, .near { padding: var(--seat-pad-b, 12px) var(--seat-pad-i, 16px); }
+.far > .band, .near > .band, .q > .band { padding-inline: 4px; }
 
 /* ── COSMETIC PLAYMATS ─────────────────────────────────────────────────────────────────────────
    The live board has three cosmetic slots, and this design had only accounted for two. The third
@@ -129,8 +134,8 @@ body {
    `rgba(10,10,10,0.67)` tint, with `--swu-playmat-radius: 64px` and a 1px light border.
 
    Two things follow for this redesign and both are cheap:
-     · The radius is already a CSS variable, so the mat adopts the chamfer by retuning one token
-       rather than by touching the paint code.
+     · The radius is already a CSS variable (v15, owner: ROUNDED, not chamfered — as the live board
+       draws it), so nothing about the mat's shape is special to this design.
      · The mat's own tint is what you see, because it paints OVER the board background — so the
        board scrim underneath does not stack with it and nothing has to be re-balanced.
    A mat also gives each half a drawn boundary, which is worth noting now that the Z-recession is
@@ -138,15 +143,16 @@ body {
    position, the rails and the table edge. */
 .mat {
   position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  --cut: 26px;
   background:
     linear-gradient(rgba(10, 10, 10, 0.67), rgba(10, 10, 10, 0.67)),
     var(--mat) center top / cover no-repeat;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  border-radius: var(--mat-r, 24px);
 }
 .far, .near { position: relative; }
-.far > .seatbar, .far > .row, .near > .seatbar, .near > .row { position: relative; z-index: 1; }
+.far > .band, .far > .row, .near > .band, .near > .row { position: relative; z-index: 1; }
+/* Your mat covers your hand without any reach-through now: since v10 the hand lives in your seat
+   band, inside .near, so the mat's own box already runs under it (owner, v9: the hand sits on your mat). */
 
 /* The table edge. With the recession gone this line and the two seat rails are the whole
    ownership signal, so it stays bright. */
@@ -170,16 +176,55 @@ body {
 }
 .far .field { align-content: flex-end; }   /* theirs pack DOWN to it */
 
-/* ── §3  THE SEAT RAIL ──────────────────────────────────────────────────────────────────────────
-   Name and initiative at the left. At the right, the state column the owner asked for, read top to
-   bottom: resources, then credits, then deck and discard — with the two action buttons directly
-   beneath them in the hand row, so the whole right edge is one column. */
+/* ── §3  THE SEAT BAND ──────────────────────────────────────────────────────────────────────────
+   v10 (owner's diagram): the seat rail and the hand row are ONE band per seat. v13 (owner):
 
-.seatbar { display: flex; align-items: center; gap: var(--s-4); padding-inline: var(--s-4); }
-/* Resources, then credits, then the piles: one column, top to bottom, with the two action
-   buttons landing directly under it in the hand row. */
-.seatbar .state { margin-inline-start: auto; display: grid; gap: var(--s-1); justify-items: end; }
-.meters { display: grid; gap: 4px; justify-items: end; }
+     you   [ You  Resources  Credits                                        ]   ← .band__line
+           [ Name  Initiative     │ ──── hand ──── │ Initiative   Pass ]
+           [ Purge  Discard  Deck │ ──── hand ──── │ Plan        Blast ]
+
+     them  [ Purge  Discard  Deck │ ──── hand ──── │ (HUD) ]            ← mirrored top-to-bottom
+           [ Name  Initiative     │ ──── hand ──── │ (HUD) ]
+           [ Opponent  Resources  Credits          │ (HUD) ]
+
+   The hand spans the two lower (upper, theirs) lines. The opponent's actions column is the corner
+   HUD's slot in 2P, so its width is the HUD's in tray mode and nothing when docked (--far-acts). */
+
+.band {
+  display: grid; align-items: center; column-gap: var(--s-5); row-gap: var(--s-2);
+  padding-inline: var(--s-4); min-block-size: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto var(--acts-w);
+}
+.band--me {
+  --acts-w: 232px;
+  grid-template-columns: auto minmax(0, 1fr) var(--acts-w); row-gap: 6px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "line line ." "who hand more" "piles hand more";
+}
+.band--them {
+  --acts-w: var(--band-acts, 0px);
+  grid-template-columns: auto minmax(0, 1fr) var(--acts-w); row-gap: 6px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "piles hand acts" "who hand acts" "line line acts";
+}
+/* "You" / "Opponent", then Resources and Credits, left to right on one line. */
+.band__line { grid-area: line; display: flex; align-items: center; gap: var(--s-5); }
+.band__ind { grid-area: ind; }
+.band__who { grid-area: who; display: flex; align-items: center; gap: var(--s-3); }
+/* Your piles sit on the band's last line, theirs on its first, both left of the hand. */
+.band--me > .piles, .band--them > .piles { align-self: center; }
+.band__meters { grid-area: meters; justify-self: end; }
+.band > .hand, .band > .rhand { grid-area: hand; justify-self: stretch; }
+.band > .piles { grid-area: piles; }
+/* The actions column: Initiative + Pass, then Plan + Blast, a 2 × 2 grid on the hand's line. */
+.band__more { grid-area: more; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); align-self: center; }
+/* v13: in your band the 2 × 2 spans the name line and the piles line: Initiative / Pass level with
+   your name, Plan / Blast level with your piles. */
+/* Exactly the hand's height, centred like it, so Initiative tops out with the hand and Blast bottoms
+   out with it (stretching to the 135px rows left them a pixel proud). */
+.band--me > .band__more { align-self: center; block-size: var(--hw, 132px); align-content: space-between; }
+/* Resources and Credits side by side on their line. */
+.meters { display: flex; align-items: center; gap: var(--s-5); }
 
 .who { display: grid; gap: 1px; }
 .who__k { font-size: var(--t-10); font-weight: 700; letter-spacing: 0.185em; text-transform: uppercase; color: var(--ink-3); }
@@ -205,18 +250,29 @@ body {
 .pips__n b { font-size: var(--t-15); letter-spacing: 0; color: var(--ink); }
 .pips--credit .pips__n b { color: var(--gold-hi); }
 
-/* Deck and discard: label, image, count badge, stacked. Both square, because the deck is nothing
-   but card backs and the discard has to match the pile beside it. */
+/* Deck and discard: the pile IS its card (owner, v11): no label, and the count badge sits ON the
+   card, the back for the deck, the top card for the discard. It is centred and 6px off the bottom
+   edge (the owner's 4–8px). Both square, because the deck is nothing but card backs and the discard
+   has to match the pile beside it. */
 .piles { display: flex; gap: var(--s-4); }
-.pile { display: grid; gap: 2px; justify-items: center; }
-.pile__k { font-size: var(--t-9); font-weight: 700; letter-spacing: 0.185em; text-transform: uppercase; color: var(--ink-3); }
+.pile { display: block; }
 .pile__img {
-  display: block; position: relative; inline-size: 36px; aspect-ratio: 1;
+  display: block; position: relative; inline-size: 64px; aspect-ratio: 1;
   background: #0c1016; overflow: hidden;
   box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.26), 2px 2px 0 -1px rgba(255, 255, 255, 0.05);
 }
 .pile__img img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+/* PURGE IS OUT OF PLAY (owner, v14): a solid white line between it and the Discard, centred in the
+   gap, the full height of the pile — on every board, band, tile and phone. */
+.pile--purge { position: relative; }
+.pile--purge::after {
+  content: ""; position: absolute; inset-block: 0; inline-size: 2px; background: #fff; pointer-events: none;
+  inset-inline-end: calc(var(--s-4) / -2 - 1px);
+}
+/* An empty pile keeps its slot: a dashed well and a 0, so Purge / Discard / Deck never shift. */
+.pile__img--empty { background: rgba(6, 9, 13, 0.35); outline: 1px dashed rgba(196, 208, 220, 0.30); outline-offset: -6px; }
 .pile__n {
+  position: absolute; inset-block-end: 6px; inset-inline-start: 50%; transform: translateX(-50%);
   min-inline-size: 28px; padding: 1px 6px; text-align: center;
   font-size: var(--t-12); font-weight: 700; line-height: 1.35; color: var(--ink);
   background: rgba(6, 9, 13, 0.9);
@@ -228,7 +284,7 @@ body {
    resources, which was the emptiest part of the board. Square, because the back is — and it wears
    the seat's own chosen back, as does that seat's deck, so the cosmetic reads at a glance. */
 .rhand {
-  margin-inline: auto;
+  min-inline-size: 0;
   display: flex; align-items: center; justify-content: center; gap: var(--s-3);
 }
 .rhand .h {
@@ -332,15 +388,15 @@ body {
 }
 
 /* Shield stays a marker on the art: it is a state, not a card. */
-.marks { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; z-index: 3; display: grid; gap: 3px; }
-.mark {
+.umarks { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; z-index: 3; display: grid; gap: 3px; }
+.umark {
   inline-size: 21px; block-size: 21px; display: grid; place-items: center;
   background: rgba(6, 9, 13, 0.86);
   box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.32);
   clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
 }
-.mark svg { inline-size: 13px; block-size: 13px; display: block; }
-.mark--shield { color: #8fd0ff; box-shadow: inset 0 0 0 1px rgba(143, 208, 255, 0.60); }
+.umark svg { inline-size: 13px; block-size: 13px; display: block; }
+.umark--shield { color: #8fd0ff; box-shadow: inset 0 0 0 1px rgba(143, 208, 255, 0.60); }
 
 /* Exhausted: dimmed, and that is the whole treatment (owner). The small tilt stays because the
    shipped board rotates an exhausted unit too — 9° there, kept shallow here only so a tilted card
@@ -368,30 +424,42 @@ body {
 }
 .lbcard img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
 
-/* The one meter on this board that decides the game, so it keeps the bar the units gave up. */
-.hpbar {
-  position: relative; inline-size: 190px; block-size: 20px;
-  display: grid; align-items: center; overflow: hidden;
-  background: rgba(6, 9, 13, 0.88);
-  box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.20);
+/* THE BASE HEALTH BAR, AS SHIPPED (owner, v5: "smaller, and the colour should match the base as we
+   do today"). A copy of GameLayoutShared.php's .swu-hb recipe (spec 2026-10-08): 12px, chamfered
+   top-left / bottom-right, a 1px whole-px steel rim round a sunken plane, and a fill showing the
+   REMAINING share of printed HP in the base's ASPECT colour (SWU_ASPECT_FILL — build.py's
+   ASPECT_FILL). No text: the damage number is the shipped disc on the base art, as today. */
+.hb {
+  --hb-cut: 7px; --hb-ci: 6.414px; --hb-c: #c9ced6;
+  position: relative; display: block; inline-size: 190px; block-size: 12px;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.75));
 }
-.hpbar__fill { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--wound, 0%); background: linear-gradient(90deg, rgba(176, 62, 44, 0.95), rgba(224, 96, 70, 0.95)); }
-.hpbar b {
-  position: relative; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 8px;
-  padding-inline: 8px;
-  font-size: var(--t-10); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+.hb__rim {
+  position: absolute; inset: 0;
+  clip-path: polygon(var(--hb-cut) 0, 100% 0, 100% calc(100% - var(--hb-cut)), calc(100% - var(--hb-cut)) 100%, 0 100%, 0 var(--hb-cut));
+  background: linear-gradient(180deg, rgba(196, 214, 238, 0.60), rgba(120, 142, 172, 0.18) 76%);
 }
-.hpbar b span { color: var(--ink-3); }
-.hpbar b s { text-decoration: none; letter-spacing: 0; font-size: var(--t-13); color: var(--ink); }
-.hpbar b s i { font-style: normal; font-size: var(--t-10); color: var(--ink-3); }
-.hpbar--critical { box-shadow: inset 0 0 0 1px rgba(255, 157, 90, 0.72); }
+.hb__plane {
+  position: absolute; inset: 1px; overflow: hidden;
+  clip-path: polygon(var(--hb-ci) 0, 100% 0, 100% calc(100% - var(--hb-ci)), calc(100% - var(--hb-ci)) 100%, 0 100%, 0 var(--hb-ci));
+  background: linear-gradient(180deg, #232930 0%, #3a414c 55%, #454e5b 100%);
+  box-shadow: inset 0 2px 2px -1px rgba(0, 0, 0, 0.6);
+}
+.hb__fill {
+  position: absolute; inset-block: 0; inset-inline-start: 0;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--hb-c) 55%, white) 0%, var(--hb-c) 42%, color-mix(in oklab, var(--hb-c) 68%, black) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset -1px 0 0 rgba(255, 255, 255, 0.65);
+}
+/* The shipped base damage disc: the board's Damage counter, 48px on a base (CounterRules). */
+.lbcard .dmg--base { inline-size: 48px; block-size: 48px; font-size: var(--t-24); }
 
 /* The Fortified / Arrested tab slot, on the leader side of the base. Empty in this state, and it
    renders as nothing rather than as an advertised blank — but the row exists, so the geometry
    already accounts for it. */
-.tabs { display: flex; gap: 4px; min-block-size: 0; }
-.tabs:empty { display: none; }
+/* `.ftabs`, not `.tabs`: the homepage owns `.tabs` (its tab strip), and `.mark` too, which is why
+   the unit Shield marker is `.umark` — under the homepage's `.mark { opacity: 0 }` it was invisible. */
+.ftabs { display: flex; gap: 4px; min-block-size: 0; }
+.ftabs:empty { display: none; }
 .tab {
   padding: 3px 9px;
   font-size: var(--t-9); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2);
@@ -405,10 +473,6 @@ body {
    player picks which one). Nothing is cropped to get there: the concat/ rendering is already the
    square card, so the hand shows whole cards rather than windows onto them. */
 
-.handrow {
-  display: grid; grid-template-columns: 1fr auto; gap: var(--s-5);
-  align-items: end; padding-inline: var(--s-4);
-}
 .hand { display: flex; align-items: flex-end; justify-content: center; min-inline-size: 0; }
 .hand .h {
   display: block; position: relative;
@@ -423,28 +487,16 @@ body {
 .hand .h.is-playable { box-shadow: inset 0 0 0 2px rgba(233, 184, 102, 0.88), 0 -4px 16px -5px rgba(0, 0, 0, 0.9); }
 @media (hover: hover) and (pointer: fine) { .hand .h:hover { transform: translateY(-16px); } }
 
-.acts { display: flex; gap: var(--s-3); align-items: flex-end; }
 
-/* ⚠ EVERY BUTTON HERE CARRIES `.btn` AS WELL AS `.act`, AND MUST.
-   components.css styles `button:not(.btn):not(.switch)` — the bare-element menu alias — at
-   specificity (0,2,1), because each :not() contributes its argument's. A plain `<button class="act">`
-   therefore loses its chamfer, its uppercase and its gold to that alias while block-size and the
-   other properties the alias does not set still come through, so the button half-renders and looks
-   merely wrong rather than unstyled. `.btn` is the shipped opt-out; `.act` is this page's skin on
-   top of it, and wins on source order. */
-.act {
-  block-size: 40px; padding-inline: 22px; border: 0;
-  font-family: inherit; font-size: var(--t-13); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--ink); background: var(--btn-fill);
-  box-shadow: inset 0 0 0 1px var(--edge-strong), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  cursor: pointer;
-  transition: transform 150ms var(--ease), background 150ms var(--ease);
-}
-.act--go { color: var(--gold-ink); background: linear-gradient(180deg, var(--gold-hi), var(--gold)); box-shadow: none; }
-.act--sm { block-size: 30px; padding-inline: 14px; font-size: var(--t-11); }
-.act:active { transform: scale(0.97); }
-@media (prefers-reduced-motion: reduce) { .act { transition: none; } .act:active { transform: none; } }
+/* ⚠ THE LOOK IS THE PETRANAKI HOMEPAGE'S (owner, v6: "follow the design and look of the current
+   Petranaki homepage — that is our new preferred look and feel"). Every control on this page is one
+   of the homepage's own, by class, not a lookalike: buttons are `.swu2-btn.ch` (Pass is the one
+   `--primary`), small ones `--chip` (still a 44px target), panels `.swu2-panel.ch.gl` with
+   `.panel__head`/`.panel__title`, tabs `.tabs > .swu2-tab.ch`, the message box `.inwrap.ch > .input`,
+   the Undo menu the listbox popup `.lb__pop > .lb__opts > .lb__opt.ch`, settings `.seg` toggles, the
+   unread badge `.count`. swusim-menu-2.css paints all of them; this file only places them. The
+   homepage's own buttons carry no `.btn` — menu-2 re-asserts them against components.css's
+   `button:not(.btn):not(.switch)` alias itself. */
 
 /* ── §7  THE STREAM ─────────────────────────────────────────────────────────────────────────────
    Round and phase are stated HERE and nowhere else on the board. */
@@ -471,13 +523,6 @@ body {
 .log .sys { color: var(--ink-3); }
 .log .sys em { font-style: normal; color: var(--ink); }
 .chatbar { display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); }
-.chatbar input {
-  min-inline-size: 0; block-size: 34px; padding-inline: 10px; border: 0;
-  font-family: inherit; font-size: var(--t-13); color: var(--ink);
-  background: rgba(6, 9, 13, 0.6); box-shadow: inset 0 0 0 1px var(--edge);
-}
-.chatbar input::placeholder { color: var(--ink-3); }
-.pa-glass > * { position: relative; }
 
 /* ── §8  THE EIGHT-CARD HAND ────────────────────────────────────────────────────────────────────
    The claim the main board cannot make with a one-card hand: the row the removed round indicator
@@ -489,3 +534,622 @@ body {
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 .handproof > .lbl { padding-inline: var(--s-4); }
+
+/* ── §9  THE TRAY ───────────────────────────────────────────────────────────────────────────────
+   The same table with the 286px column taken off it. The board's grid rows are unchanged; only the
+   right padding drops to the gutter, so both fields widen by ~149px each and units go to 140px.
+
+   What used to live in the column, and where it went:
+     Round/Phase, Undo (+ menu), gear, chat  → .hud, top right, INSIDE the opponent's seat rail.
+                                               The far rail reserves the HUD's width as end padding,
+                                               so their piles and pips slide left rather than under it.
+     Last Played                              → .flyout (transient, on the board) + .lastp in the tray
+     Log + chat                               → .tray, opened from the chat button
+
+   ⚠ Every overlay here (.hud, .toast, .flyout, .tray) is a DIRECT child of .board, like .side. The
+     halves' children carry z-index:1 and a .pa-glass inside them would sit under a stacking
+     context — the plan's own rule against killing the backdrop blur.
+   ⚠ Geometry, measured off the 1600×1100 board:
+       far rail  = 12 … 134        HUD   = 24 … ~112, right 24, 232 wide
+       far row   = 142 … 448       toast = 146 down, right 24 — empty: their ground units pack DOWN
+       hand row  = 944 … 1088      tray  = 146 … 936, right 24, 360 wide — stops above Pass */
+
+.board--tray { padding-inline-end: var(--s-3); --hud-w: 276px; --hud-r: 18px; --under-rail: 160px; --far-acts: calc(var(--hud-w) + var(--hud-r) - var(--s-3) - var(--seat-pad-i, 16px) - 4px); --tray-bottom: calc(var(--s-3) + 164px + var(--s-2)); --strip-reserve: calc(var(--hud-w) + var(--hud-r)); }
+/* The band that shares the top-right corner with the HUD reserves the HUD's width as its actions
+   column: 2P their half (and a zoomed matchup), the top-right board of a 3P / 4P table. */
+.board--tray.board--2p .far { --band-acts: var(--far-acts); }
+
+/* ⚠ THESE OVERLAYS SIT ON CARD ART, so they must read WITHOUT the blur. Playwright's WebKit never
+   applies backdrop-filter to a ::before (every variant tried: isolation on/off, z-index -1/0/auto,
+   no clip-path), and .pa-glass draws its glass on ::before. A plain element blurs fine, so the
+   pseudo is the reason. Real Safari is unverified. At the stock 50–70% fill the
+   open tray showed sharp Battle Droids straight through its text in WebKit. So the overlays take the
+   recipe's own no-blur density, and they look the same with or without the blur.
+   Now that they are the homepage's `.gl` panels the same holds for a second reason menu-2 documents
+   itself: a z-index stacking context on the element is a backdrop root, and every overlay here needs
+   one to sit above the units. So the plane is menu-2's own no-blur fallback, --pane-modal (0.97). */
+.board--tray :is(.hud, .toast, .tray, .mpop, .mmenu) { --plane: rgba(24, 31, 42, 0.97); }
+
+/* ── The corner HUD ── */
+.hud {
+  position: absolute; z-index: 6;
+  inset-block-start: var(--hud-r); inset-inline-end: var(--hud-r); inline-size: var(--hud-w);
+  display: grid; gap: 8px; padding: 10px 14px 12px;
+}
+.hud__turn { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+.hud__r {
+  font-size: var(--t-10); font-weight: 700; letter-spacing: 0.185em; text-transform: uppercase; color: var(--ink-3);
+}
+.hud__r b { margin-inline-start: 4px; font-size: var(--t-20); letter-spacing: 0; color: var(--ink); font-variation-settings: "wdth" 104; }
+.hud__btns { display: flex; gap: 6px; align-items: center; }
+.undo { flex: 1 1 auto; display: flex; gap: 3px; min-inline-size: 0; }
+.undo > .swu2-btn:first-child { flex: 1 1 auto; }
+/* Square icon chips: the homepage's carousel arrows are the same 44px chamfered chip. */
+.hud__icon { inline-size: 44px; padding-inline: 0; flex: none; }
+/* flex: none — an svg is a flex item here and shrank below its size (the caret measured 2px wide). */
+.hud__icon svg { inline-size: 18px; block-size: 18px; display: block; flex: none; }
+.undo .hud__icon { inline-size: 34px; }
+.undo .hud__icon svg { inline-size: 10px; block-size: 10px; }
+
+/* Open: the homepage's ACTIVE-TAB treatment (steel plane, gold rim, gold-hi ink) — the tray is the
+   tab that is open. */
+.chatbtn.is-on {
+  --plane: var(--e3); --plane-art: var(--btn-fill-hi);
+  --rim-hi: color-mix(in oklch, var(--gold) 74%, transparent); --rim-lo: var(--edge-strong);
+  color: var(--gold-hi);
+}
+/* The unread badge is the homepage's `.count` chip. It sits OUTSIDE the button, whose .ch clip-path
+   would cut it off, overlapping the top-right corner. */
+.chatwrap { position: relative; display: inline-flex; }
+.chatwrap > .count { position: absolute; z-index: 1; inset-block-start: -8px; inset-inline-end: -8px; pointer-events: none; }
+
+/* Player colours outside the stream, for the toast, flyout and Last Played row. */
+.board--tray .s1 { color: #6fb8ff; font-weight: 700; }
+.board--tray .s3, .log .s3 { color: #7fd39a; font-weight: 700; }
+.board--tray .s4, .log .s4 { color: #c9a0ff; font-weight: 700; }
+.board--tray .s2 { color: #ffa06f; font-weight: 700; }
+
+/* ── The chat toast ── one line, under the HUD, ~4s. */
+.toast {
+  position: absolute; z-index: 6;
+  inset-block-start: var(--under-rail); inset-inline-end: var(--hud-r);
+  max-inline-size: 300px; display: none; gap: 2px; padding: 10px 16px 13px;
+  cursor: pointer;
+}
+/* TEMPORARY, and it says so: it slides in, its drain bar empties over the ~4s it lives, then it
+   fades out and is removed (mock.js drops .is-showing). Hovering pauses both. */
+.toast.is-showing { display: grid; animation: toast-life 4.2s var(--ease) forwards; }
+.toast.is-showing:hover, .toast.is-showing:hover .timer::before { animation-play-state: paused; }
+@keyframes toast-life {
+  0%   { opacity: 0; transform: translateX(18px); }
+  6%   { opacity: 1; transform: none; }
+  90%  { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+.toast__k { font-size: var(--t-9); font-weight: 700; letter-spacing: 0.185em; text-transform: uppercase; color: var(--ink-3); }
+.toast__m { font-size: var(--t-14); line-height: 1.35; color: var(--ink); }
+.toast__m b { margin-inline-end: 6px; }
+
+/* ── Last Played flyout ── the whole card, readable, top left of their half, ~2.5s. */
+.flyout {
+  position: absolute; z-index: 6;
+  inset-block-start: var(--under-rail); inset-inline-start: calc(var(--s-3) + var(--s-4));
+  display: none; gap: 6px; justify-items: start; cursor: zoom-in;
+}
+/* TEMPORARY: pops in, holds ~2.5s while its drain bar empties, fades out, and is gone. Nothing of
+   it stays on the board; the record is the tray's Last Played row. */
+.flyout.is-showing { display: grid; animation: flyout-life 2.6s var(--ease) forwards; }
+@keyframes flyout-life {
+  0%   { opacity: 0; transform: translateY(-10px) scale(0.94); }
+  10%  { opacity: 1; transform: none; }
+  84%  { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+/* The drain bar both temporary surfaces carry along their foot: the clearest possible "this goes
+   away" signal, legible even in a still screenshot. */
+.timer { position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 2px; background: rgba(196, 208, 220, 0.14); overflow: hidden; }
+.timer::before { content: ""; position: absolute; inset: 0; background: rgba(220, 230, 242, 0.75); transform-origin: left; }
+.toast.is-showing .timer::before { animation: drain 4.2s linear forwards; }
+.flyout.is-showing .timer::before { animation: drain 2.6s linear forwards; }
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.flyout__k { position: relative; }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes toast-life { 0% { opacity: 0; } 6% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes flyout-life { 0% { opacity: 0; } 10% { opacity: 1; } 84% { opacity: 1; } 100% { opacity: 0; } }
+}
+.flyout__k {
+  padding: 4px 10px;
+  font-size: var(--t-10); font-weight: 700; letter-spacing: 0.185em; text-transform: uppercase; color: var(--ink-2);
+  background: rgba(6, 9, 13, 0.86); box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.26);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.flyout__k b { letter-spacing: 0.06em; }
+.flyout__card {
+  display: block; inline-size: 168px; aspect-ratio: 450 / 628; background: #0c1016; overflow: hidden;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px rgba(255, 160, 111, 0.55), 0 0 26px -4px rgba(255, 160, 111, 0.35), 0 22px 40px -12px rgba(0, 0, 0, 0.95);
+}
+.flyout__card img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+
+/* ── The tray ── over the board, not beside it: nothing underneath reflows when it opens. */
+.tray {
+  position: absolute; z-index: 6;
+  inset-block-start: var(--under-rail); inset-block-end: var(--tray-bottom);
+  inset-inline-end: var(--hud-r); inline-size: 360px;
+  display: grid; grid-template-rows: auto auto auto 1fr auto; gap: var(--s-3); padding: var(--s-4) 18px 18px;
+  min-block-size: 0;
+}
+.board--tray:not(.is-docked) .tray:not(.is-open) { display: none; }
+.tray.is-open { animation: tray-in 180ms var(--ease); }
+@keyframes tray-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tray.is-open { animation: none; } }
+
+/* The All / Chat / Log filter. */
+/* One row: title, Dock, close. The homepage's .panel__head wraps, which dropped the close chip
+   onto a line of its own in a 360px tray. */
+.tray .panel__head { flex-wrap: nowrap; }
+.tray .panel__title { font-size: var(--t-17); white-space: nowrap; }
+.tray .panel__head .swu2-btn svg { inline-size: 15px; block-size: 15px; flex: none; }
+.tray .tabs { padding-block-end: var(--s-2); }
+.tray__log[data-filter="chat"] > p:not(.say) { display: none; }
+.tray__log[data-filter="log"]  > p.say       { display: none; }
+
+.lastp {
+  display: grid; grid-template-columns: 52px 1fr; gap: var(--s-3); align-items: center; padding: 8px;
+  background: rgba(6, 9, 13, 0.45); box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+.lastp__img { display: block; inline-size: 52px; aspect-ratio: 1; overflow: hidden; background: #0c1016; box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.26); }
+.lastp__img img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.lastp__t { display: grid; gap: 1px; min-inline-size: 0; }
+.lastp__t b { font-size: var(--t-15); color: var(--ink); }
+.lastp__by { font-size: var(--t-12); color: var(--ink-3); }
+.lastp__by i { font-style: normal; }
+
+.tray__log { gap: 8px; }
+.tray__log p { font-size: var(--t-13); }
+/* A chat line is a quote, not an action, so the two never blur in the All view. */
+.log .say { display: grid; gap: 1px; padding-inline-start: 10px; box-shadow: inset 2px 0 0 rgba(196, 208, 220, 0.42); }
+.log .say span { color: var(--ink); }
+
+.masthead--sub { padding-block-start: var(--s-7); margin-block-start: var(--s-6); box-shadow: inset 0 1px 0 var(--edge); }
+
+/* ── §10  INTERACTION (mock.js) ─────────────────────────────────────────────────────────────────
+   The Tray boards are live: zones open popups, cards open a full-size view, the HUD's menus open,
+   and the tray opens, filters, takes a message and docks. Everything floating is a DIRECT child of
+   the board (mock.js appends it there), for the same backdrop-root reason as §9's overlays, and
+   carries the same dense fill, because every one of them can land on card art. */
+
+.mockwrap { display: grid; gap: var(--s-2); }
+.simbar { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.simbar .lbl { margin-inline-end: var(--s-1); }
+.simbar__hint { margin-inline-start: var(--s-3); font-size: var(--t-12); color: var(--ink-3); }
+
+.toast .timer { inset-inline: var(--pa-cut, 14px); inset-block-end: 4px; }
+
+/* Click affordances: zones that open something get a pointer and a steel ring on hover / focus.
+   Units, leaders and bases zoom. Nothing is gold — gold stays initiative, primary action, credits. */
+.board--tray [data-pop] { cursor: pointer; }
+.board--tray [data-card] { cursor: zoom-in; }
+/* The ring is an OUTLINE, not a ::after box at a negative inset: a pseudo-element hanging 6px past
+   the zone counts as scrollable overflow, and the capture's overflow check then flagged every rail
+   ("seatbar clips 7px") for a ring that clips nothing. An outline never adds overflow. */
+.board--tray .meters, .board--tray .pile, .board--tray .rhand {
+  outline: 1px solid transparent; outline-offset: 6px; transition: outline-color 140ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .board--tray .meters:hover, .board--tray .pile:hover, .board--tray .rhand:hover { outline-color: rgba(220, 230, 242, 0.55); }
+  .board--tray .lbcard:hover { box-shadow: inset 0 0 0 1px rgba(220, 230, 242, 0.7), 0 5px 12px -5px rgba(0, 0, 0, 0.85); }
+}
+.board--tray [data-pop]:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 6px; }
+
+/* Shared fill for every floating surface (see §9's WebKit note). */
+.board--tray .mpop, .board--tray .mmenu {
+  --pa-glass: linear-gradient(165deg, rgba(50, 58, 69, 0.94) 0%, rgba(24, 29, 36, 0.97) 100%);
+}
+
+/* ── Popup: discard / deck / resources / their hand ── */
+.mpop {
+  position: absolute; z-index: 20; display: grid; gap: var(--s-3);
+  padding: var(--s-4); max-inline-size: 640px;
+}
+/* ⚠ An author `display` beats the UA's [hidden] rule, so every hidden-able thing here restates it.
+   Without this the unread badge sat on the chat button reading "0" (caught by capture-live.mjs). */
+.mpop[hidden], .mmenu[hidden], .mzoom[hidden], .badge[hidden] { display: none; }
+.mpop .panel__head { align-items: flex-start; flex-wrap: nowrap; gap: var(--s-5); }
+.mpop__t { display: grid; gap: 4px; margin-inline-end: auto; }
+.mpop .panel__title { text-transform: uppercase; letter-spacing: 0.06em; font-variation-settings: "wdth" 110; }
+.mpop__grid { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.mpop__sub { margin-block-start: var(--s-1); }
+.mpop__empty { margin: 0; color: var(--ink-3); }
+
+/* Discard: whole portrait cards, readable without a zoom. */
+.mcard {
+  position: relative; display: block; padding: 0; border: 0; background: #0c1016; cursor: zoom-in;
+  inline-size: 168px; aspect-ratio: 450 / 628; border-radius: 7px; overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.26), 0 10px 22px -10px rgba(0, 0, 0, 0.9);
+  transition: transform 140ms var(--ease);
+}
+.mcard img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.mcard__tag {
+  position: absolute; z-index: 1; inset-block-start: 6px; inset-inline-start: 6px; padding: 2px 8px;
+  font-size: var(--t-9); font-weight: 700; letter-spacing: 0.185em; text-transform: uppercase; color: var(--ink);
+  background: rgba(6, 9, 13, 0.88); box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.4);
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mcard:hover, .rcard[data-card]:hover { transform: translateY(-3px); }
+  .rcard.is-exhausted[data-card]:hover { transform: rotate(2.5deg) translateY(-3px); }
+}
+
+/* Deck / their hand: one back and a sentence. */
+.mpop__note { display: grid; grid-template-columns: 56px 1fr; gap: var(--s-3); align-items: center; max-inline-size: 330px; font-size: var(--t-13); line-height: 1.45; color: var(--ink-2); }
+.mpop__note b { font-size: var(--t-17); color: var(--ink); }
+.mpop__back { display: block; inline-size: 56px; aspect-ratio: 1; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.26); }
+.mpop__back img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+
+/* Resources: square slots (a resource can be face down, and backs are square). NO state labels
+   (owner, v7: "ready resources will be obvious by whether or not they are tapped/exhausted, and
+   Credits are obviously Credits by their card image"). Exhausted = the unit treatment exactly:
+   dimmed and tilted, nothing else. */
+.rcard {
+  display: block; inline-size: 96px; aspect-ratio: 1; overflow: hidden; background: #0c1016;
+  box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.26), 0 8px 16px -8px rgba(0, 0, 0, 0.9);
+  transition: transform 140ms var(--ease), filter 140ms var(--ease);
+}
+.rcard[data-card] { cursor: zoom-in; }
+.rcard img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.rcard.is-exhausted { transform: rotate(2.5deg); filter: brightness(0.52) saturate(0.55); }
+.rcard--credit { inline-size: 72px; }
+.mcard:focus-visible, .rcard:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+
+/* ── Full-size card view ── */
+.mzoom {
+  position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; align-content: center; gap: var(--s-3);
+  background: rgba(4, 6, 9, 0.72); cursor: zoom-out;
+  animation: zoom-in 160ms var(--ease);
+}
+.mzoom__card {
+  display: block; inline-size: 360px; aspect-ratio: 450 / 628; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(196, 208, 220, 0.3), 0 30px 60px -20px rgba(0, 0, 0, 0.95);
+}
+.mzoom__card.is-land { inline-size: 560px; aspect-ratio: 628 / 450; }
+.mzoom__card img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.mzoom__hint { font-size: var(--t-11); font-weight: 700; letter-spacing: 0.185em; text-transform: uppercase; color: var(--ink-3); }
+@keyframes zoom-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mzoom { animation: none; } }
+
+/* ── HUD menus: Undo's menu and the settings panel ── */
+.mmenu { position: absolute; z-index: 20; min-inline-size: 230px; }
+.mmenu.lb__pop .lb__opt { font-size: var(--t-12); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.mmenu.lb__pop .lb__opt:hover, .mmenu.lb__pop .lb__opt:focus-visible { color: var(--ink); outline: none; }
+.mmenu--settings { display: grid; gap: var(--s-2); padding: var(--s-4) 18px 18px; min-inline-size: 340px; }
+.mset { display: grid; grid-template-columns: 1fr 150px; align-items: center; gap: var(--s-4); font-size: var(--t-13); color: var(--ink-2); }
+.mset b { justify-self: end; font-weight: 600; color: var(--ink); }
+
+/* Settings toggles that do something in the mock. */
+.board--tray.no-mats .mat { display: none; }
+.board--tray.no-hb .hb { display: none; }
+
+/* ── Docked: the tray's Dock button, on the SAME board ──────────────────────────────────────────
+   Today's column comes back: the board gives up the 286px + gutters again, units drop back to
+   124px (four to a line in the narrower fields; 140 would push the seventh Battle Droid onto a
+   third line and the rail), the hand overlap goes back to the docked board's solved 26px, and the
+   tray becomes the column under the HUD, full height, with no close, no badge and no toasts. */
+.board--tray.is-docked { padding-inline-end: calc(286px + var(--s-3) * 2); --hud-w: 286px; --hud-r: var(--s-3); }
+.board--tray.is-docked { --far-acts: 0px; --strip-reserve: 0px; }
+/* 116, not 124: inside the v15 playmat padding a docked field is ~512px, and four 124px units a line no
+   longer fit — the seventh Battle Droid went to a third line and into your band. */
+.board--tray.board--2p.is-docked .u { --cw: 116px !important; }
+.board--tray.is-docked .tray {
+  inset-block-start: calc(var(--s-3) + 118px); inset-block-end: var(--s-3);
+  inline-size: 286px; animation: none;
+}
+.board--tray.is-docked .chatwrap, .board--tray.is-docked [data-act="closetray"] { display: none; }
+.board--tray.is-docked .undo { flex: 1 1 auto; }
+
+/* ── §11  THE PAGE SWITCHER (v12) ───────────────────────────────────────────────────────────────
+   Six mocks, one on screen at a time, addressable by #hash (desk-2p … mob-4p). */
+.mocknav {
+  position: sticky; top: 0; z-index: 60; padding-block: var(--s-3) var(--s-4); margin-block-end: var(--s-2);
+  background: linear-gradient(180deg, var(--ground) 72%, transparent);
+}
+.mockwrap:not(.is-active) { display: none; }
+.mockwrap[data-device="phone"] { justify-items: center; }
+.simbar__home { display: inline-flex; align-items: center; gap: var(--s-2); margin-inline-start: var(--s-4); }
+.simbar__home .seg { min-inline-size: 150px; }
+
+/* ── §12  THE MULTIPLAYER TABLE (3P / 4P, desktop) ──────────────────────────────────────────────
+   The owner-approved table (docs/superpowers/specs/2026-11-21-swusim-multiplayer-table-design.md):
+   every board on one screen, rows that line up, bases on the inside corners, GROUND inside and
+   SPACE outside, two leaders per board. Measured off the 1600 × 1100 board (1076 tall inside):
+
+     top bar 52 (+8): the round, phase and menu buttons, and the format — the corner panel would
+                     cost a half-width band 290px
+     every quadrant is padded 8 / 12 so its contents sit inside its playmat (v15)
+     3P   [ P2 band 132 │ arenas 156 │ lb 104 ][ P3 … ]  424
+          edge 24
+          [ your lb 104 │ arenas 252 │ your band 164 ]   552    (full width; your ground needs 2 lines)
+     4P   [ P2 band 72 │ arenas 207 │ lb 98 ][ P3 … ]    409    (units 76: four to a line, two lines)
+          edge 24
+          [ your lb 98 │ arenas 207 │ band 72 ][ P4 … ]  409
+          [ your hand ───────────────────── │ actions ] 150    (full width)  */
+
+.board--mp { --under-rail: 80px; --strip-reserve: 0px; }
+.board--4p:not(.is-home) { --tray-bottom: calc(var(--s-3) + 150px + var(--s-2)); }
+
+.tbl { display: grid; block-size: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-4); row-gap: var(--s-2); }
+.tbl > .edge, .tbl > .q--wide, .tbl > .handrow4 { grid-column: 1 / -1; }
+.board--mp.board--desk .tbl, .board--mp.board--desk .homev { margin-block-start: 60px; block-size: calc(100% - 60px); }
+.tbl--3p { grid-template-rows: 424px 24px 552px; --lbw: 120px; }
+.tbl--4p { grid-template-rows: 409px 24px 409px 150px; --lbw: 112px; }
+.board--mp .homev.far-near { grid-template-rows: 444px 24px 532px; }
+
+.q { position: relative; display: grid; gap: var(--s-2); min-block-size: 0; min-inline-size: 0; padding: 8px 12px; }
+.q > :not(.mat) { position: relative; z-index: 1; min-inline-size: 0; }
+.tbl--3p .q--top { grid-template-rows: 132px minmax(0, 1fr) 104px; }
+.tbl--3p .q--me  { grid-template-rows: 104px minmax(0, 1fr) 164px; }
+.tbl--4p .q--top { grid-template-rows: 72px minmax(0, 1fr) 98px; }
+.tbl--4p .q--bot { grid-template-rows: 98px minmax(0, 1fr) 72px; }
+
+/* Arenas: two framed fields side by side, each labelled, because the two columns are MIRRORED
+   (ground faces the middle) and the label is the quickest way to read which is which. */
+.arenas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3); min-block-size: 0; }
+.arenas > .field {
+  position: relative; padding: 22px 8px 8px; gap: 8px;
+  background: rgba(6, 9, 13, 0.24); box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.10);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  overflow: hidden;
+}
+.arenas > .field::before {
+  content: attr(data-arena); position: absolute; inset-block-start: 5px; inset-inline-start: 12px;
+  font-size: var(--t-9); font-weight: 700; letter-spacing: 0.185em; text-transform: uppercase; color: var(--ink-3);
+}
+.q--top .arenas > .field, .pq--top .arenas > .field { align-content: flex-end; }   /* theirs pack toward the table */
+.q--me .arenas > .field, .q--bot .arenas > .field, .pq--me .arenas > .field { align-content: flex-start; }
+
+/* Leader / base rows: the base on the inside corner (left column → right end, right column → left
+   end); yours in 3P is leader · BASE · leader, centred under the seam. */
+.lbrow { display: flex; align-items: center; gap: var(--s-3); min-block-size: 0; }
+.q--tl .lbrow, .q--bl .lbrow { justify-content: flex-end; }
+.q--tr .lbrow, .q--br .lbrow { justify-content: flex-start; }
+.q--wide .lbrow { justify-content: center; }
+.lbrow .lbcard, .lbrow .hb { inline-size: var(--lbw, 128px); }
+.lbbase { display: grid; gap: 5px; justify-items: center; }
+.lbbase .ftabs:empty { display: none; }
+.lbrow .dmg--base, .tile .dmg--base { inline-size: 34px; block-size: 34px; font-size: var(--t-17); }
+
+/* The 4P one-line band: label over name │ their hand │ piles │ meters │ (HUD reserve). */
+.band--compact {
+  grid-template-columns: auto minmax(0, 1fr) auto auto var(--acts-w);
+  grid-template-rows: auto auto; row-gap: 2px;
+  grid-template-areas: "ind hand piles meters acts" "who hand piles meters acts";
+  --acts-w: var(--band-acts, 0px);
+}
+.band--compact .band__ind { align-self: end; }
+.band--compact .band__who { align-self: start; }
+.band--compact .band__meters { justify-self: end; }
+.band--compact .meters { flex-direction: column; align-items: flex-end; gap: 4px; }
+.band--compact .pile__img { inline-size: 52px; }
+.band--compact .who__n { font-size: var(--t-17); }
+/* A quadrant band has no room for a fan: an opponent's hand is ONE back and its count (six backs
+   ran into the "Hand 6" label on Arenabot Gamma's band). */
+.board--desk .band--compact .rhand > .h ~ .h { display: none; }
+
+/* Your 4P hand row: the full width, hand then the 2 × 2 actions. Your mat runs under it. */
+.handrow4 {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: var(--s-5);
+  align-items: center; padding-inline: var(--s-4);
+}
+.handrow4 > .band__more { grid-area: auto; }
+.handrow4 > .hand { min-inline-size: 0; }
+
+/* ── §13  HOME TILES (3P / 4P — the player's "Home Panels Layout") ────────────────────────────── */
+.board--mp:not(.is-home) .homev,
+.board--mp.is-home .tbl { display: none; }
+.homev__top { position: relative; min-block-size: 0; }
+.strip {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s-4);
+  block-size: 100%; padding-inline-end: var(--strip-reserve);
+}
+.homev.is-zoomed .strip, .homev.is-zoomed .pstrip { display: none; }
+.zoomv { block-size: 100%; }
+.zoomv[hidden] { display: none; }
+.zoomback { position: absolute; z-index: 5; inset-block-start: 8px; inset-inline-start: 8px; display: none; }
+.homev.is-zoomed .zoomback { display: inline-flex; }
+.homev.is-zoomed .zoomv .band--them, .homev.is-zoomed .zoomv .band--compact { padding-inline-start: 132px; }
+/* ⚠ !important: the homepage's `.swu2-btn:not(.btn):not(.switch)` (0,3,0) sets display and outranks a
+   plain hide, so the Home button showed when nothing was zoomed. */
+.homev:not(.is-zoomed) .zoomback { display: none !important; }
+.lb--twin .lbcard, .lb--twin .hb { inline-size: 124px; }
+
+.tile {
+  position: relative; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: var(--s-2);
+  padding: 12px 14px 14px; min-block-size: 0; min-inline-size: 0; overflow: hidden;
+  background: rgba(6, 9, 13, 0.40); box-shadow: inset 0 0 0 1px var(--edge-strong);
+  border-radius: var(--mat-r, 24px); --mat-r: 18px;
+}
+.tile > :not(.mat) { position: relative; z-index: 1; min-inline-size: 0; }
+.tile__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.tile__head .who__n { font-size: var(--t-17); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile__head .band__who { min-inline-size: 0; display: flex; align-items: center; gap: var(--s-2); }
+.tile__zoom { flex: none; }
+.tile__zoom svg { inline-size: 15px; block-size: 15px; }
+.tile__lb { display: flex; align-items: center; gap: var(--s-2); }
+.tile__lb .lbcard, .tile__lb .hb { inline-size: 96px; }
+.tile__zones { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
+.tile .rhand { flex: 0 1 auto; }
+.tile .pile__img { inline-size: 44px; }
+.tile .pile__n { font-size: var(--t-11); min-inline-size: 22px; padding: 0 4px; }
+.tile .meters { flex-direction: column; align-items: flex-start; gap: 3px; }
+.tile__arenas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-2); min-block-size: 0; }
+.tile__arenas > .field {
+  position: relative; padding: 18px 6px 6px; gap: 6px; align-content: flex-start;
+  background: rgba(6, 9, 13, 0.30); box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.10); overflow: hidden;
+}
+.tile__arenas > .field::before {
+  content: attr(data-arena); position: absolute; inset-block-start: 3px; inset-inline-start: 8px;
+  font-size: var(--t-9); font-weight: 700; letter-spacing: 0.185em; text-transform: uppercase; color: var(--ink-3);
+}
+.tile .ct { inline-size: 18px; font-size: var(--t-11); }
+.tile .dmg { inline-size: 26px; block-size: 26px; font-size: var(--t-13); }
+.tile .umark { inline-size: 15px; block-size: 15px; } .tile .umark svg { inline-size: 9px; block-size: 9px; }
+.tile__counts { display: flex; gap: var(--s-3); font-size: var(--t-10); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); }
+.tile__counts b { font-size: var(--t-15); letter-spacing: 0; color: var(--ink); }
+
+/* Multiplayer docked: the columns narrow, so units step down a size. */
+.board--3p.is-docked .tbl .u { --cw: 96px !important; }
+.board--4p.is-docked .tbl .u { --cw: 86px !important; }
+
+/* ── §14  THE PHONE (390 × 844) ──────────────────────────────────────────────────────────────────
+   Same parts, phone-sized: the HUD is the top bar; the page scrolls under it (.ph-scroll); the tray
+   and popups are sheets; opponents' bands are one line; your band stacks name / hand / actions.
+   Overlays are children of the FRAME, not of the scroller, so they stay put while the table scrolls. */
+.board--tray.board--phone {
+  inline-size: 390px; block-size: 844px; padding: 0; margin: var(--s-2) auto var(--s-7);
+  border-radius: 38px; overflow: hidden;
+  box-shadow: 0 0 0 10px #05070a, 0 0 0 11px rgba(196, 208, 220, 0.22), 0 40px 80px -30px rgba(0, 0, 0, 0.95);
+  --under-rail: 64px; --hud-r: 8px;
+}
+.board--phone .hud.hud--bar {
+  position: absolute; inset: 0 0 auto 0; z-index: 8; inline-size: auto; block-size: 56px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px 6px 16px;
+  background: rgba(14, 18, 25, 0.97); box-shadow: inset 0 -1px 0 var(--edge-strong);
+}
+.board--phone .hud--bar .hud__turn { display: grid; gap: 0; }
+.board--phone .hud--bar .hud__r b { font-size: var(--t-17); }
+.board--phone .hud--bar .turn__p { font-size: var(--t-9); }
+.hud--bar .hud__btns { gap: 4px; }
+.hud--bar .undo .swu2-btn:first-child { padding-inline: 10px; }
+.board--phone .hud__fmt { display: none; }
+/* Multiplayer desktop: the same bar across the top of the board. */
+.board--desk .hud.hud--bar {
+  position: absolute; inset: var(--s-3) var(--s-3) auto var(--s-3); z-index: 8; inline-size: auto; block-size: 52px;
+  display: flex; align-items: center; gap: var(--s-5); padding: 4px 6px 4px 18px;
+  background: rgba(14, 18, 25, 0.92); box-shadow: inset 0 0 0 1px var(--edge-strong);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+.hud--bar .hud__fmt { font-size: var(--t-13); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); margin-inline-end: auto; }
+.board--desk .hud--bar .hud__turn { display: flex; align-items: baseline; gap: var(--s-4); }
+.board--desk .hud--bar .undo { flex: 0 0 auto; }
+.board--mp.board--desk.is-docked .tray { inset-block-start: calc(var(--s-3) + 60px); }
+.board--mp.board--desk.is-docked .hud--bar { inset-inline-end: var(--s-3); }
+/* With three or four boards, only the initiative HOLDER shows the chip (2P desktop keeps both). */
+.board--mp .init--ghost, .board--phone .init--ghost { display: none; }
+.ph-scroll { position: absolute; inset: 56px 0 0 0; overflow: hidden auto; overscroll-behavior: contain; }
+.ptbl, .phome { display: grid; gap: 6px; padding: 6px 6px 10px; }
+.board--phone .tbl.ptbl { display: grid; block-size: auto; grid-template-columns: minmax(0, 1fr); }
+.board--phone .edge { block-size: 3px; margin-block: 4px; }
+.board--mp.is-home .ptbl { display: none; }
+
+.pq { position: relative; display: grid; gap: 6px; padding: 6px; }
+.pq > :not(.mat) { position: relative; z-index: 1; min-inline-size: 0; }
+.pq { --mat-r: 16px; }
+.board--phone .tile { --mat-r: 14px; }
+.pq .arenas { min-block-size: 118px; gap: 6px; }
+.pq .arenas > .field { padding: 18px 4px 4px; gap: 5px; }
+.pq .lbrow { justify-content: center; --lbw: 88px; gap: 8px; }
+.board--phone .ct { inline-size: 18px; font-size: var(--t-11); }
+.board--phone .dmg { inline-size: 26px; block-size: 26px; font-size: var(--t-13); }
+.board--phone .umark { inline-size: 15px; block-size: 15px; } .board--phone .umark svg { inline-size: 9px; block-size: 9px; }
+.board--phone .u__subs { inset-inline: 3px; }
+
+/* Opponent band on a phone: name ─ meters, then their hand ─ Purge · Discard · Deck (v15: three
+   piles beside the name cut it to "ARENAB…"). */
+.board--phone .band--compact {
+  grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto;
+  grid-template-areas: "who meters" "hand piles"; column-gap: 10px; row-gap: 4px; padding-inline: 4px;
+}
+.board--phone .band--compact .band__ind { display: none; }
+.board--phone .band__who { min-inline-size: 0; }
+.board--phone .who__n { font-size: var(--t-13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board--phone .init { block-size: 22px; padding-inline: 8px; font-size: var(--t-9); flex: none; }
+.board--phone .pips__row { display: none; }
+.board--phone .pips__n { min-inline-size: 0; font-size: var(--t-9); }
+.board--phone .pips__n b { font-size: var(--t-13); }
+.board--phone .meters { flex-direction: column; align-items: flex-end; gap: 2px; }
+.board--phone .pile__img { inline-size: 40px; }
+.board--phone .pile__n { font-size: var(--t-11); min-inline-size: 22px; padding: 0 4px; inset-block-end: 4px; }
+.board--phone .rhand { gap: 6px; }
+.board--phone .rhand__n { font-size: var(--t-9); }
+.board--phone .rhand__n b { font-size: var(--t-13); }
+
+/* Your phone band: you + meters, your name, the hand across the full width, then Purge / Discard /
+   Deck beside the actions (Initiative / Pass, and Plan / Blast under them with 3+ seats). */
+.band--pme {
+  grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto auto; row-gap: 6px; column-gap: 10px;
+  grid-template-areas: "ind meters" "who who" "hand hand" "piles more"; padding-inline: 2px;
+}
+.band--pme .band__meters { align-self: center; justify-self: end; }
+.band--pme .band__more--row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-self: center; }
+.band--pme .band__more--row > .swu2-btn { padding-inline: 4px; }
+.band--pme .hand .h { box-shadow: inset 0 0 0 2px rgba(233, 184, 102, 0.88); }
+@media (hover: hover) and (pointer: fine) { .band--pme .hand .h:hover { transform: translateY(-8px); } }
+
+/* Phone Home tiles: stacked, compact, arenas as counts (as today on a phone). */
+.pstrip { display: grid; gap: 6px; }
+.board--phone .tile { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; grid-template-areas: "head head" "lb counts" "zones zones"; padding: 8px 10px 10px; gap: 6px; }
+.board--phone .tile__head { grid-area: head; }
+.board--phone .tile__lb { grid-area: lb; }
+.board--phone .tile__zones { grid-area: zones; }
+.board--phone .tile > .tile__counts { grid-area: counts; align-self: center; }
+.board--phone .tile__lb { gap: 6px; }
+.board--phone .tile__lb .lbcard, .board--phone .tile__lb .hb { inline-size: 64px; }
+.board--phone .tile .dmg--base { inline-size: 26px; block-size: 26px; font-size: var(--t-13); }
+.board--phone .tile__zones { gap: 10px; }
+.board--phone .tile__counts { margin-inline-start: auto; flex-direction: column; gap: 0; align-items: flex-end; }
+.board--phone .tile .meters { align-items: flex-start; }
+.board--phone .homev.is-zoomed .zoomv .band--compact { padding-inline-start: 4px; }
+.board--phone .zoomback { position: relative; inset: auto; justify-self: start; margin: 2px 0 0 6px; }
+.board--phone .homev__top { display: grid; gap: 6px; }
+.board--phone .zoomv { block-size: auto; }
+
+/* Sheets: popups, settings and the tray hug the frame; the card view fits a phone. */
+.board--phone .mpop { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; max-inline-size: none; max-block-size: 72%; overflow: auto; }
+.board--phone .mcard { inline-size: 104px; }
+.board--phone .rcard { inline-size: 62px; }
+.board--phone .rcard--credit { inline-size: 50px; }
+.board--phone .mmenu--settings { left: 8px !important; right: 8px; min-inline-size: 0; }
+.board--phone .mset { grid-template-columns: 1fr 132px; }
+.board--phone .tray { inset: 64px 8px 8px 8px; inline-size: auto; }
+.board--phone .toast { inset-block-start: 64px; inset-inline-end: 8px; max-inline-size: calc(100% - 16px); }
+.board--phone .mzoom__card { inline-size: 300px; }
+.board--phone .mzoom__card.is-land { inline-size: 350px; }
+.board--phone .flyout__card { inline-size: 150px; }
+
+/* ── §15  THE TURN POINTER (owner, v16) ─────────────────────────────────────────────────────────
+   A glowing triangle in the active player's BASE colour (the same aspect fill as the health bar), on
+   the centre-line side of their base, pointing at it: down at yours, up at a board above the line.
+   mock.js sizes it from the base (62% of its width) and puts it inside that seat's area. One colour
+   operand per color-mix (WebKit crashes on a mix of mixes). */
+.turnind {
+  position: absolute; z-index: 3; display: none; pointer-events: none;
+  --tc: #e2b13c;
+  /* the glow, all in the filter: a halo drawn as a ::before box hung past the pointer and counted as
+     overflow, so the soft light is a third, wide drop-shadow instead */
+  filter: drop-shadow(0 0 5px var(--tc)) drop-shadow(0 0 14px color-mix(in oklab, var(--tc) 70%, transparent))
+          drop-shadow(0 0 30px color-mix(in oklab, var(--tc) 45%, transparent));
+  animation: turn-pulse 2.4s ease-in-out infinite;
+}
+.turnind.is-on { display: block; }
+/* ⚠ The seat areas' own `.q > :not(.mat)` / `.pq > …` / `.tile > …` rules (0,2,0) make every child
+   position:relative, which dropped the pointer into the grid flow (bottom of Gamma's 4P quadrant; out
+   of sight in a phone tile). Same specificity, later in the file: */
+:is(.q, .pq, .tile, .far, .near) > .turnind { position: absolute; z-index: 3; }
+.turnind::after {                       /* the triangle */
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tc) 55%, white), var(--tc));
+}
+.turnind--down::after { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.turnind--up::after { clip-path: polygon(50% 0, 100% 100%, 0 100%); background: linear-gradient(0deg, color-mix(in oklab, var(--tc) 55%, white), var(--tc)); }
+@keyframes turn-pulse { 0%, 100% { opacity: 0.8; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .turnind { animation: none; } }
+
+/* Your Initiative / Pass while it is someone else's turn: dimmed and inert. */
+.swu2-btn.is-waiting { opacity: 0.42; filter: saturate(0.4); cursor: not-allowed; }
+.swu2-btn.is-waiting:hover { translate: none; }
+
+.simbar__turn { display: inline-flex; align-items: center; gap: var(--s-2); margin-inline-start: var(--s-4); }
+.simbar__turn .seg { min-inline-size: 0; max-inline-size: none; }
+.simbar__turn .seg__opt { padding-inline: var(--s-3); }

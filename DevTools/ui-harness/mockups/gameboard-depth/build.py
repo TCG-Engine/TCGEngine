@@ -1,105 +1,140 @@
 #!/usr/bin/env python3
 """
-build.py — THE TABLE v4: concept 8 of ../gameboard-8/, reworked against the owner's notes.
+build.py — THE TABLE, live mocks: Desktop and Mobile × 2P Premier, 3P and 4P multiplayer.
 
 ⚠ MOCKUP GENERATOR, NOT SHIPPED UI.
 
-Same game state as every card on the eight-concept sheet — SWUSim/Tests/Visual/MobileLayout_FullBoard.md,
-the fixture behind the reference screenshot — so this can be held against concept 8 and against the
-live board with nothing else changed. The state block is a verbatim copy of that sheet's; it is
-duplicated rather than imported so the eight-concept sheet stays frozen as the record of the
-decision and cannot be broken by edits here.
+The six mocks the owner asked for (v12, 2026-12-14), one page, one switcher:
 
-Two values are NOT from the fixture and are marked where they appear: the Credit counts, because
-Credits are not in this fixture and the gold pip row has to be shown holding something.
+    Desktop 2P  — Premier, 1v1. No Plan / Blast (those counters only exist with 3+ seats).
+    Desktop 3P  — Twin Suns 3P: the two opponents across the top, your board across the bottom.
+    Desktop 4P  — Twin Suns 4P: the 2 × 2 table, clockwise from you (you bottom-left).
+    Mobile 2P / 3P / 4P — the same, on a 390 × 844 phone.
+
+Seating and arena orientation follow the owner-approved multiplayer-table spec
+(docs/superpowers/specs/2026-11-21-swusim-multiplayer-table-design.md): bases on the inside corners,
+GROUND arenas inside, SPACE outside; in 3P your board keeps space left / ground right. Twin Suns boards
+carry TWO leaders. Every 3P / 4P mock has a live "Home tiles" toggle — the player option the spec calls
+"Home Panels Layout" — and phones start on Home tiles, as today (owner, 2026-11-22).
+
+The 2P state is the fixture behind the reference screenshot (SWUSim/Tests/Visual/MobileLayout_FullBoard.md).
+The two extra seats, the second leaders, Credits and resource cards are DEMONSTRATION VALUES.
 
     python3 build.py     # writes ./index.html
     http://localhost:3400/TCGEngine/DevTools/ui-harness/mockups/gameboard-depth/
 """
 
 import html
+import json
 import pathlib
 
 IMG = "/TCGEngine/AppCore/SWU/Images/WebpImages"       # whole cards, 450×628 / 628×450
-SQ  = "/TCGEngine/AppCore/SWU/Images/concat"           # the SQUARE 450×450 renderings
-BACKS = "/TCGEngine/Assets/CardBacks/SWUSim"   # every one of them square, and that is the point
+SQ = "/TCGEngine/AppCore/SWU/Images/concat"            # the SQUARE 450×450 renderings
+BACKS = "/TCGEngine/Assets/CardBacks/SWUSim"           # every one of them square
+BOARDS = "/TCGEngine/Assets/Boards/SWUSim"             # the `background` cosmetic (the viewer's own)
+MATS = "/TCGEngine/Assets/Playmats/SWUSim"             # the `playmat` cosmetic, PER SEAT
 
-ME, THEM = "me", "them"
+ME, THEM, P3, P4 = "me", "them", "p3", "p4"
 
+# ── THE SEATS ──────────────────────────────────────────────────────────────────────────────────────
+# `leaders` holds two: a 2P mock shows the first, a Twin Suns mock shows both. `cls` is the seat's
+# colour in the log, the toast and the flyout.
 SEATS = {
     ME: dict(
-        name="Mariotee", kind="You", cardback="default",
-        leader=("JTL_006", "Darth Vader — Victor Squadron Leader"),
-        base=("SEC_025", "Amnesty Housing"), base_hp=30, base_dmg=16,
-        res_avail=5, res_total=5,
-        credits=3,                       # DEMONSTRATION VALUE — not in the fixture
-        deck=38, discard=2, discard_top="JTL_125",
+        name="ninintcg", kind="You", cls="s1", cardback="force-fam", mat="darth-plagueis",
+        leaders=[("JTL_006", "Darth Vader"), ("SHD_005", "Hondo Ohnaka")],
+        base=("SEC_025", "Amnesty Housing"), base_hp=30, base_dmg=16, base_aspect="Cunning",
+        res_avail=3, res_total=5, credits=3,
+        deck=38, discard_list=["JTL_125", "JTL_125"], purged=["SOR_150"],   # purged: DEMONSTRATION VALUE
+        resources=["JTL_130", "JTL_120", "JTL_190", "JTL_220", "ASH_095"],
         initiative=True,
     ),
     THEM: dict(
-        name="Drixx", kind="Opponent", cardback="force-fam",
-        leader=("JTL_012", "Luke Skywalker — Hero of Yavin"),
-        base=("JTL_024", "Data Vault"), base_hp=33, base_dmg=23,
-        res_avail=5, res_total=5,
-        credits=1,                       # DEMONSTRATION VALUE — not in the fixture
-        deck=42, discard=3, discard_top="JTL_175",
+        name="Arenabot Alpha", kind="Opponent", cls="s2", cardback="default", mat="overwhelming-barrage",
+        leaders=[("JTL_012", "Luke Skywalker"), ("SOR_009", "Leia Organa")],
+        base=("JTL_024", "Data Vault"), base_hp=33, base_dmg=23, base_aspect="Command",
+        res_avail=5, res_total=5, credits=1,
+        deck=42, discard_list=["JTL_175", "JTL_125", "JTL_125"], purged=[], resources=None,
+        initiative=False,
+    ),
+    P3: dict(
+        name="Arenabot Beta", kind="Opponent", cls="s3", cardback="golden-squadron", mat="jtl-key-art",
+        leaders=[("TWI_004", "Yoda"), ("LOF_004", "Kanan Jarrus")],
+        base=("SOR_020", "Capital City"), base_hp=30, base_dmg=9, base_aspect="Vigilance",
+        res_avail=4, res_total=6, credits=0,
+        deck=40, discard_list=["SHD_181"], purged=[], resources=None,
+        initiative=False,
+    ),
+    P4: dict(
+        name="Arenabot Gamma", kind="Opponent", cls="s4", cardback="mythic-force", mat="twi-key-art",
+        leaders=[("TWI_009", "Maul"), ("LOF_010", "Third Sister")],
+        base=("SOR_028", "Jedha City"), base_hp=25, base_dmg=4, base_aspect="Cunning",
+        res_avail=2, res_total=5, credits=2,
+        deck=44, discard_list=["SOR_092", "JTL_175"], purged=[], resources=None,
         initiative=False,
     ),
 }
 
 
 def unit(cid, name, pow_, hp, dmg=0, subs=(), shield=False, exhausted=False):
-    """`subs` are attachment CARDS, banded below the unit exactly as the live board stacks them.
-    Shield is a marker on the art, because it is a state rather than a card."""
-    return dict(id=cid, name=name, pow=pow_, hp=hp, dmg=dmg,
-                subs=list(subs), shield=shield, exhausted=exhausted)
+    """`subs` are attachment CARDS, banded below the unit as the live board stacks them. Shield is a
+    marker on the art, because it is a state rather than a card."""
+    return dict(id=cid, name=name, pow=pow_, hp=hp, dmg=dmg, subs=list(subs), shield=shield, exhausted=exhausted)
 
-
-# An eight-card grip: real cards, a plausible late-round hand. This is the width the removed round
-# indicator paid for, and with it in the board's own state the separate proof strip has no job.
-HAND = ["LOF_091", "JTL_096", "JTL_102", "JTL_125", "JTL_175", "ASH_095", "SOR_237", "LOF_102"]
 
 XP = "SOR_T01"   # Experience — a token upgrade, so it bands below like any other attachment
+HAND = ["LOF_091", "JTL_096", "JTL_102", "JTL_125", "JTL_175", "ASH_095", "SOR_237", "LOF_102"]
 
 BOARD = {
-    THEM: dict(
-        space=[
-            unit("ASH_159", "Alphabet Squadron U-Wing", 5, 6),
-            unit("ASH_109", "T-6 Shuttle 1974", 2, 6, dmg=2),
-        ],
-        ground=[
-            unit("LAW_145", "R2-D2", 3, 5, dmg=1, subs=[XP]),
-            unit("ASH_155", "Grogu", 5, 7, dmg=5, subs=["LOF_102"], shield=True),
-        ],
-        hand=5,
-    ),
-    ME: dict(
-        space=[
-            unit("ASH_095", "Remnant Interceptor", 4, 4, subs=[XP]),
-            unit("JTL_T01", "TIE Fighter", 1, 1, shield=True),
-            unit("JTL_T01", "TIE Fighter", 1, 1),
-            unit("ASH_241", "Marrok's Fiend Fighter", 7, 8, dmg=2, subs=["JTL_189"]),
-        ],
-        ground=[unit("TWI_T01", "Battle Droid", 1, 1, exhausted=(i in (2, 3))) for i in range(7)],
-        hand=HAND,
-    ),
+    THEM: dict(space=[unit("ASH_159", "Alphabet Squadron U-Wing", 5, 6), unit("ASH_109", "T-6 Shuttle 1974", 2, 6, dmg=2)],
+               ground=[unit("LAW_145", "R2-D2", 3, 5, dmg=1, subs=[XP]),
+                       unit("ASH_155", "Grogu", 5, 7, dmg=5, subs=["LOF_102"], shield=True)],
+               hand=5),
+    ME: dict(space=[unit("ASH_095", "Remnant Interceptor", 4, 4, subs=[XP]), unit("JTL_T01", "TIE Fighter", 1, 1, shield=True),
+                    unit("JTL_T01", "TIE Fighter", 1, 1), unit("ASH_241", "Marrok's Fiend Fighter", 7, 8, dmg=2, subs=["JTL_189"])],
+             ground=[unit("TWI_T01", "Battle Droid", 1, 1, exhausted=(i in (2, 3))) for i in range(7)],
+             hand=HAND),
+    P3: dict(space=[unit("SHD_060", "HWK-290 Freighter", 2, 5), unit("JTL_050", "Phantom II", 3, 3, dmg=1)],
+             ground=[unit("SOR_046", "Consular Security Force", 3, 7, dmg=2), unit("TWI_105", "Steadfast Senator", 0, 4, exhausted=True)],
+             hand=4),
+    P4: dict(space=[unit("TWI_160", "Vanguard Droid Bomber", 2, 2), unit("LOF_131", "Strikeship", 0, 3)],
+             ground=[unit("SOR_128", "Death Star Stormtrooper", 3, 1), unit("SOR_128", "Death Star Stormtrooper", 3, 1, exhausted=True)],
+             hand=6),
 }
 
 ROUND, PHASE = 1, "Action"
 
-STREAM = [
-    ("sys", "Round <em>1</em> — Action Phase"),
-    ("s2", "Drixx", "plays <em>Grogu</em> and attaches <em>Yoda&rsquo;s Lightsaber</em>"),
-    ("sys", "<em>Marrok&rsquo;s Fiend Fighter</em> attacks <em>Data Vault</em> for 7"),
-    ("s1", "Mariotee", "gl hf"),
-    ("sys", "<em>Grogu</em> gains a Shield"),
-    ("s2", "Drixx", "good luck"),
-    ("sys", "Mariotee passes the action"),
+# ── THE MOCKS ──────────────────────────────────────────────────────────────────────────────────────
+# Opponents in seating order. Twin Suns sits clockwise from you: 3P [P2][P3] / [you];
+# 4P [P2][P3] / [you][P4].
+MOCKS = [
+    dict(key="desk-2p", device="desk", mode="2p", label="Desktop · 2P Premier", fmt="Premier", opps=[THEM]),
+    dict(key="desk-3p", device="desk", mode="3p", label="Desktop · 3P", fmt="Twin Suns · 3 players", opps=[THEM, P3]),
+    dict(key="desk-4p", device="desk", mode="4p", label="Desktop · 4P", fmt="Twin Suns · 4 players", opps=[THEM, P3, P4]),
+    dict(key="mob-2p", device="phone", mode="2p", label="Mobile · 2P Premier", fmt="Premier", opps=[THEM]),
+    dict(key="mob-3p", device="phone", mode="3p", label="Mobile · 3P", fmt="Twin Suns · 3 players", opps=[THEM, P3]),
+    dict(key="mob-4p", device="phone", mode="4p", label="Mobile · 4P", fmt="Twin Suns · 4 players", opps=[THEM, P3, P4]),
 ]
 
 SVG_SHIELD = ('<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" '
               'stroke-linejoin="round"><path d="M8 1.6 13.4 3.6v4.2c0 3.1-2.2 5.4-5.4 6.6'
               '-3.2-1.2-5.4-3.5-5.4-6.6V3.6Z"/></svg>')
+SVG_GEAR = ('<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">'
+            '<circle cx="10" cy="10" r="6.3" stroke-width="3" stroke-dasharray="2.45 2.5"/>'
+            '<circle cx="10" cy="10" r="4.7" stroke-width="1.6"/>'
+            '<circle cx="10" cy="10" r="1.7" stroke-width="1.5"/></svg>')
+SVG_CHAT = ('<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" '
+            'stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'
+            '<path d="M5 3h12v9l-2 2H9.5L5.5 17v-3H3V5Z"/><path d="M6.5 7.2h7M6.5 10h4.5"/></svg>')
+SVG_DOCK = ('<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" '
+            'stroke-linejoin="round" aria-hidden="true"><path d="M3 4h14v12H3Z"/><path d="M12.5 4v12"/></svg>')
+SVG_CLOSE = ('<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" '
+             'stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>')
+SVG_ZOOM = ('<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
+            'aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4M6.5 8.5h4M8.5 6.5v4"/></svg>')
+SVG_BACK = ('<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
+            'stroke-linejoin="round" aria-hidden="true"><path d="M8 5 3 10l5 5M3.5 10H17"/></svg>')
+SVG_CARET = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5h6L5 7Z" fill="currentColor"/></svg>'
 
 
 def e(s):
@@ -112,287 +147,568 @@ def art(cid, alt=""):
 
 
 def sq(cid, alt=""):
-    """The SQUARE rendering from concat/: the card with its rules box removed, 450×450, with the
-    printed power and HP gems at fixed bottom corners. Everything that is square on this board —
-    units, attachments, the hand, the discard — is one of these, which is what lets the live
-    counters sit exactly on the printed ones instead of beside them."""
+    """The SQUARE rendering from concat/: the card with its rules box removed, 450 × 450, its printed
+    power and HP gems at fixed bottom corners, so the live counters sit exactly ON them."""
     return f'<img src="{SQ}/{cid}.webp" alt="{e(alt)}" loading="lazy" decoding="async">'
 
 
-def back(side, alt="Card back"):
+def back(seat, alt="Card back"):
     """A seat's card back is a cosmetic it chose, so its deck and its hand both wear it."""
-    return (f'<img src="{BACKS}/{SEATS[side]["cardback"]}.webp" alt="{e(alt)}" '
-            f'loading="lazy" decoding="async">')
+    return f'<img src="{BACKS}/{SEATS[seat]["cardback"]}.webp" alt="{e(alt)}" loading="lazy" decoding="async">'
 
 
-# ── COMPONENTS ───────────────────────────────────────────────────────────────────────────────────
+def mat(seat):
+    return f'<span class="mat" style="--mat:url(&quot;{MATS}/{SEATS[seat]["mat"]}.webp&quot;)"></span>'
 
-def render_unit(u, cw=124):
-    """The square concat rendering, attachments banded below it, and the board's three shipped
-    counters. Power and HP are single resolved totals — the shipped board's CurrentPower and
-    CurrentHP are ObjectPowerBadgeValue() / ObjectHPBadgeValue(), which already include every
-    modifier, so nothing is ever split into a base and a `+N`."""
+
+def nlead(mode):
+    return 1 if mode == "2p" else 2
+
+
+# ── UNITS ──────────────────────────────────────────────────────────────────────────────────────────
+
+def render_unit(u, cw):
+    """Square concat art, attachments banded below, and the board's three shipped counters. Power and
+    HP are single resolved totals (ObjectPowerBadgeValue / ObjectHPBadgeValue): never base plus +N."""
     cls = "u is-exhausted" if u["exhausted"] else "u"
     n = len(u["subs"])
-
     subs = ""
     if n:
         subs = ('<span class="u__subs">'
-                + "".join(f'<span class="sub" style="--b:{(n - 1 - i) * 17}px">{sq(cid, "Attachment")}</span>'
-                          for i, cid in enumerate(u["subs"]))
-                + "</span>")
-
-    marks = (f'<span class="marks"><span class="mark mark--shield" title="Shield">{SVG_SHIELD}</span></span>'
+                + "".join(f'<span class="sub" style="--b:{(n - 1 - i) * 17}px">{sq(c, "Attachment")}</span>'
+                          for i, c in enumerate(u["subs"])) + "</span>")
+    marks = (f'<span class="umarks"><span class="umark umark--shield" title="Shield">{SVG_SHIELD}</span></span>'
              if u["shield"] else "")
     dmg = f'<span class="dmg">{u["dmg"]}</span>' if u["dmg"] else ""
-
-    return (f'<span class="{cls}" style="--cw:{cw}px;--subs:{n}">'
+    return (f'<span class="{cls}" style="--cw:{cw}px;--subs:{n}" data-card="{u["id"]}" title="{e(u["name"])}">'
             f'<span class="cardw">{sq(u["id"], u["name"])}{marks}{dmg}'
-            f'<span class="ct ct--pw">{u["pow"]}</span>'
-            f'<span class="ct ct--hp">{u["hp"]}</span></span>'
-            f'{subs}</span>')
+            f'<span class="ct ct--pw">{u["pow"]}</span><span class="ct ct--hp">{u["hp"]}</span></span>{subs}</span>')
 
 
-def field(lst, cw=124):
-    return '<div class="field">' + "".join(render_unit(u, cw) for u in lst) + "</div>"
+def field(seat, arena, cw):
+    units = BOARD[seat][arena]
+    return (f'<div class="field field--{arena}" data-arena="{arena.title()}">'
+            + "".join(render_unit(u, cw) for u in units) + "</div>")
 
 
-def who(side):
-    s = SEATS[side]
-    return (f'<span class="who"><span class="who__k">{e(s["kind"])}</span>'
-            f'<span class="who__n">{e(s["name"])}</span></span>')
+# ── SEAT PIECES ────────────────────────────────────────────────────────────────────────────────────
 
-
-def initiative(side):
-    return ('<span class="init">Initiative</span>' if SEATS[side]["initiative"]
+def initiative(seat):
+    return ('<span class="init">Initiative</span>' if SEATS[seat]["initiative"]
             else '<span class="init init--ghost">No initiative</span>')
 
 
-def pips(side):
-    """Resources in steel, Credits in gold, right-aligned so the two rows share an edge."""
-    s = SEATS[side]
+def who(seat):
+    return f'<span class="band__who"><span class="who__n">{e(SEATS[seat]["name"])}</span>{initiative(seat)}</span>'
+
+
+def pips(seat):
+    """Resources in steel, Credits in gold. Clicking opens the resource popup."""
+    s = SEATS[seat]
     res = "".join(f'<i class="{"on" if i < s["res_avail"] else ""}"></i>' for i in range(s["res_total"]))
     cred = '<i class="on"></i>' * s["credits"]
-    return (f'<span class="meters">'
+    tip = "View your resources" if seat == ME else f"{s['name']}'s resources (face down)"
+    return (f'<span class="meters" data-pop="resources" data-seat="{seat}" role="button" tabindex="0" title="{e(tip)}">'
             f'<span class="pips"><span class="pips__row">{res}</span>'
             f'<span class="pips__n"><b>{s["res_avail"]}</b>/{s["res_total"]} Resources</span></span>'
             f'<span class="pips pips--credit"><span class="pips__row">{cred}</span>'
-            f'<span class="pips__n"><b>{s["credits"]}</b> '
-            f'{"Credit" if s["credits"] == 1 else "Credits"}</span></span></span>')
+            f'<span class="pips__n"><b>{s["credits"]}</b> {"Credit" if s["credits"] == 1 else "Credits"}</span></span></span>')
 
 
-def pile(label, inner, count):
-    """Label, image, count badge — a vertical cascade, and square, because the deck is card backs
-    and the discard has to match the pile beside it."""
-    return (f'<span class="pile"><span class="pile__k">{label}</span>'
-            f'<span class="pile__img">{inner}</span>'
-            f'<span class="pile__n">{count}</span></span>')
+def pile(label, inner, count, kind, seat):
+    """The pile IS its card: no label; the count badge sits ON the card, centred, 6px off its bottom.
+    An EMPTY pile keeps its slot (an outline and a 0), so the three piles never shift."""
+    empty = " pile__img--empty" if not inner else ""
+    return (f'<span class="pile pile--{kind}" data-pop="{kind}" data-seat="{seat}" role="button" tabindex="0" '
+            f'title="{e(label)}" aria-label="{e(label)}, {count} cards">'
+            f'<span class="pile__img{empty}">{inner}<span class="pile__n">{count}</span></span></span>')
 
 
-def piles(side):
-    s = SEATS[side]
-    out = pile("Deck", back(side, "Deck"), s["deck"])
-    out += pile("Discard", sq(s["discard_top"], "Top of discard"), s["discard"])
-    return f'<span class="piles">{out}</span>'
+def piles(seat):
+    """Purge · Discard · Deck, left to right (owner, v13)."""
+    s = SEATS[seat]
+    pur = s["purged"]
+    return (f'<span class="piles">'
+            f'{pile("Purged", sq(pur[0], "Top of purged") if pur else "", len(pur), "purge", seat)}'
+            f'{pile("Discard", sq(s["discard_list"][0], "Top of discard"), len(s["discard_list"]), "discard", seat)}'
+            f'{pile("Deck", back(seat, "Deck"), s["deck"], "deck", seat)}</span>')
 
 
-def their_hand(hw=104, room=620):
-    """Face-down, same solved overlap as your own hand, with the count beside it. It sits in the
-    band between their name and their resources, which was the emptiest part of the board."""
-    n = BOARD[THEM]["hand"]
-    ov = 12 if n < 2 else max(12, -(-(n * hw - room) // (n - 1)))
-    cards = "".join(f'<span class="h">{back(THEM, "Face-down card")}</span>' for _ in range(n))
-    return (f'<span class="rhand" style="--hw:{hw}px;--ov:{ov}px">{cards}'
+def solved(n, hw, room):
+    return 12 if n < 2 else max(12, -(-(n * hw - room) // (n - 1)))
+
+
+def their_hand(seat, hw=104, room=520):
+    """Face-down, the seat's own card back, with the count beside it. mock.js re-solves the overlap."""
+    n = BOARD[seat]["hand"]
+    cards = "".join(f'<span class="h">{back(seat, "Face-down card")}</span>' for _ in range(n))
+    return (f'<span class="rhand" style="--hw:{hw}px;--ov:{solved(n, hw, room)}px" data-pop="theirhand" '
+            f'data-seat="{seat}" role="button" tabindex="0" title="{e(SEATS[seat]["name"])}\'s hand (hidden)">{cards}'
             f'<span class="rhand__n">Hand <b>{n}</b></span></span>')
 
 
-def seatbar(side):
-    mid = their_hand() if side == THEM else ""
-    return (f'<div class="seatbar">{who(side)}{initiative(side)}{mid}'
-            f'<span class="state">{pips(side)}{piles(side)}</span></div>')
-
-
-def hpbar(side):
-    s = SEATS[side]
-    remain = s["base_hp"] - s["base_dmg"]
-    wound = round(100 * s["base_dmg"] / s["base_hp"])
-    crit = " hpbar--critical" if remain <= 8 else ""
-    return (f'<span class="hpbar{crit}" style="--wound:{wound}%"><span class="hpbar__fill"></span>'
-            f'<b><span>Base</span><s>{remain}<i> / {s["base_hp"]}</i></s></b></span>')
-
-
-def lbcard(kind, side):
-    cid, name = SEATS[side][kind]
-    return f'<span class="lbcard">{art(cid, name)}</span>'
-
-
-def tabs(side):
-    """Fortified / Arrested live on the LEADER side of the base. Nothing is fortified or arrested in
-    this state, so the row renders as nothing — but it exists, and the geometry allows for it."""
-    return '<span class="tabs"></span>'
-
-
-def centre(side):
-    """Bases face each other across the table edge, leaders outboard. The health bar takes the
-    midline side of the base; the tabs take the leader side."""
-    if side == THEM:
-        parts = (lbcard("leader", THEM), tabs(THEM), lbcard("base", THEM), hpbar(THEM))
-    else:
-        parts = (hpbar(ME), lbcard("base", ME), tabs(ME), lbcard("leader", ME))
-    return '<div class="lb">' + "".join(parts) + "</div>"
-
-
-def row(side):
-    return (f'<div class="row">{field(BOARD[side]["space"])}{centre(side)}'
-            f'{field(BOARD[side]["ground"])}</div>')
-
-
-HAND_ROOM = 880   # px left of the action buttons, measured off the 1600-wide board
-
-
-def hand(cards, hw=132, room=HAND_ROOM):
-    """Overlap is solved, not fixed: each card after the first slides left by however much it takes
-    to fit `room`, and never less than 12px. Cards overlap RIGHTWARD, so every card's left edge —
-    its cost pip and the start of its title — stays visible under the one in front of it."""
-    n = len(cards)
-    ov = 12 if n < 2 else max(12, -(-(n * hw - room) // (n - 1)))
-    return (f'<div class="hand" style="--hw:{hw}px;--ov:{ov}px">'
-            + "".join(f'<span class="h is-playable">{sq(c, "Hand card")}</span>' for c in cards)
+def hand(hw=132, room=800):
+    """Your hand. Overlap is SOLVED from the track (mock.js), never less than 12px; cards overlap
+    rightward so every card's cost pip and title start stay visible."""
+    n = len(HAND)
+    return (f'<div class="hand" style="--hw:{hw}px;--ov:{solved(n, hw, room)}px">'
+            + "".join(f'<span class="h is-playable" data-card="{c}">{sq(c, "Hand card")}</span>' for c in HAND)
             + "</div>")
 
 
-def stream():
+def actions(mode, cls="band__more"):
+    """Initiative + Pass; Plan + Blast only with 3+ seats (the counters do not exist in 1v1)."""
+    plan = mode != "2p"
+    out = ('<button class="swu2-btn ch" type="button" data-act="takeinit" title="Take the initiative (I)">Initiative</button>'
+           '<button class="swu2-btn swu2-btn--primary ch" type="button" data-act="pass" title="Pass (Space)">Pass</button>')
+    if plan:
+        out += ('<button class="swu2-btn swu2-btn--chip ch" type="button" title="Plan counter: draw 1, then put 1 on the bottom">Plan</button>'
+                '<button class="swu2-btn swu2-btn--chip ch" type="button" title="Blast counter: 1 damage to each enemy base">Blast</button>')
+    return f'<span class="{cls}{" has-plan" if plan else ""}" aria-label="Actions">{out}</span>'
+
+
+def band_me(mode, hw=132):
+    """YOUR seat band (owner, v13):
+        [ You  Resources  Credits                                              ]
+        [ Name  Initiative     │ ──── hand ──── │ Initiative   Pass ]
+        [ Purge  Discard  Deck │ ──── hand ──── │ Plan        Blast ]   (Plan / Blast: 3+ seats)"""
+    return (f'<div class="band band--me"><span class="band__line"><span class="band__ind who__k">You</span>{pips(ME)}</span>'
+            f'{who(ME)}{piles(ME)}{hand(hw)}{actions(mode)}</div>')
+
+
+def band_opp(seat, hw=104):
+    """An opponent's band, YOURS MIRRORED top to bottom: piles and hand against their edge, then name
+    and initiative, then "Opponent", Resources and Credits on the line facing the table. Their actions
+    column is empty (the HUD's slot in 2P)."""
+    return (f'<div class="band band--them"><span class="band__line"><span class="band__ind who__k">Opponent</span>{pips(seat)}</span>'
+            f'{who(seat)}{piles(seat)}{their_hand(seat, hw)}</div>')
+
+
+def band_compact(seat, hw=48):
+    """ONE line, for a 4P quadrant and for phones: name + initiative │ hand │ piles │ meters. Your
+    compact band has no hand: yours gets its own row (desktop 4P) or your phone band."""
+    mid = "" if seat == ME else their_hand(seat, hw)
+    ind = "You" if seat == ME else "Opponent"
+    return (f'<div class="band band--compact band--c-{"me" if seat == ME else "them"}">'
+            f'<span class="band__ind who__k">{ind}</span>{who(seat)}{mid}{piles(seat)}'
+            f'<span class="band__meters">{pips(seat)}</span></div>')
+
+
+def band_phone_me(mode):
+    """Your phone band: you + meters, name, the hand across the full width, then Purge / Discard /
+    Deck beside the actions."""
+    return (f'<div class="band band--pme"><span class="band__ind who__k">You</span>{who(ME)}'
+            f'<span class="band__meters">{pips(ME)}</span>{hand(hw=64, room=260)}{piles(ME)}'
+            f'{actions(mode, "band__more band__more--row")}</div>')
+
+
+# ── LEADERS AND BASES ──────────────────────────────────────────────────────────────────────────────
+
+ASPECT_FILL = {"Vigilance": "#3b7dd8", "Command": "#2e9e4f", "Aggression": "#c0392b", "Cunning": "#e2b13c", "": "#c9ced6"}
+
+
+def hpbar(seat):
+    """The live board's base health bar, as shipped (swuBaseHealthBar): 12px, the REMAINING share of
+    printed HP in the base's aspect colour; no text — the damage is the disc on the base."""
+    s = SEATS[seat]
+    remain = s["base_hp"] - s["base_dmg"]
+    pct = round(100 * remain / s["base_hp"], 2)
+    col = ASPECT_FILL.get(s["base_aspect"], ASPECT_FILL[""])
+    return (f'<span class="hb" style="--hb-c:{col}" title="Base HP {remain} of {s["base_hp"]}">'
+            f'<span class="hb__rim"></span><span class="hb__plane"><span class="hb__fill" style="width:{pct}%"></span></span></span>')
+
+
+def lbcard(cid, name, dmg=0):
+    d = f'<span class="dmg dmg--base">{dmg}</span>' if dmg else ""
+    return f'<span class="lbcard" data-card="{cid}" data-land="1" title="{e(name)}">{art(cid, name)}{d}</span>'
+
+
+def leader_cards(seat, n):
+    return "".join(lbcard(c, nm) for c, nm in SEATS[seat]["leaders"][:n])
+
+
+def base_block(seat, bar_below):
+    """The base with its bar on the MIDLINE side: below an opponent's base above the centre line,
+    above yours below it. The Fortified / Arrested tab row sits on the far side (empty here)."""
+    s = SEATS[seat]
+    card = lbcard(s["base"][0], s["base"][1], s["base_dmg"])
+    inner = (card + hpbar(seat)) if bar_below else (hpbar(seat) + card)
+    return f'<span class="lbbase">{inner}<span class="ftabs"></span></span>'
+
+
+def centre_col(seat, n, top):
+    """2P-style centre column: theirs leaders → base → bar; yours bar → base → leaders."""
+    if top:
+        body = leader_cards(seat, n) + base_block(seat, True)
+    else:
+        body = base_block(seat, False) + leader_cards(seat, n)
+    return f'<div class="lb{" lb--twin" if n > 1 else ""}">{body}</div>'
+
+
+def lbrow(seat, order, top, n=2):
+    """A Twin Suns leader/base ROW: leader · leader · base, base on the inside corner; or yours in 3P,
+    leader · BASE · leader, base in the middle under the seam."""
+    leads = SEATS[seat]["leaders"][:n]
+    parts = []
+    li = 0
+    for k in order:
+        if k == "B":
+            parts.append(base_block(seat, top))
+        else:
+            c, nm = leads[li]
+            li += 1
+            parts.append(lbcard(c, nm))
+    return f'<div class="lbrow lbrow--{"top" if top else "bot"}">{"".join(parts)}</div>'
+
+
+def arenas(seat, ground_first, cw):
+    """Space and ground side by side. Opponents and 4P boards: GROUND inside (toward the seam)."""
+    a = [field(seat, "space", cw), field(seat, "ground", cw)]
+    if ground_first:
+        a.reverse()
+    return f'<div class="arenas">{"".join(a)}</div>'
+
+
+# ── HALVES (2P, and the Home-tiles views) ──────────────────────────────────────────────────────────
+
+def far_half(seat, mode, cw=140, extra_cls="", attrs=""):
+    n = nlead(mode)
+    return (f'<div class="far{extra_cls}" data-area="{seat}"{attrs}>{mat(seat)}{band_opp(seat)}'
+            f'<div class="row">{field(seat, "space", cw)}{centre_col(seat, n, True)}{field(seat, "ground", cw)}</div></div>')
+
+
+def near_half(mode, cw=140):
+    n = nlead(mode)
+    return (f'<div class="near" data-area="{ME}">{mat(ME)}'
+            f'<div class="row">{field(ME, "space", cw)}{centre_col(ME, n, False)}{field(ME, "ground", cw)}</div>'
+            f'{band_me(mode)}</div>')
+
+
+# ── HOME TILES (multiplayer, player option) ────────────────────────────────────────────────────────
+
+def tile(seat, phone=False):
+    """One opponent, compact: name + initiative + Zoom in; leaders and base; hand, piles, meters; and
+    the two arenas as rows of small cards (desktop) or as counts (phone, as today)."""
+    s = SEATS[seat]
+    b = BOARD[seat]
+    minis = leader_cards(seat, 2) + base_block(seat, True)
+    if phone:
+        arenas_ = (f'<span class="tile__counts"><span>Ground <b>{len(b["ground"])}</b></span>'
+                   f'<span>Space <b>{len(b["space"])}</b></span></span>')
+    else:
+        arenas_ = f'<div class="tile__arenas">{field(seat, "space", 58)}{field(seat, "ground", 58)}</div>'
+    return (f'<section class="tile" data-area="{seat}">{mat(seat)}'
+            f'<header class="tile__head">{who(seat)}'
+            f'<button class="swu2-btn swu2-btn--chip ch tile__zoom" type="button" data-act="zoom" data-seat="{seat}">'
+            f'{SVG_ZOOM}<span>Zoom in</span></button></header>'
+            f'<div class="tile__lb">{minis}</div>'
+            f'<div class="tile__zones">{their_hand(seat, 30 if phone else 40)}{piles(seat)}'
+            f'<span class="band__meters">{pips(seat)}</span></div>{arenas_}</section>')
+
+
+def home_back():
+    return (f'<button class="swu2-btn swu2-btn--chip ch zoomback" type="button" data-act="home">'
+            f'{SVG_BACK}<span>Home</span></button>')
+
+
+# ── OVERLAYS: HUD, toast, flyout, tray ─────────────────────────────────────────────────────────────
+
+LAST_PLAYED = ("ASH_155", "Grogu", THEM)
+
+TRAY_STREAM = [
+    ("sys", "Round <em>1</em> — Action Phase"),
+    ("act", ME, "plays <em>Marrok&rsquo;s Fiend Fighter</em> with <em>Hidden Agenda</em>"),
+    ("act", THEM, "attacks <em>Marrok&rsquo;s Fiend Fighter</em> with <em>T-6 Shuttle 1974</em>"),
+    ("act", ME, "creates <em>7 Battle Droid</em> tokens"),
+    ("act", THEM, "plays <em>Grogu</em> and attaches <em>Yoda&rsquo;s Lightsaber</em>"),
+    ("chat", ME, "gl hf"),
+    ("act", ME, "attacks <em>Data Vault</em> with <em>Marrok&rsquo;s Fiend Fighter</em> for 7"),
+    ("sys", "<em>Grogu</em> gains a Shield"),
+    ("sys", "ninintcg passes the action"),
+]
+# What the Simulate buttons (and the page load) feed in, in turn, from the mock's opponents in turn.
+SIM_PLAYS = [("JTL_175", "System Shock"), ("SOR_150", "Heroic Sacrifice"), ("ASH_155", "Grogu"), ("SOR_092", "Overwhelming Barrage")]
+SIM_CHATS = ["good luck", "nice play", "that Grogu is a problem", "gg"]
+
+
+def tray_stream():
     out = []
-    for item in STREAM:
+    for item in TRAY_STREAM:
         if item[0] == "sys":
             out.append(f'<p class="sys">{item[1]}</p>')
         else:
-            out.append(f'<p><b class="{item[0]}">{e(item[1])}</b> {item[2]}</p>')
+            s = SEATS[item[1]]
+            if item[0] == "act":
+                out.append(f'<p><b class="{s["cls"]}">{e(s["name"])}</b> {item[2]}</p>')
+            else:
+                out.append(f'<p class="say"><b class="{s["cls"]}">{e(s["name"])}</b><span>{e(item[2])}</span></p>')
     return "".join(out)
 
 
-def sidebar():
-    return (f'<aside class="side pa-glass">'
-            f'<div class="side__top"><span class="turn">'
-            f'<span class="turn__r"><span>Round</span><b>{ROUND}</b></span>'
+def hud(bar=False, fmt=""):
+    """Round and phase; Undo + its menu; the gear; the chat button with its unread `.count` badge.
+    2P desktop: a panel in the top-right corner, in the room their band leaves. Multiplayer desktop
+    and every phone: a BAR across the top, because a half-width band cannot give up the corner."""
+    cls = "hud hud--bar" if bar else "hud swu2-panel ch gl"
+    mode = f'<span class="hud__fmt">{e(fmt)}</span>' if (bar and fmt) else ""
+    return (f'<div class="{cls}">{mode}'
+            f'<span class="hud__turn"><span class="hud__r">Round <b>{ROUND}</b></span>'
             f'<span class="turn__p">{e(PHASE)} phase</span></span>'
-            f'<button class="btn act act--sm" type="button">Undo</button></div>'
-            f'<span class="lbl">Game log &amp; chat</span>'
-            f'<div class="log">{stream()}</div>'
-            f'<div class="chatbar"><input placeholder="Message&hellip;" aria-label="Message">'
-            f'<button class="btn act act--sm" type="button">Send</button></div></aside>')
+            f'<span class="hud__btns">'
+            f'<span class="undo"><button class="swu2-btn swu2-btn--chip ch" type="button" data-act="undo">Undo</button>'
+            f'<button class="swu2-btn swu2-btn--chip ch hud__icon" type="button" data-act="undomenu" '
+            f'aria-label="More undo options" aria-haspopup="menu">{SVG_CARET}</button></span>'
+            f'<button class="swu2-btn swu2-btn--chip ch hud__icon" type="button" data-act="settings" aria-label="Settings" '
+            f'aria-haspopup="dialog">{SVG_GEAR}</button>'
+            f'<span class="chatwrap"><button class="swu2-btn swu2-btn--chip ch hud__icon chatbtn" type="button" data-act="tray" '
+            f'aria-label="Game log and chat" aria-expanded="false">{SVG_CHAT}</button>'
+            f'<span class="count badge" aria-hidden="true" hidden>0</span></span></span></div>')
 
 
-def acts():
-    return ('<div class="acts"><button class="btn act" type="button">Keep initiative</button>'
-            '<button class="btn act act--go" type="button">Pass</button></div>')
+def toast():
+    """An incoming chat line while the tray is shut. TEMPORARY: ~4s, a drain bar counts it down,
+    hovering pauses it, clicking opens the tray. mock.js fills and fires it."""
+    return ('<div class="toast swu2-panel ch gl" role="status" aria-live="polite" data-act="tray">'
+            '<span class="toast__k">New message</span><span class="toast__m"></span><span class="timer"></span></div>')
 
 
-BOARDS = "/TCGEngine/Assets/Boards/SWUSim"      # the `background` cosmetic
-MATS   = "/TCGEngine/Assets/Playmats/SWUSim"    # the `playmat` cosmetic, per seat, default none
+def flyout():
+    """An opponent's play, shown whole for ~2.5s beside THAT opponent's board, then gone."""
+    return ('<div class="flyout" aria-hidden="true"><span class="flyout__k"><b></b> played<span class="timer"></span></span>'
+            '<span class="flyout__card"><img alt="" decoding="async"></span></div>')
 
 
-def board(background="default", mat_me=None, mat_them=None):
-    """`background` is the viewer's own cosmetic; the two playmats are PER SEAT, so a board can show
-    two different mats at once. Default cosmetics = the default background and no mats at all."""
-    bg = f' style="--board-art:url(&quot;{BOARDS}/{background}.webp&quot;)"'
-    m = lambda a: (f'<span class="mat" style="--mat:url(&quot;{MATS}/{a}.webp&quot;)"></span>'
-                   if a else "")
-    return (f'<div class="board"{bg}>'
-            f'<div class="far">{m(mat_them)}{seatbar(THEM)}{row(THEM)}</div>'
-            f'<div class="edge"></div>'
-            f'<div class="near">{m(mat_me)}{row(ME)}{seatbar(ME)}</div>'
-            f'<div class="handrow">{hand(BOARD[ME]["hand"])}{acts()}</div>'
-            f'{sidebar()}</div>')
+def tray(phone=False):
+    cid, name, seat = LAST_PLAYED
+    dock = ("" if phone else
+            f'<button class="swu2-btn swu2-btn--chip ch" type="button" data-act="dock" title="Dock it as a column beside the board">'
+            f'{SVG_DOCK}<span>Dock</span></button>')
+    return (f'<aside class="tray swu2-panel ch gl" aria-label="Game log and chat">'
+            f'<div class="panel__head"><h3 class="panel__title">Game log &amp; chat</h3>{dock}'
+            f'<button class="swu2-btn swu2-btn--chip ch hud__icon" type="button" data-act="closetray" aria-label="Close">{SVG_CLOSE}</button></div>'
+            f'<div class="tabs" role="tablist" aria-label="Show">'
+            f'<button class="swu2-tab ch" type="button" role="tab" data-filter="all" aria-selected="true">All</button>'
+            f'<button class="swu2-tab ch" type="button" role="tab" data-filter="chat" aria-selected="false" tabindex="-1">Chat</button>'
+            f'<button class="swu2-tab ch" type="button" role="tab" data-filter="log" aria-selected="false" tabindex="-1">Log</button></div>'
+            f'<div class="lastp" data-card="{cid}"><span class="lastp__img">{sq(cid, name)}</span>'
+            f'<span class="lastp__t"><span class="lbl">Last played</span><b>{e(name)}</b>'
+            f'<span class="lastp__by">by <i class="{SEATS[seat]["cls"]}">{e(SEATS[seat]["name"])}</i></span></span></div>'
+            f'<div class="log tray__log" data-filter="all">{tray_stream()}</div>'
+            f'<form class="chatbar"><span class="inwrap ch"><input class="input" placeholder="Message&hellip;" aria-label="Message" autocomplete="off"></span>'
+            f'<button class="swu2-btn swu2-btn--chip ch" type="submit">Send</button></form></aside>')
 
 
+# ── DESKTOP COMPOSERS ──────────────────────────────────────────────────────────────────────────────
 
-CHANGES = [
-    ("kept", "Kept", "Leaders and bases <em>centred</em>; the base <em>health bar</em>; "
-                     "<em>resource pips</em>; player <em>names off to the side</em>; initiative as a "
-                     "<em>chamfered chip</em>; <em>action buttons bottom right</em>; full card art "
-                     "for units in play."),
-    ("", "Square slots", "Card backs in <em>Assets/CardBacks/SWUSim/</em> are square (400&times;400) "
-                         "and player-chosen, so every slot that can hold a face-down card is square "
-                         "or the back distorts: the hand, the deck, and the discard beside it. Their "
-                         "hand is now that same square slot holding the real back. Units in play are "
-                         "never face down, so they keep the whole portrait card."),
-    ("", "Shipped counters", "The black stat bar is gone. Power reads from the red chip at the "
-                             "bottom-left, HP from the blue chip at the bottom-right, damage from the "
-                             "centred disc: the three counters the board already uses, where players "
-                             "already look, with the <em>+N</em> modifier under each number."),
-    ("", "Subcards below", "Attachments band out <em>under</em> the unit, as they do on the live "
-                           "board, and the power and HP chips belong to the bottom of the whole group "
-                           "rather than to the card. Shield stays a marker on the art, because it is a "
-                           "state and not a card."),
-    ("", "Bar above base", "The health bar moved to the <em>midline side</em> of the base on both "
-                           "halves, which leaves the leader side free for the Fortified and Arrested "
-                           "tabs. Nothing is fortified here, so that row renders as nothing; the "
-                           "space is reserved, not advertised."),
-    ("", "Credits", "A gold pip row under the resources: same pip, different metal, so the two "
-                    "economies are one shape you glance at rather than two widgets you decode. Gold "
-                    "is now spent on exactly three things: initiative, the primary action, and "
-                    "credits."),
-    ("", "Pile cascade", "Deck and discard read <em>label, image, count badge</em>, stacked, under "
-                         "the resources and above the actions. The right edge of the board is one "
-                         "column: resources, credits, piles, actions."),
+def desk_2p():
+    return (f'<div class="far-near">{far_half(THEM, "2p")}<div class="edge"></div>{near_half("2p")}</div>')
+
+
+def desk_3p_table():
+    """Twin Suns 3P, option B: [P2][P3] across the top, your board across the bottom.
+        [ P2 space | P2 ground ][ P3 ground | P3 space ]
+        [ P2 leaders ·    BASE ][ BASE    · P3 leaders ]
+        ─────────────────────── centre line ─────────────────────
+        [ leader          YOUR BASE          leader ]
+        [ your SPACE        |        your GROUND    ]
+        [ your band, full width                     ]"""
+    cw = 104
+    q2 = (f'<div class="q q--top q--tl" data-area="{THEM}">{mat(THEM)}{band_opp(THEM, 64)}'
+          f'{arenas(THEM, False, cw)}{lbrow(THEM, "LLB", True)}</div>')
+    q3 = (f'<div class="q q--top q--tr" data-area="{P3}">{mat(P3)}{band_opp(P3, 64)}'
+          f'{arenas(P3, True, cw)}{lbrow(P3, "BLL", True)}</div>')
+    me = (f'<div class="q q--me q--wide" data-area="{ME}">{mat(ME)}{lbrow(ME, "LBL", False)}'
+          f'{arenas(ME, False, cw)}{band_me("3p")}</div>')
+    return f'<div class="tbl tbl--3p">{q2}{q3}<div class="edge"></div>{me}</div>'
+
+
+def desk_4p_table():
+    """Twin Suns 4P, clockwise from you (spec): [P2][P3] / [you][P4]. Ground inside, space outside,
+    bases on the inside corners. Each board has a one-line band in its quadrant; YOUR hand and actions
+    get the full-width row along the bottom — half a quadrant is too narrow for a hand."""
+    cw = 76
+    q2 = (f'<div class="q q--top q--tl" data-area="{THEM}">{mat(THEM)}{band_compact(THEM)}'
+          f'{arenas(THEM, False, cw)}{lbrow(THEM, "LLB", True)}</div>')
+    q3 = (f'<div class="q q--top q--tr" data-area="{P3}">{mat(P3)}{band_compact(P3)}'
+          f'{arenas(P3, True, cw)}{lbrow(P3, "BLL", True)}</div>')
+    q1 = (f'<div class="q q--bot q--bl" data-area="{ME}">{mat(ME)}{lbrow(ME, "LLB", False)}'
+          f'{arenas(ME, False, cw)}{band_compact(ME)}</div>')
+    q4 = (f'<div class="q q--bot q--br" data-area="{P4}">{mat(P4)}{lbrow(P4, "BLL", False)}'
+          f'{arenas(P4, True, cw)}{band_compact(P4)}</div>')
+    handrow = f'<div class="handrow4">{hand()}{actions("4p", "band__more")}</div>'
+    return f'<div class="tbl tbl--4p">{q2}{q3}<div class="edge"></div>{q1}{q4}{handrow}</div>'
+
+
+def desk_home(mode, opps):
+    """HOME TILES (the player's "Home Panels Layout"): the opponents as tiles across the top, your
+    board below. Zoom in on a tile swaps the strip for that opponent's full half — a 1v1 matchup."""
+    tiles = "".join(tile(o) for o in opps)
+    zooms = "".join(far_half(o, mode, 124, " zoomv", f' data-zoom="{o}" hidden') for o in opps)
+    return (f'<div class="homev far-near"><div class="homev__top"><div class="strip strip--{len(opps)}">{tiles}</div>'
+            f'{zooms}{home_back()}</div><div class="edge"></div>{near_half(mode, 124)}</div>')
+
+
+# ── PHONE COMPOSERS ────────────────────────────────────────────────────────────────────────────────
+
+def pq(seat, mode, top):
+    """A phone board: theirs band → arenas → leaders/base; yours leaders/base → arenas → your band."""
+    n = nlead(mode)
+    if top:
+        order = "L" * n + "B"
+        body = band_compact(seat, 28) + arenas(seat, False, 52) + lbrow(seat, order, True, n)
+    else:
+        order = "B" + "L" * n
+        body = lbrow(ME, order, False, n) + arenas(ME, False, 52) + band_phone_me(mode)
+    return f'<div class="pq pq--{"top" if top else "me"}" data-area="{seat}">{mat(seat)}{body}</div>'
+
+
+def phone_table(mode, opps):
+    return (f'<div class="tbl ptbl">{"".join(pq(o, mode, True) for o in opps)}'
+            f'<div class="edge"></div>{pq(ME, mode, False)}</div>')
+
+
+def phone_home(mode, opps):
+    tiles = "".join(tile(o, phone=True) for o in opps)
+    zooms = "".join(pq(o, mode, True).replace('class="pq pq--top"', f'class="pq pq--top zoomv" data-zoom="{o}" hidden', 1)
+                    for o in opps)
+    return (f'<div class="homev phome"><div class="homev__top"><div class="pstrip">{tiles}</div>{zooms}{home_back()}</div>'
+            f'<div class="edge"></div>{pq(ME, mode, False)}</div>')
+
+
+# ── THE MOCK WRAPPER ───────────────────────────────────────────────────────────────────────────────
+
+def simbar(m):
+    opp = SEATS[m["opps"][0]]["name"] if len(m["opps"]) == 1 else "An opponent"
+    home = ""
+    if m["mode"] != "2p":
+        on = m["device"] == "phone"     # phones start on Home tiles, as today
+        k = m["key"]
+        home = (f'<span class="simbar__home"><span class="lbl">Home tiles</span><span class="seg">'
+                f'<input class="seg__in u-vh" type="radio" name="home-{k}" id="home-{k}-on" value="on" data-home="on"{" checked" if on else ""}>'
+                f'<label class="seg__opt ch" for="home-{k}-on">On</label>'
+                f'<input class="seg__in u-vh" type="radio" name="home-{k}" id="home-{k}-off" value="off" data-home="off"{"" if on else " checked"}>'
+                f'<label class="seg__opt ch" for="home-{k}-off">Off</label></span></span>')
+    # Whose turn it is, for the demo: the glowing pointer follows it (owner, v16).
+    seats = [ME] + m["opps"]
+    short = lambda k: "You" if k == ME else SEATS[k]["name"].replace("Arenabot ", "")
+    turn = "".join(
+        f'<input class="seg__in u-vh" type="radio" name="turn-{m["key"]}" id="turn-{m["key"]}-{k}" data-turn="{k}"{" checked" if k == ME else ""}>'
+        f'<label class="seg__opt ch" for="turn-{m["key"]}-{k}">{e(short(k))}</label>' for k in seats)
+    turnbar = f'<span class="simbar__turn"><span class="lbl">Turn</span><span class="seg">{turn}</span></span>'
+    return (f'<div class="simbar"><span class="lbl">Simulate</span>'
+            f'<button class="swu2-btn swu2-btn--chip ch" type="button" data-sim="play">{e(opp)} plays a card</button>'
+            f'<button class="swu2-btn swu2-btn--chip ch" type="button" data-sim="chat">{e(opp)} sends a chat</button>'
+            f'{home}{turnbar}</div>')
+
+
+def mock(m):
+    phone = m["device"] == "phone"
+    mode, opps = m["mode"], m["opps"]
+    bg = f' style="--board-art:url(&quot;{BOARDS}/jtl-starfield{"-mobile" if phone else ""}.webp&quot;)"'
+    if mode == "2p":
+        views = phone_table(mode, opps) if phone else desk_2p()
+    elif phone:
+        views = phone_table(mode, opps) + phone_home(mode, opps)
+    else:
+        views = (desk_3p_table() if mode == "3p" else desk_4p_table()) + desk_home(mode, opps)
+    home_cls = " is-home" if (phone and mode != "2p") else ""
+    cls = f'board board--tray board--{mode} board--{"phone" if phone else "desk"}{" board--mp" if mode != "2p" else ""}{home_cls}'
+    if phone:
+        inner = f'{hud(True)}<div class="ph-scroll">{views}</div>{toast()}{flyout()}{tray(True)}'
+    else:
+        inner = f'{views}{hud(mode != "2p", m["fmt"])}{toast()}{flyout()}{tray()}'
+    return (f'<div class="mockwrap" id="{m["key"]}" data-mode="{mode}" data-device="{m["device"]}" '
+            f'data-opps="{",".join(opps)}">{simbar(m)}'
+            f'<div class="{cls}"{bg}>{inner}</div></div>')
+
+
+def mock_data():
+    def seat(k):
+        s = SEATS[k]
+        h = BOARD[k]["hand"]
+        return dict(name=s["name"], cls=s["cls"], color=ASPECT_FILL.get(s["base_aspect"], ASPECT_FILL[""]), deck=s["deck"], discard=s["discard_list"], purged=s["purged"], resources=s["resources"],
+                    res_total=s["res_total"], res_avail=s["res_avail"], credits=s["credits"],
+                    hand=h if isinstance(h, int) else len(h), cardback=s["cardback"])
+    return json.dumps(dict(img=IMG, sq=SQ, backs=BACKS, credit="LAW_T01", seats={k: seat(k) for k in SEATS},
+                           plays=SIM_PLAYS, chats=SIM_CHATS))
+
+
+NOTES = [
+    ("kept", "Kept", "The v11 board, unchanged where it already worked: the seat bands, the top-right "
+                     "panel, the tray, the temporary flyout and toast, the popups, the homepage look."),
+    ("", "2P Premier", "No <em>Plan</em> / <em>Blast</em>: those counters only exist with three or more "
+                       "seats. Your actions are Initiative and Pass."),
+    ("", "3P", "Twin Suns, the owner-approved seating: both opponents across the top, clockwise, your board "
+               "across the whole bottom. Opponents&rsquo; <em>ground</em> faces the middle; yours keeps "
+               "space left, ground right. Two leaders per board; your base sits under the seam."),
+    ("", "4P", "The 2 &times; 2 table, clockwise from you (you bottom-left, Arenabot Gamma bottom-right). "
+               "Every board has a one-line band in its quadrant. <em>Your hand and actions get the "
+               "full-width bottom row</em>: a quadrant is too narrow for a hand of eight."),
+    ("", "Top bar", "In 3P / 4P the round, phase and menu buttons sit in a bar across the top instead of "
+                    "the corner panel: a half-width band cannot give up the corner (the top-right "
+                    "opponent&rsquo;s hand was left about 40px). The bar names the format on its left."),
+    ("", "Initiative", "With three or four boards only the holder shows the <em>Initiative</em> chip; a "
+                       "&ldquo;No initiative&rdquo; chip on every other board was noise. 2P desktop keeps both."),
+    ("", "Home tiles", "Every 3P / 4P mock has the live toggle (above the board, and in Settings as "
+                       "&ldquo;Home Panels Layout&rdquo;). On: opponents become tiles, your board sits "
+                       "below; <em>Zoom in</em> opens a 1v1 matchup, <em>Home</em> goes back. Phones "
+                       "start on Home tiles, as they do today."),
+    ("", "Mobile", "A 390 &times; 844 phone: the panel becomes the top bar, the tray and popups become "
+                   "sheets, the bands go one line per opponent, and your band stacks name, hand and "
+                   "actions. The page scrolls where the table is taller than the screen."),
+    ("", "Your band", "v13: &ldquo;You&rdquo;, Resources and Credits along the top; your name and the "
+                      "initiative chip under them, with <em>Purge &middot; Discard &middot; Deck</em> below "
+                      "that; the hand to their right across both lines; Initiative / Pass, then Plan / "
+                      "Blast, at the end. Opponents&rsquo; bands are the mirror image. An empty pile keeps "
+                      "its slot."),
+    ("", "Turn pointer", "v16: a glowing triangle on the centre-line side of the active player&rsquo;s base, "
+                         "in that base&rsquo;s colour, pointing at it. The <em>Turn</em> switch above each mock "
+                         "moves it; your <em>Pass</em> hands the turn on clockwise. While it is not your turn "
+                         "your Initiative and Pass dim."),
+    ("", "Demo values", "The extra seats (Arenabot Beta, Arenabot Gamma), the second leaders, resource "
+                        "cards and Credits are demonstration values; the 2P board is the "
+                        "<em>MobileLayout_FullBoard</em> fixture."),
 ]
 
 
 def main():
-    changes = "".join(f'<li class="{c}"><b>{t}</b><span>{body}</span></li>' for c, t, body in CHANGES)
-
+    notes = "".join(f'<li class="{c}"><b>{t}</b><span>{body}</span></li>' for c, t, body in NOTES)
+    nav = "".join(f'<button class="swu2-tab ch" type="button" role="tab" data-show="{m["key"]}" '
+                  f'aria-selected="{"true" if i == 0 else "false"}">{e(m["label"])}</button>'
+                  for i, m in enumerate(MOCKS))
+    mocks = "".join(mock(m) for m in MOCKS)
     doc = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Table &mdash; SWUSim gameboard</title>
-<!-- ⚠ MOCKUP, NOT SHIPPED UI. Generated by build.py — edit that, not this file.
-     Concept 8 of ../gameboard-8/, reworked against the owner's notes. Same game state as that
-     sheet: SWUSim/Tests/Visual/MobileLayout_FullBoard.md, the fixture behind the reference
-     screenshot. The visual world is the shipped Petranaki system, unchanged.
-     The empty .home-header below is load-bearing — swusim-menu-2.css scopes the page ground, the
-     milled-steel mesh and every --pane token to `body:has(.home-header)`. -->
+<title>The Table &mdash; SWUSim gameboard live mocks</title>
+<!-- ⚠ MOCKUP, NOT SHIPPED UI. Generated by build.py — edit that, not this file. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/TCGEngine/SharedUI/css/tokens.css">
 <link rel="stylesheet" href="/TCGEngine/SharedUI/css/components.css">
+<!-- The theme tokens, in the homepage's order: --btn-transform / --btn-tracking for the buttons. -->
+<link rel="stylesheet" href="/TCGEngine/SharedUI/Themes/petranaki-hud.tokens.css">
 <link rel="stylesheet" href="/TCGEngine/SharedUI/Sites/SWUSim/css/swusim-menu-2.css">
 <link rel="stylesheet" href="/TCGEngine/SharedUI/Sites/SWUSim/css/petranaki-glass.css">
 <link rel="stylesheet" href="./depth.css">
+<script>window.MOCK = {mock_data()};</script>
+<script src="./mock.js" defer></script>
 </head>
 <body>
 <div class="home-header"></div>
 <div class="page">
   <header class="masthead">
-    <h1>The Table</h1>
-    <p>Concept&nbsp;8, fourth pass. It renders the same board as before (Vader and Amnesty Housing
-    against Luke and Data Vault, seven Battle Droids, Grogu on five damage), so it sits directly
-    against the eight-concept sheet and against the live board with nothing else changed.</p>
-    <p><b>The Z-axis recession is gone.</b> Concept&nbsp;8 originally tipped the opponent's half
-    away, smaller and dimmer, so depth carried ownership. Both halves are now the same board at the
-    same scale under the same light, and ownership rests on position across the lit table edge plus
-    the two labelled seat rails. No seat tint has been added back &mdash; say the word if you want
-    the cool/warm pair from the concept sheet instead.</p>
-    <ul class="changes">{changes}</ul>
+    <h1>The Table &mdash; live mocks</h1>
+    <p>Six live boards: desktop and mobile, for 2P Premier, 3P and 4P. Everything is clickable: decks,
+    discards, resource rows, hands, any card, the top-right panel, the tray. The <em>Simulate</em>
+    buttons fire an opponent&rsquo;s play and a chat message; on load the board plays one of each.</p>
+    <ul class="changes">{notes}</ul>
   </header>
-  <p class="caption"><b>Every square on this board is a <code>concat/</code> rendering</b> &mdash; the
-  card with its rules box removed, 450&times;450, which is what the live board already uses for units
-  in play. Because those are square, the printed power and HP gems land at fixed bottom corners on
-  every card, so the live counters sit <em>on</em> them rather than beside them. Leaders and bases
-  stay whole, because they are landscape. Units run at 124px, hand cards at 132px. The centre column is the only fixed width; both fields take everything
-  else, which is what lets seven Battle Droids sit in two clean rows instead of clipping.
-  <b>Credit counts are demonstration values</b>: Credits are not in this fixture, and the gold row
-  has to be shown holding something.</p>
-  {board()}
-  <p class="caption"><b>The same board under a different set of cosmetics.</b> SWUSim has three
-  cosmetic slots and this design had only accounted for two. Below: the <em>Death Star</em>
-  background instead of the default, and a <em>playmat</em> on each half &mdash; Home One for you,
-  SOR key art for Drixx. Playmats are per seat, default to none, and the viewer can switch them off
-  entirely, so every one of these four combinations has to read.</p>
-  {board("death-star", mat_me="home-one", mat_them="sor-key-art")}
+  <nav class="mocknav"><div class="tabs" role="tablist" aria-label="Mock">{nav}</div></nav>
+  {mocks}
 </div>
 </body>
 </html>
