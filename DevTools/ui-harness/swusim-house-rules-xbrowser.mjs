@@ -148,7 +148,11 @@ for (const [engine, driver] of Object.entries(ENGINES)) {
     for (const p of pages) await openPanel(p);
     let v = await view(host);
     ok(engine, 'public: the House Rules panel is shown', v.shown);
-    ok(engine, 'public: four rules listed', Object.keys(v.rows).length === 4, Object.keys(v.rows).join(','));
+    ok(engine, 'public: five rules listed', Object.keys(v.rows).length === 5, Object.keys(v.rows).join(','));
+    // Protected Leader (2026-12-14): an on/off row — a checkbox, no number box — and nothing scrolls sideways with a 5th row.
+    ok(engine, 'public: Protected Leader is an on/off row', !!v.rows.protectedLeader && v.rows.protectedLeader.value === null
+      && !v.rows.protectedLeader.disabled, JSON.stringify(v.rows.protectedLeader));
+    ok(engine, 'public: no horizontal scroll with five rules', !v.hScroll);
     ok(engine, 'public: everyone starts ready', v.notReady === 0, v.notReady);
     ok(engine, 'public: Extra Base HP shows its default 10', v.rows.extraBaseHp && v.rows.extraBaseHp.value === '10');
 

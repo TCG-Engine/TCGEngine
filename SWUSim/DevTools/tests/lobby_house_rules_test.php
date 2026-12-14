@@ -47,13 +47,20 @@ function row($lobby, $defs, $viewer, $id) {
 $defs = SWUHouseRuleDefs();
 
 // ── Definitions ─────────────────────────────────────────────────────────────────────────────────
-check(array_column($defs, 'id') === ['extraBaseHp', 'takeCredit', 'takeRestore', 'planScry'], 'four rules in display order');
+check(array_column($defs, 'id') === ['extraBaseHp', 'takeCredit', 'takeRestore', 'planScry', 'protectedLeader'], 'five rules in display order');
 $byId = array_column($defs, null, 'id');
 check($byId['extraBaseHp']['value'] === ['default' => 10, 'min' => 0, 'max' => 30, 'step' => 5], 'Extra Base HP: default 10, 0-30 step 5');
 check($byId['takeCredit']['value'] === null, 'Take Credit has no value');
 check($byId['takeRestore']['value']['default'] === 1, 'Take Restore defaults to 1');
 check($byId['planScry']['value']['default'] === 2, 'Plan Scry defaults to 2');
 check($byId['takeCredit']['group'] === 'fourthAction' && $byId['takeRestore']['group'] === 'fourthAction', 'credit + restore share the fourthAction group');
+check($byId['protectedLeader']['value'] === null && $byId['protectedLeader']['group'] === null, 'Protected Leader: on/off, no exclusive group');
+// Protected Leader votes like any on/off rule: a private room's host switches it on alone, alongside another rule.
+$l = mkLobby(2, true);
+LobbyHouseRulesSetVote($l, $defs, 1, 'protectedLeader', true);
+LobbyHouseRulesSetVote($l, $defs, 1, 'takeCredit', true);
+check(LobbyHouseRulesActive($l, $defs) === ['takeCredit' => true, 'protectedLeader' => true],
+      'Protected Leader activates with another rule (no group conflict)');
 
 // ── Threshold: strict majority of HUMANS ────────────────────────────────────────────────────────
 check(LobbyHouseRulesNeeded(mkLobby(1)) === 1, '1 human needs 1');

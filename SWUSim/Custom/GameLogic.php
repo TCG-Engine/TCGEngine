@@ -20408,6 +20408,22 @@ function SWULeaderDeployThresholdMet(int $player, $leader): bool {
     }
 }
 
+// Twin Suns house rule "Protected Leader" (spec 2026-12-14-twinsuns-protected-leader-design.md) — the deploy half. The
+// deployed leader unit (or, for a pilot deploy, the Vehicle it attached to — $mzID either way) gets a Shield token, plus an
+// Experience token if it ALREADY had Sentinel. The Sentinel itself is not given here: SWUProtectedLeaderSentinel grants it
+// live to every leader unit, which is also why "already had" is judged with that grant switched off. A Shielded leader's
+// own keyword Shield rides the entry bag as usual, so it ends with two. Every deploy pays out (Trench / Bail redeploys too).
+// Caller has $playerID = $player.
+function SWUProtectedLeaderTokens(int $player, string $mzID): void {
+    if (!function_exists('SWUHouseRule') || SWUHouseRule('protectedLeader') === null) return;
+    $obj = GetZoneObject($mzID);
+    if (SWUObjGone($obj)) return;
+    $GLOBALS['gSWUProtectedLeaderIgnore'] = true;
+    try { $hadSentinel = HasKeyword_Sentinel($obj); } finally { $GLOBALS['gSWUProtectedLeaderIgnore'] = false; }
+    DoGiveShieldToken($player, $mzID);
+    if ($hadSentinel) DoGiveExperienceToken($player, $mzID);
+}
+
 function SWUDeployLeader(int $player, string $mode = 'Unit', string $hostMz = '', int $leaderIndex = 0, bool $isAction = true): void {
     global $playerID;
     $savedPID = $playerID;
@@ -20568,7 +20584,14 @@ function SWUDeployLeader(int $player, string $mode = 'Unit', string $hostMz = ''
         // _SWUFinalizeUpgradeAttach expects $playerID = $player (already set above)
         // and handles the Subcard append, WhenPlayedAsUpgrade / OnAttached triggers,
         // and SWUAfterAction.
+        $plHostUID = SWUObjUID(GetZoneObject($hostMz), 0);
         _SWUFinalizeUpgradeAttach($player, $cardID, '', $hostMz, 0, true, true);
+        // House rule "Protected Leader": the attached unit gets the tokens. Judged AFTER the attach (synchronous here — the
+        // deploy is free), so a pilot that grants Sentinel (JTL_003 Lando) makes it Experience. Re-found by UID: the attach's
+        // own triggers may already have moved indices.
+        $playerID = $player;
+        $plHostMz = $plHostUID > 0 ? SWUFindMzByUID($plHostUID) : null;
+        if ($plHostMz !== null) SWUProtectedLeaderTokens($player, $plHostMz);
 
         $playerID = $savedPID;
         return;
@@ -20590,6 +20613,8 @@ function SWUDeployLeader(int $player, string $mode = 'Unit', string $hostMz = ''
     $leader->DeployedUniqueID = $uid;
 
     $newCardMzID = $newCard->GetMzID();
+    // House rule "Protected Leader": the leader enters with its tokens, before its entry triggers are collected.
+    SWUProtectedLeaderTokens($player, $newCardMzID);
     // A leader deploy is not "playing a card": its When Deployed (WhenPlayed) entry trigger still
     // fires, but reactive "when you play a card" observers (FFF/Bossk/Cunning) must not. ($isPlay=false)
     $triggered = CollectEntryTriggers($player, $cardID, $newCardMzID, $deployArena, false);
