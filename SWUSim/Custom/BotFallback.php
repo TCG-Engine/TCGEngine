@@ -475,6 +475,22 @@ function _SWUBotSpentTradeOn(array $att, array $W): bool {
     return SWUBotFeatureOn('spenttrade') && intval($W['archetypeRank'] ?? -1) === 2 && intval($W['racingRank'] ?? -1) === 2 && _SWUBotSpentCheap($att);
 }
 
+// Feature 'kylohp' (p80, P-63, game 14176): damage on an ENEMY unit SKY_003 Kylo Ren swings for its remaining HP is not chip — it STAYS, and
+// takes that much off every swing it has left. The human's lone Rampart (1/5 + Kylo's Lightsaber + Mastery) hit the Sidious bot for 8, 8, 9,
+// 9 while Arvel Skeen / 0-0-0 hit the base, priced as chip x damage. A hit that leaves it standing (bounce / die) now also earns
+// W[base] x the damage x the swings it still makes (the clock it has on my base, 1-3). Paired with defendPower: with Kylo's Lightsaber it
+// strikes back for its HP, so the hit usually costs the attacker — that trade is now weighed instead of read as a free chip.
+function _SWUBotKyloSwingCut(array $att, array $def, array $W): float {
+    if (!SWUBotFeatureOn('kylohp') || empty($def['obj']) || !_SWUBotKyloHpSwings($def['obj'])) return 0.0;
+    if (intval($def['shields']) > 0 && empty($att['saboteur'])) return 0.0;   // the hit only pops a Shield
+    $dmg = min(max(0, intval($att['attackPower'])), max(0, intval($def['remaining'])));
+    if ($dmg <= 0) return 0.0;
+    $clock = SWUBotClock(intval($def['controller']), intval($att['controller']));
+    $swings = ($clock >= SWU_BOT_NO_CLOCK) ? 1 : max(1, min(3, $clock));
+    _SWUBotFired('kylohp', intval($att['controller']));
+    return floatval($W['base']) * $dmg * $swings;
+}
+
 // SWUBotTargetValue against a unit, before the leader draw.
 function _SWUBotUnitTargetValue(array $att, array $def, array $W): float {
     $lossF = _SWUBotLossFactor($att);
@@ -515,10 +531,11 @@ function _SWUBotUnitTargetValue(array $att, array $def, array $W): float {
                 return (_SWUBotShieldTrader($att) ? _SWUBotShieldPopValue(intval($att['controller']), $def, $W, true) : $W['chip'])
                        - 0.05 * $att['attackPower'] + (SWUBotFeatureOn('popkill') ? _SWUBotPopKillCredit($att, $def, $W) : 0.0);
             $dmg = min($att['attackPower'], $def['remaining']);
-            return $W['chip'] * $dmg - ($def['grit'] ? $W['grit'] * $dmg : 0.0);   // guide: don't feed Grit
+            return $W['chip'] * $dmg - ($def['grit'] ? $W['grit'] * $dmg : 0.0)   // guide: don't feed Grit
+                   + _SWUBotKyloSwingCut($att, $def, $W);
         default: // 'die'
             // A popper that dies still takes the Shield with it ('popkill').
-            return -$lossF * $W['loss'] * SWUBotUnitValue($att)
+            return -$lossF * $W['loss'] * SWUBotUnitValue($att) + _SWUBotKyloSwingCut($att, $def, $W)
                    + (SWUBotFeatureOn('popkill') && $def['shields'] > 0 && !$att['saboteur'] ? _SWUBotPopKillCredit($att, $def, $W) : 0.0)
                    + _SWUBotWdAttackPayoff($att, $def, false, $W)
                    - _SWUBotObserverTax($att, $W);

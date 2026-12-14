@@ -23,7 +23,12 @@ function _SWUBotLvGangKillCredit(array $att, array $def, array $W): ?float {
     $seat = intval($att['controller'] ?? 0);
     if ($seat <= 0 || !in_array(intval($def['controller'] ?? 0), array_map('intval', SWUBotOpponents($seat)), true)) return null;
     if (function_exists('SeatCountForGame') && SeatCountForGame() > 2) return null;
-    if (!_SWUBotLvOpponentCannotReply($seat)) return null;
+    // 'kylohp' (p80, owner 2026-12-14, P-63): a unit SKY_003 Kylo Ren swings for its remaining HP is worth the reply risk — it is usually
+    // exhausted from its swing, and left standing it hits for 8+ every round (Rampart 8, 8, 9, 9 while the bot raced). So the joint kill
+    // is credited even while the opponent can still act between the two attacks.
+    $kyloTarget = SWUBotFeatureOn('kylohp') && !empty($def['obj']) && _SWUBotKyloHpSwings($def['obj']);
+    if (!$kyloTarget && !_SWUBotLvOpponentCannotReply($seat)) return null;
+    if ($kyloTarget && !_SWUBotLvOpponentCannotReply($seat)) _SWUBotFired('kylohp', $seat);
     $out = SWUBotCombatOutcome($att, $def);
     if ($out !== 'die' && $out !== 'bounce') return null;
     if (intval($def['shields']) > 0 && empty($att['saboteur'])) return null;
