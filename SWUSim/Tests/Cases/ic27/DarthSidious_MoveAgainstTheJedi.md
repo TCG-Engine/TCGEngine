@@ -146,3 +146,124 @@ P1BASEDMG:2
 P1GROUNDARENAUNIT:1:CARDID:SOR_046
 P1GROUNDARENAUNIT:1:DAMAGE:0
 P2GROUNDARENAUNIT:0:DAMAGE:3
+
+---
+
+# FFA_OwnRestore_FarSeatEnemy_Triggers
+#// P-68 repro (game 14266, 4 seats): enemy units sit ONLY on far seats (P3/P4). His own Restore 3 must still
+#// deal 3 to an enemy unit there.
+
+## GIVEN
+CommonSetup: bbk/bbk/{myBaseDamage:5}
+SkipPreGame: true
+WithSeatOrder: 1234
+WithLiveSeats: 1234
+WithP3Base: SOR_021:0
+WithP4Base: SOR_021:0
+WithInitiativePlayer: 1
+WithInitiativeClaimed: true
+WithActivePlayer: 1
+WithP1GroundArena: IC27_026:1:0
+WithP3GroundArena: SOR_046:1:0
+WithP4GroundArena: SOR_046:1:0
+
+## WHEN
+- P1>AttackGroundArena:0:p2Base-0
+
+## EXPECT
+SEATCOUNT:4
+P1BASEDMG:2
+P1HASDECISION
+
+---
+
+# FFA_OwnRestore_ReactionResolvesBeforeCombatDamage
+#// P-68 (game 14266, 4 seats): his own Restore is a BEGIN-ATTACK trigger, so "deal that much damage to an enemy unit"
+#// is chosen and dealt BEFORE combat damage. It used to queue behind SWUCombatDamage: the defender died first and
+#// the player was then asked to aim the 3 with a pool that still listed the corpse. Sidious (5 power) attacks P4's
+#// SOR_128 (3/1): the prompt must be pending while the defender is STILL ALIVE and still a legal target.
+#// Answering with P3's SOR_193 puts the 3 there; combat then kills the defender.
+
+## GIVEN
+CommonSetup: bbk/bbk/{myBaseDamage:5}
+SkipPreGame: true
+WithSeatOrder: 1234
+WithLiveSeats: 1234
+WithP3Base: SOR_021:0
+WithP4Base: SOR_021:0
+WithInitiativePlayer: 1
+WithInitiativeClaimed: true
+WithActivePlayer: 1
+WithP1GroundArena: IC27_026:1:0
+WithP3SpaceArena: SOR_193:1:0
+WithP3SpaceArena: JTL_069:1:0
+WithP4GroundArena: SOR_128:1:0
+
+## WHEN
+- P1>AttackGroundArena:0:p4GroundArena-0
+
+## EXPECT
+SEATCOUNT:4
+P1BASEDMG:2
+P4GROUNDARENACOUNT:1
+P1DECISIONTOOLTIP:Deal_3_damage_to_an_enemy_unit
+P1SELECTABLEEXACT:p4GroundArena-0&p3SpaceArena-0&p3SpaceArena-1
+
+---
+
+# FFA_OwnRestore_AnswerThenCombatResolves
+#// Same board, continued: the 3 lands on the chosen far-seat unit, THEN combat damage kills the defender.
+
+## GIVEN
+CommonSetup: bbk/bbk/{myBaseDamage:5}
+SkipPreGame: true
+WithSeatOrder: 1234
+WithLiveSeats: 1234
+WithP3Base: SOR_021:0
+WithP4Base: SOR_021:0
+WithInitiativePlayer: 1
+WithInitiativeClaimed: true
+WithActivePlayer: 1
+WithP1GroundArena: IC27_026:1:0
+WithP3SpaceArena: SOR_193:1:0
+WithP3SpaceArena: JTL_069:1:0
+WithP4GroundArena: SOR_128:1:0
+
+## WHEN
+- P1>AttackGroundArena:0:p4GroundArena-0
+- P1>AnswerDecision:p3SpaceArena-0
+
+## EXPECT
+P3SPACEARENAUNIT:0:CARDID:SOR_193
+P3SPACEARENAUNIT:0:DAMAGE:3
+P4GROUNDARENACOUNT:0
+P1NODECISION
+
+---
+
+# FFA_OwnRestore_TheReactionMayFinishTheDefenderBeforeCombat
+#// Because the 3 is dealt first it can KILL the defender outright: aimed at SOR_128 (1 HP), the defender dies to the
+#// reaction and Sidious takes no counter-damage.
+
+## GIVEN
+CommonSetup: bbk/bbk/{myBaseDamage:5}
+SkipPreGame: true
+WithSeatOrder: 1234
+WithLiveSeats: 1234
+WithP3Base: SOR_021:0
+WithP4Base: SOR_021:0
+WithInitiativePlayer: 1
+WithInitiativeClaimed: true
+WithActivePlayer: 1
+WithP1GroundArena: IC27_026:1:0
+WithP3SpaceArena: SOR_193:1:0
+WithP4GroundArena: SOR_128:1:0
+
+## WHEN
+- P1>AttackGroundArena:0:p4GroundArena-0
+- P1>AnswerDecision:p4GroundArena-0
+
+## EXPECT
+P4GROUNDARENACOUNT:0
+P1GROUNDARENAUNIT:0:DAMAGE:0
+P1NODECISION
