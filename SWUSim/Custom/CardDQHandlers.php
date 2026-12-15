@@ -16,6 +16,7 @@ $whenDefeatedAbilities = [];
 $onAttackAbilities = [];
 $onDefenseAbilities = [];
 $onAttackEndAbilities = [];
+$onDefenseEndAbilities = [];   // "When Defense Ends" (SKY_257 Osha) — collected for the DEFENDER in CollectCombatStep3Triggers
 $onAttachedAbilities = [];
 
 // ── Batch 4.3: shield / heal triggers ───────────────────────────────────────

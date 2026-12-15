@@ -975,7 +975,23 @@ function _SWUControlsAnotherResistance(int $player, int $selfUid): bool {
     return false;
 }
 
+// Twin Suns house rule "Protected Leader" (spec 2026-12-14-twinsuns-protected-leader-design.md): while the rule is on,
+// EVERY leader unit has Sentinel — a deployed leader, and a Vehicle a leader pilot is attached to (IsLeaderUnit: "Attached
+// unit is a leader unit"). LIVE, not stamped at deploy, so it leaves with the pilot. It is granted here, below
+// HasKeyword_Sentinel's suppression check, so "loses all abilities" / "loses Sentinel" / "can't gain" all still win.
+// $gSWUProtectedLeaderIgnore lets SWUProtectedLeaderTokens ask "did it ALREADY have Sentinel" without this grant.
+// ⚠ HOT PATH (every Sentinel lookup, bots included): GetSWUVar json-decodes the whole var blob, so a substring test on the
+// raw blob screens out every game without the rule first. Off rules write nothing, so absent = off.
+function SWUProtectedLeaderSentinel($obj): bool {
+    global $gDecisionQueueVariables, $gSWUProtectedLeaderIgnore;
+    if (!empty($gSWUProtectedLeaderIgnore)) return false;
+    if (strpos((string)$gDecisionQueueVariables, 'HR_PROTECTEDLEADER') === false) return false;
+    if (!function_exists('SWUHouseRule') || SWUHouseRule('protectedLeader') === null) return false;
+    return is_object($obj) && empty($obj->removed) && IsLeaderUnit($obj);
+}
+
 function HasConditionalKeyword_Sentinel($obj) {
+    if (SWUProtectedLeaderSentinel($obj)) return true;   // Twin Suns house rule "Protected Leader"
     // Generic granters (ASH_008 Moff Gideon / JTL_047 Yularen / JTL_053 The Ghost) — see
     // _SWUGenericKeywordGrants: each card's keyword SET lives there as data.
     if (_SWUGenericKeywordGrants($obj, 'SENTINEL')) return true;
@@ -988,6 +1004,7 @@ function HasConditionalKeyword_Sentinel($obj) {
     if (_SWUUnitHasActiveUpgrade($obj, 'TWI_071')) return true;   // Unshakeable Will — "Attached unit gains Sentinel."
     if (_SWUUnitHasActiveUpgrade($obj, 'TS26_22')) return true;   // The Darksaber — same
     if (_SWUUnitHasActiveUpgrade($obj, 'JTL_058')) return true;   // Academy Graduate (pilot) — same
+    if (_SWUUnitHasActiveUpgrade($obj, 'JTL_003')) return true;   // Lando Calrissian (leader deployed as a pilot) — same (Petranaki P-52)
     if (_SWUUnitHasActiveUpgrade($obj, 'ASH_198')) return true;   // Nowhere to Hide — same
     if (_SWUUnitHasActiveUpgrade($obj, 'SEC_071') && intval($obj->Status ?? 1) === 0) return true;   // only while the host is EXHAUSTED
     if (_SWUUnitHasActiveUpgrade($obj, 'ASH_066') && SWUObjectTitle($obj) === 'Luke Skywalker') return true;   // Luke's Jedi Lightsaber — only on Luke

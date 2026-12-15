@@ -131,6 +131,16 @@ function _SWUBotComparableGamestateHashOf(string $text) {
             : json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
+    // The per-game TELEMETRY line. The generator appends it as the LAST line of the gamestate, after every schema block
+    // (zzGameCodeGenerator.php: `$gTelemetry`), so no block name above can mask it. It is a statistics accumulator — never game state —
+    // and the bot's own LOOKAHEAD bumps it on every step (it simulates plays; SWUTelemetryBumpCard/Turn are not rolled back). Left in the hash,
+    // every step looked like a state change, so an action the engine rejects was never excluded and the bot re-chose it until the step cap
+    // (IC27 baseline v2, 2026-12-11: Lando Blue Naboo vs Ahsoka Nabat Village, tb003 — ~400 identical decisions, a 10 MB gamestate).
+    // Found as the LAST non-empty line (the layout ends at MatchReplayCommands; RandomCounter and then telemetry are hard-coded after it, so no
+    // block index points at it). DevTools/tdd-regression/test_swusim_noop_hash_telemetry.php fails if the generator ever moves it.
+    $tail = array_key_last(array_filter($lines, fn($l) => $l !== ''));
+    if ($tail !== null && ($lines[$tail] === '-' || strncmp(strval($lines[$tail]), '{"cards":', 9) === 0)) $lines[$tail] = 'TELEMETRY';
+
     return hash('sha256', implode("\n", $lines));
 }
 

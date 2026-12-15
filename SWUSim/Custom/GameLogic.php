@@ -1559,6 +1559,7 @@ $turnEffectRegistry = [
     'JTL_177' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Stay on Target: base damage → draw'],            // granted hit-trigger this attack
     'JTL_193' => ['kind' => 'MARKER', 'duration' => SWU_DUR_PHASE, 'label' => 'Damage to it prevented this attack'],           // I Have You Now — survives the mid-combat SWU_DUR_ATTACK sweep so it still covers a survivor-observer redirect (Tarfful/Jabba) that resolves after attack damage; explicitly cleared at the action boundary in SWUAfterAction (phase-expiry is only a fallback)
     'TWI_096' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Combat damage to it prevented this attack'],    // Aayla Secura (Coordinate)
+    'TS26_59' => ['kind' => 'MARKER', 'duration' => SWU_DUR_ATTACK, 'label' => 'Combat damage to it prevented this attack'],    // Brothers — unregistered, SWUExpireTurnEffects never dropped it: the prevention lasted forever (bug report 2026-12-10)
     // ── Stat debuffs (-power/-hp, this phase). params = power_hp (amounts to subtract).
     'SOR_054' => ['kind' => 'STAT_DEBUFF', 'label' => '-{0}/-{1}'], // Jedi Lightsaber (granted on-attack)
     'JTL_035' => ['kind' => 'STAT_DEBUFF', 'label' => '-{0}/-{1}'], // Tam Ryvora (granted on-attack arena debuff)
@@ -1757,9 +1758,18 @@ function SWUApplyPhaseBuff(string $mzID, int $power, int $hp, string $source = '
 // bonus that SWUCombatDamage adds to attack power and REMOVES (mirrors Raid). So the unit's
 // ObjectCurrentPower is unchanged before/after; only the dealt damage is boosted. The cards
 // are all +N/+0, so power-only. Cleared in RegroupPhaseStart too, in case an attack fizzles.
+// ⚠ BONUSES STACK, so this must NOT go through AddTurnEffect: that refuses an effect string the unit already carries, and two "+2/+0
+// for this attack" sources on one attacker are the same string — the second +2 vanished (bug report P-67, game 14218: Rey's Action AND
+// deployed Luke's own discard, 6 damage instead of 8, no Overwhelm spill). The consumers (CombatLogic's attack-power sum, the in-flight
+// power read at GameLogic ~1085) already sum EVERY matching entry and clear them all, so only the add had to change.
 function SWUAddAttackPowerBonus(string $mzID, int $power): void {
     if ($power <= 0) return;
-    AddTurnEffect($mzID, "SWU_ATK_POWER_{$power}");
+    $obj = &GetZoneObject($mzID);
+    if ($obj === null) return;
+    if (!isset($obj->TurnEffects) || !is_array($obj->TurnEffects)) $obj->TurnEffects = [];
+    $effectID = "SWU_ATK_POWER_{$power}";
+    array_push($obj->TurnEffects, $effectID);   // duplicates ARE the point
+    if (function_exists('SWULogTurnEffect')) SWULogTurnEffect($obj, $effectID);   // game log: same line AddTurnEffect writes
 }
 
 // ── Uniqueness rule (CR 8.19.1.b / 29.3) ────────────────────────────────────
@@ -8663,6 +8673,7 @@ function _SWURegroupStartRest(): void {
         SWUClearGlobalEffectsByPrefix($p, 'SWU_BASEDMG_AMT_');        // SOR_013 Cassian "≥3 base damage this phase" amount
         // SOR_115 Kallus / SOR_013 Cassian once-per-round now reset via SWUResetAllNumUses (NumUses).
         SWUClearGlobalEffectsByPrefix($p, 'SWU_EVENT_PLAYED_ROUND');  // SOR_089 Relentless "first event each round"
+        SWUClearGlobalEffectsByPrefix($p, 'SWU_SKY115_BLANK_');       // SKY_115 Rose Tico: an unused "next event" flag does not outlive the round
         SWUClearGlobalEffectsByPrefix($p, 'SWU_CARDS_PLAYED');        // clear ALL (multiple plays stack)
         SWUClearGlobalEffectsByPrefix($p, 'SWU_UNITS_PLAYED_ROUND');  // HMW_145 Shyyyo's 1st/2nd/3rd ladder
         SWUClearGlobalEffectsByPrefix($p, 'SWU_DISCARDED_HAND');      // LAW_179 "cards discarded from hand this phase"
@@ -11687,6 +11698,18 @@ function OnDefenseTrigger($player, $cardID, $mzID): void {
         SetSWUVar('SWU_PENDING_DEF_REACTION', '1');
     }
 }
+// "When Defense Ends" — see _SWUCollectDefenseEndTriggers (CombatLogic.php). $mzID is 'U<uid>' (the defender's UniqueID); it is
+// resolved NOW, in the controller's frame, to the unit's current mzID — or '' when the defender died in that combat.
+function OnDefenseEndTrigger($player, $cardID, $mzID): void {
+    global $onDefenseEndAbilities, $playerID;
+    $playerID = intval($player);
+    $mz = '';
+    if (preg_match('/^U(\d+)$/', (string)$mzID, $m)) $mz = SWUFindMzByUID(intval($m[1])) ?? '';
+    SWULogSetSource(intval($player), (string)$cardID);
+    $key = $cardID . ':0';
+    if (isset($onDefenseEndAbilities[$key])) SWULogNoEffectRun(intval($player), (string)$cardID, fn() => $onDefenseEndAbilities[$key]($player, $mz));
+}
+
 function OnAttackEndTrigger($player, $cardID, $mzID): void {
     global $onAttackEndAbilities;
     _SWURecordDamageSource(intval($player), $mzID); // TWI_016 — the attacker is the source for its On Attack End damage
@@ -11697,8 +11720,14 @@ function OnAttackEndTrigger($player, $cardID, $mzID): void {
 
 // SOR_036 Gideon Hask reaction: give an Experience token to a friendly unit ($player = Gideon's
 // controller). Mandatory; 1 friendly auto-resolves.
+// ⚠ "a FRIENDLY unit" is TEAM-WIDE (owner ruling 2026-09-26: a Team Suns teammate's unit is friendly), so the pool is
+// side 'friendly' — GiveTokenUpgrade's default 'my' is self-only and silently dropped the teammate. Identical to 'my'
+// outside a team game. Shared by SOR_036 Gideon, SEC_051 Bo-Katan and SKY_097 Trudgen (same text).
 function GideonExpReaction($player): void {
-    GiveTokenUpgrade($player, '', ['token'=>'EXPERIENCE','prompt'=>'Give_an_Experience_token_to_a_friendly_unit']);
+    SWUOfferUnitTarget($player, '', [
+        'continuation' => 'GIVE_EXPERIENCE', 'amount' => 1, 'side' => 'friendly', 'block' => 1,
+        'prompt' => 'Give_an_Experience_token_to_a_friendly_unit', 'question' => 'Give_an_Experience_token_to_a_friendly_unit',
+    ]);
 }
 
 // SOR_002 Iden Versio (deployed leader unit) reaction: "Heal 1 damage from your base." Mandatory,
@@ -12535,8 +12564,10 @@ function DispatchTrigger($player, $triggerType, $cardID, $mzID, $extra = []): vo
         // prevention is offered at the combat commit (_SWUOfferCombatPreventions, CombatLogic.php).
         case 'OnDefense':    OnDefenseTrigger($player, $cardID, $mzID);   break;
         case 'OnAttackEnd':  OnAttackEndTrigger($player, $cardID, $mzID); break;
+        case 'OnDefenseEnd': OnDefenseEndTrigger($player, $cardID, $mzID); break;   // SKY_257 Osha — the defender's twin of OnAttackEnd
         case 'SOR_036':    GideonExpReaction($player);    break;
         case 'SEC_051':    GideonExpReaction($player);    break;   // Bo-Katan — same "Exp to a friendly" reaction
+        case 'SKY_097':    GideonExpReaction($player);    break;   // Trudgen — same "Exp to a friendly" reaction
         case 'SOR_002':     IdenHealReaction($player);     break;
         case 'SOR_105':    KrellDrawReaction($player);    SWUCollectThrawnReuse($player, $cardID, $mzID, $cardID);    break; // General Krell — granted "When Defeated: you may draw a card" (JTL_002 Thrawn reuse fix, see comment above)
         case 'SOR_015': BobaLeftPlayReaction($player); break;
@@ -13812,6 +13843,12 @@ function SWUCollectLeavePlayReactions(array $leftCards, bool $defeated): void {
             $bokatans = _SWUSimulObserverCount($opp, 'SEC_051', $leftCards);
             for ($i = 0; $i < $bokatans; $i++) {
                 AddTrigger($opp, 'SEC_051', 'SEC_051', '');
+            }
+            // SKY_097 Trudgen (controlled by $opp): "When an enemy unit is defeated: give an Experience token to a
+            // friendly unit." Same shape as Gideon / Bo-Katan, same batch supplement.
+            $trudgens = _SWUSimulObserverCount($opp, 'SKY_097', $leftCards);
+            for ($i = 0; $i < $trudgens; $i++) {
+                AddTrigger($opp, 'SKY_097', 'SKY_097', '');
             }
             // LOF_130 HK-47 (controlled by $opp): "When an enemy unit is defeated: deal 1 damage to its
             // controller's base." $controller is the defeated unit's controller (the enemy from HK-47's view).
@@ -18073,6 +18110,7 @@ function SWUGetUpgradeValidTargets(int $player, string $cardID, $upgradeObj = nu
         case 'HMW_127': // Chewbacca's Bowcaster
         case 'SKY_167': // The Skywalker Lightsaber
         case 'SKY_053': // Kylo Ren's Lightsaber (Watch Your Fingers)
+        case 'SKY_219': // Leia's Lightsaber (Finish My Journey)
         case 'SKY_250': // Kylo Ren's Helmet (Reforged)
             // "Attach to a non-Vehicle unit." No "friendly" qualifier → any non-Vehicle unit, friendly OR
             // enemy, is a legal host (CR 2.e — a player may play an upgrade onto an enemy unit; if it grants
@@ -19193,6 +19231,12 @@ function ActivateCard($player, $mzID, $ignoreCost, $discount = 0, $prepaid = 0, 
             && $evCount('SOR_089') > 0) {
             $eventBlanked = true;
             AddGameLogEntry('ABILITY', GameLogCardRef($cardID) . " loses all abilities (Relentless)");
+        }
+        // SKY_115 Rose Tico (enemy armed this round): "The next event played by each opponent this round loses all
+        // abilities." Consumes the armed flag whether or not Relentless already blanked this event.
+        if (function_exists('_SWUSky115ConsumeForEvent') && _SWUSky115ConsumeForEvent(intval($player))) {
+            if (!$eventBlanked) AddGameLogEntry('ABILITY', GameLogCardRef($cardID) . " loses all abilities (Rose Tico)");
+            $eventBlanked = true;
         }
         AddGlobalEffects(intval($player), 'SWU_EVENT_PLAYED_ROUND');
         if ($hasAltCost && !$eventBlanked) {
@@ -20373,6 +20417,22 @@ function SWULeaderDeployThresholdMet(int $player, $leader): bool {
     }
 }
 
+// Twin Suns house rule "Protected Leader" (spec 2026-12-14-twinsuns-protected-leader-design.md) — the deploy half. The
+// deployed leader unit (or, for a pilot deploy, the Vehicle it attached to — $mzID either way) gets a Shield token, plus an
+// Experience token if it ALREADY had Sentinel. The Sentinel itself is not given here: SWUProtectedLeaderSentinel grants it
+// live to every leader unit, which is also why "already had" is judged with that grant switched off. A Shielded leader's
+// own keyword Shield rides the entry bag as usual, so it ends with two. Every deploy pays out (Trench / Bail redeploys too).
+// Caller has $playerID = $player.
+function SWUProtectedLeaderTokens(int $player, string $mzID): void {
+    if (!function_exists('SWUHouseRule') || SWUHouseRule('protectedLeader') === null) return;
+    $obj = GetZoneObject($mzID);
+    if (SWUObjGone($obj)) return;
+    $GLOBALS['gSWUProtectedLeaderIgnore'] = true;
+    try { $hadSentinel = HasKeyword_Sentinel($obj); } finally { $GLOBALS['gSWUProtectedLeaderIgnore'] = false; }
+    DoGiveShieldToken($player, $mzID);
+    if ($hadSentinel) DoGiveExperienceToken($player, $mzID);
+}
+
 function SWUDeployLeader(int $player, string $mode = 'Unit', string $hostMz = '', int $leaderIndex = 0, bool $isAction = true): void {
     global $playerID;
     $savedPID = $playerID;
@@ -20533,7 +20593,14 @@ function SWUDeployLeader(int $player, string $mode = 'Unit', string $hostMz = ''
         // _SWUFinalizeUpgradeAttach expects $playerID = $player (already set above)
         // and handles the Subcard append, WhenPlayedAsUpgrade / OnAttached triggers,
         // and SWUAfterAction.
+        $plHostUID = SWUObjUID(GetZoneObject($hostMz), 0);
         _SWUFinalizeUpgradeAttach($player, $cardID, '', $hostMz, 0, true, true);
+        // House rule "Protected Leader": the attached unit gets the tokens. Judged AFTER the attach (synchronous here — the
+        // deploy is free), so a pilot that grants Sentinel (JTL_003 Lando) makes it Experience. Re-found by UID: the attach's
+        // own triggers may already have moved indices.
+        $playerID = $player;
+        $plHostMz = $plHostUID > 0 ? SWUFindMzByUID($plHostUID) : null;
+        if ($plHostMz !== null) SWUProtectedLeaderTokens($player, $plHostMz);
 
         $playerID = $savedPID;
         return;
@@ -20555,6 +20622,8 @@ function SWUDeployLeader(int $player, string $mode = 'Unit', string $hostMz = ''
     $leader->DeployedUniqueID = $uid;
 
     $newCardMzID = $newCard->GetMzID();
+    // House rule "Protected Leader": the leader enters with its tokens, before its entry triggers are collected.
+    SWUProtectedLeaderTokens($player, $newCardMzID);
     // A leader deploy is not "playing a card": its When Deployed (WhenPlayed) entry trigger still
     // fires, but reactive "when you play a card" observers (FFF/Bossk/Cunning) must not. ($isPlay=false)
     $triggered = CollectEntryTriggers($player, $cardID, $newCardMzID, $deployArena, false);

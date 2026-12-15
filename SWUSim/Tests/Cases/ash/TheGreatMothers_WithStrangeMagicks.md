@@ -90,3 +90,44 @@ P1OnlyActions: true
 - P1>AnswerDecision:theirGroundArena-0
 ## EXPECT
 P2GROUNDARENACOUNT:0
+
+---
+
+# Support_SupportedAttackerDiesInTheTrade_StillDefeats
+#// Bug report P-61 (game 2612141933519170): "the Great Mothers' Support action isn't firing — it should still fire if a unit
+#// dies." Official ruling (ASH_101): "The Great Mothers do not need to survive the attack in order to resolve defeat units, so
+#// long as they dealt combat damage to those units"; the Rukh ruling says the same of "the supported unit", and CR 7.6.16.c
+#// makes firing on a dead attacker the default. The block sat BELOW CollectCombatHitTriggers' attacker-survival return.
+#// Mirrors Support_LendsAttackEndDefeatDamagedUnit, but the supported SOR_046 (3/7) carries 6 damage: SOR_063 (2/4) strikes
+#// back for 2 and kills it, while SOR_063 survives the 3 it took. The lent rider must still defeat SOR_063. (Live: Boba Fett
+#// attacked Pre Vizsla, dealt 5, took 6 and died; Pre Vizsla stayed.)
+## GIVEN
+CommonSetup: grk/grk/{myResources:7;handCardIds:ASH_101}
+WithP1GroundArena: SOR_046:1:6
+WithP2GroundArena: SOR_063:1:0
+P1OnlyActions: true
+## WHEN
+- P1>PlayHand:0
+- P1>AnswerDecision:myGroundArena-0
+- P1>AnswerDecision:EffectStack-1
+- P1>AnswerDecision:theirGroundArena-0
+## EXPECT
+P1GROUNDARENACOUNT:1
+P1GROUNDARENAUNIT:0:CARDID:ASH_101
+P2GROUNDARENACOUNT:0
+
+---
+
+# OwnAttack_GreatMothersDiesInTheTrade_StillDefeats
+#// The same rule on its OWN attack (the ruling's literal case). ASH_101 (6/7) with 5 damage attacks SOR_046 (3/7): it takes 3
+#// and dies, SOR_046 takes 6 and survives at 1 HP — and is then defeated by the When Attack Ends.
+## GIVEN
+CommonSetup: grk/grk/{}
+WithP1GroundArena: ASH_101:1:5
+WithP2GroundArena: SOR_046:1:0
+P1OnlyActions: true
+## WHEN
+- P1>AttackGroundArena:0:0
+## EXPECT
+P1GROUNDARENACOUNT:0
+P2GROUNDARENACOUNT:0

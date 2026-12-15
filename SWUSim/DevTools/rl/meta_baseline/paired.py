@@ -27,8 +27,8 @@ keep = set(style)
 won, lost = collections.Counter(), collections.Counter()
 awon, alost, agames = collections.Counter(), collections.Counter(), collections.Counter()
 n = changed = 0
-for k in set(A) & set(B):
-    d1, d2 = k
+for k in set(A) & set(B):                          # (deck1, deck2, seed): the same game on the same seed
+    d1, d2 = k[0], k[1]
     if d1 not in keep or d2 not in keep: continue
     n += 1
     for d in (d1, d2): agames[arch[d]] += 1

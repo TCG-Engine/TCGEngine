@@ -190,3 +190,50 @@ WithActivePlayer: 1
 - P2>Pass
 ## EXPECT
 TURNPLAYER:3
+
+---
+
+# P60_EliminatedMidRound_SurvivorTakesTheDeadSeatsTurnNext
+#// Bug report P-60 (Team Suns game 13994), NON-BUG — the house rule above, reached by the LIVE route. Every other section starts
+#// with the seat already dead (WithLiveSeats); in the game the seat died MID-ROUND, inside the turn just before its own.
+#// Round order 4 → 1 → 2 → 3. Blue seat 2 attacks Red seat 3's base and eliminates it. Seat 3's turn is next, so Red's survivor,
+#// seat 1, takes it — the reporter (seat 4) saw "the bot takes 2 turns in a row" (1, then 1 again as seat 3). Seat 4's turn comes
+#// right after (next section). ⚠ Not P1OnlyActions: that would make TURNPLAYER unobservable.
+
+## GIVEN
+CommonSetup4P: bbk/bbk/bbk/bbk
+SkipPreGame: true
+WithTeams: true
+WithActivePlayer: 2
+WithP3Base: SOR_019:24
+WithP2GroundArena: SOR_095:1:0
+
+## WHEN
+- P2>AttackGroundArena:0:P3B
+
+## EXPECT
+SEATLIVE:3:false
+TURNPLAYER:1
+PHASE:MAIN
+
+---
+
+# P60_EliminatedMidRound_ThenTheTableResumesAtSeatFour
+#// …and after seat 1 plays dead seat 3's turn, the table resumes after seat 3 — seat 4, the reporter — not after seat 1 (seat 2).
+
+## GIVEN
+CommonSetup4P: bbk/bbk/bbk/bbk
+SkipPreGame: true
+WithTeams: true
+WithActivePlayer: 2
+WithP3Base: SOR_019:24
+WithP2GroundArena: SOR_095:1:0
+
+## WHEN
+- P2>AttackGroundArena:0:P3B
+- P1>Pass
+
+## EXPECT
+SEATLIVE:3:false
+TURNPLAYER:4
+PHASE:MAIN

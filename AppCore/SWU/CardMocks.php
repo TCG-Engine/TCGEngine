@@ -267,6 +267,33 @@ When Played: You may inherit Jedi. If you do, defeat a non-leader unit.',
     'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/067.png',
     'imageUrlBack' => '',
   ),
+  'SKY_097' => 
+  array (
+    'title' => 'Trudgen',
+    'subtitle' => 'Trophy Collector',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 3,
+    'power' => 3,
+    'hp' => 4,
+    'aspect' => 
+    array (
+      0 => 'Command',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'First Order',
+    ),
+    'text' => 'When an enemy unit is defeated: Give an Experience token to a friendly unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/097.png',
+    'imageUrlBack' => '',
+  ),
   'SKY_098' => 
   array (
     'title' => 'General Hux',
@@ -294,6 +321,64 @@ While an opponent controls a ground unit, this unit can\'t attack bases.',
     'deployText' => '',
     'unique' => true,
     'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/098.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_103' => 
+  array (
+    'title' => 'Night Buzzard',
+    'subtitle' => 'Floating Dungeon',
+    'type' => 'Unit',
+    'arena' => 'Space',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 6,
+    'power' => 4,
+    'hp' => 8,
+    'aspect' => 
+    array (
+      0 => 'Command',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'First Order',
+      1 => 'Vehicle',
+      2 => 'Transport',
+    ),
+    'text' => 'Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)
+Overwhelm (When attacking an enemy unit, deal excess damage to the opponent\'s base.)',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/103.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_115' => 
+  array (
+    'title' => 'Rose Tico',
+    'subtitle' => 'I Saved You, Dummy',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Rare',
+    'set' => 'SKY',
+    'cost' => 5,
+    'power' => 4,
+    'hp' => 6,
+    'aspect' => 
+    array (
+      0 => 'Command',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Resistance',
+    ),
+    'text' => 'Bolster 2
+When Played/When Defeated: The next event played by each opponent this round loses all abilities.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/115.png',
     'imageUrlBack' => '',
   ),
   'SKY_139' => 
@@ -380,6 +465,37 @@ When Played: Choose one: Either deal 5 damage to an enemy unit or deal 2 damage 
     'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/154.png',
     'imageUrlBack' => '',
   ),
+  'SKY_162' => 
+  array (
+    'title' => 'Adi Gallia',
+    'subtitle' => 'Rise',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 5,
+    'power' => 3,
+    'hp' => 6,
+    'aspect' => 
+    array (
+      0 => 'Aggression',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+      1 => 'Jedi',
+      2 => 'Republic',
+    ),
+    'text' => 'Raid 3
+Overwhelm
+When Played: Give a friendly unit Raid 3 or Overwhelm for this phase.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/162.png',
+    'imageUrlBack' => '',
+  ),
   'SKY_165' => 
   array (
     'title' => 'Mace Windu',
@@ -438,6 +554,63 @@ When Played: You may inherit Jedi (purge a Jedi card from your discard pile). If
     'deployText' => '',
     'unique' => true,
     'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/167.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_194' => 
+  array (
+    'title' => 'Shu Mai',
+    'subtitle' => 'Commerce Guild Presidente',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Rare',
+    'set' => 'SKY',
+    'cost' => 2,
+    'power' => 2,
+    'hp' => 4,
+    'aspect' => 
+    array (
+      0 => 'Cunning',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'Separatist',
+      1 => 'Official',
+    ),
+    'text' => 'On Attack: You may inherit Separatist any number of times. For each card inherited this way, ready a resource.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/194.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_195' => 
+  array (
+    'title' => 'Admiral Ozzel',
+    'subtitle' => 'In The Hot Seat',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Uncommon',
+    'set' => 'SKY',
+    'cost' => 3,
+    'power' => 4,
+    'hp' => 3,
+    'aspect' => 
+    array (
+      0 => 'Cunning',
+      1 => 'Villainy',
+    ),
+    'trait' => 
+    array (
+      0 => 'Imperial',
+      1 => 'Official',
+    ),
+    'text' => 'Bolster 1 (When a friendly unit enters play, you may defeat this unit to give 1 Experience token to that unit.)
+When Defeated: Exhaust an enemy unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/195.png',
     'imageUrlBack' => '',
   ),
   'SKY_206' => 
@@ -557,6 +730,36 @@ When the regroup phase starts: Defeat this unit.',
     'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/215.png',
     'imageUrlBack' => '',
   ),
+  'SKY_219' => 
+  array (
+    'title' => 'Leia\'s Lightsaber',
+    'subtitle' => 'Finish My Journey',
+    'type' => 'Upgrade',
+    'arena' => '',
+    'rarity' => 'Special',
+    'set' => 'SKY',
+    'cost' => 2,
+    'upgradePower' => 2,
+    'upgradeHp' => 1,
+    'aspect' => 
+    array (
+      0 => 'Cunning',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Item',
+      1 => 'Weapon',
+      2 => 'Lightsaber',
+    ),
+    'text' => 'Attach to a non-Vehicle unit.
+When Played: If attached unit is Rey or Leia Organa, you may attack with her. During this attack, she deals combat damage before the defending unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/219.png',
+    'imageUrlBack' => '',
+  ),
   'SKY_250' => 
   array (
     'title' => 'Kylo Ren\'s Helmet',
@@ -583,6 +786,33 @@ Action: Play this upgrade from your discard pile (paying its cost) on a unit nam
     'deployText' => '',
     'unique' => true,
     'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/250.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_257' => 
+  array (
+    'title' => 'Osha',
+    'subtitle' => 'Reluctant Detective',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Uncommon',
+    'set' => 'SKY',
+    'cost' => 4,
+    'power' => 4,
+    'hp' => 3,
+    'aspect' => 
+    array (
+      0 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+    ),
+    'text' => 'Ambush
+When Attack or Defense Ends: You may purge a card from a discard pile. If you do, give an Experience token to this unit. (A purged card is removed from the game.)',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/257.png',
     'imageUrlBack' => '',
   ),
 );

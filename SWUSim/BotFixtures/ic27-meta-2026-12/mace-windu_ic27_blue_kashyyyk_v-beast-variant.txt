@@ -1,0 +1,48 @@
+# Real-deck self-play fixture — Mace Windu, Here With Backup - Kachirho
+# Source: melee.gg 470483 (Planetary Qualifier Menifee, 2026-12-05), #2 of 58 (6-2-1), player alexa_stelline
+#   https://melee.gg/Decklist/View/732469ac-71c5-4047-af15-b515013dd191 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): a build of Mace Windu (IC27) Blue (Kashyyyk) — one of the most-played archetypes (10.64% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size), or the best of its build.
+#   Main 50 (base minimum 50), sideboard 10.
+#   What makes this build unique: Force/Beast upgrade package: Bestial Bond x3 (92% of its lists vs 4%), Protect the Pod, Yord Fandar x3, Secretive Sage, Gungi; ~2.6 upgrades per deck vs 0.2. 50 real lists.
+# Variant: Beast Variant
+# Archetype: midrange — the classifier's read (shape) of THIS build (Beast Variant) — AWAITING THE OWNER'S CHECK
+# Style: midrange
+
+Leader
+1 IC27_004
+
+Base
+1 HMW_021
+
+Deck
+3 SEC_051
+3 LOF_093
+3 LOF_100
+3 LAW_039
+3 LOF_096
+3 ASH_062
+3 LOF_045
+3 HMW_074
+2 SEC_098
+2 HMW_035
+2 HMW_036
+2 LOF_061
+2 ASH_133
+2 IC27_035
+1 IC27_039
+1 HMW_124
+1 HMW_078
+1 ASH_065
+1 IC27_043
+3 HMW_151
+2 LAW_133
+1 LOF_128
+3 HMW_038
+
+Sideboard
+3 IC27_075
+2 SEC_046
+2 SEC_078
+1 LOF_128
+1 HMW_078
+1 LAW_149

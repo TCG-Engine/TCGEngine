@@ -4226,8 +4226,45 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
             el.classList.toggle('mini-selectable', hit || subHit);
             el.classList.toggle('mini-subcard-host', !hit && subHit);
         });
+        // One key per DECISION: its slot plus every offered spec. No decision → null, which re-arms the scroll.
+        swuAutoScrollToFirstTarget(specs.length ? ((sm.decisionIndex === undefined ? '' : sm.decisionIndex) + '|' +
+            specs.map(function (sp) { return (sp && (sp.originalSpec || sp.zone)) || ''; }).join('&')) : null);
     }
     window.swuHighlightPreviewTargets = swuHighlightPreviewTargets;
+
+    // ── Bring the FIRST legal target's strip into view, once per decision ──────────────────────────────
+    // On a window too narrow for all the opponent strips the row scrolls sideways (GameLayout.php, the
+    // `body.swu-home .swu-home-strips` rule — Petranaki P-55 / P-56), and a legal target can sit in a strip
+    // scrolled out of view with nothing to say so. "First" = DOCUMENT order: strip order, then arena order.
+    // ⚠ ONCE PER DECISION, not once per render: swuRenderHomeStrips rebuilds every tile on every poll and
+    //   swuHighlightPreviewTargets runs after each, so without the key the row would snap back every few
+    //   seconds and fight a player who scrolled to a different target on purpose. The key is cleared when
+    //   no decision is active, so the same prompt arising twice scrolls both times.
+    // ⚠ Only moves the row when the target tile is NOT fully visible; a target already on screen stays put.
+    // ⚠ Sets scrollLeft on the row itself (scrollTo) — never scrollIntoView, which also scrolls the page.
+    // ⚠ Left unarmed while there is no glowing tile or the row cannot scroll (a render may not have landed
+    //   yet; an on-board target has no tile), so the next call retries — it costs one querySelector.
+    // Desktop only by construction: the phone layout renders .swu-seat-row, which has no .swu-mb-card.
+    var swuAutoScrolledKey = null;
+    function swuAutoScrollToFirstTarget(key) {
+        if (!key) { swuAutoScrolledKey = null; return; }
+        if (key === swuAutoScrolledKey) return;
+        var box = document.getElementById('swuHomeStrips');
+        if (!box || box.scrollWidth <= box.clientWidth + 1) return;
+        var tile = box.querySelector('.swu-mb-card.mini-selectable');
+        if (!tile) return;
+        swuAutoScrolledKey = key;
+        var bb = box.getBoundingClientRect(), tb = tile.getBoundingClientRect(), pad = 16;
+        if (tb.left >= bb.left && tb.right <= bb.right) return;           // already fully in view
+        // Align the tile's WHOLE strip when it fits (seat name and Zoom In come with it), else just the tile.
+        var strip = tile.closest('.swu-home-strip');
+        var sb = (strip && strip.getBoundingClientRect().width <= bb.width - 2 * pad) ? strip.getBoundingClientRect() : tb;
+        var delta = (sb.left < bb.left + pad) ? sb.left - (bb.left + pad) : sb.right - (bb.right - pad);
+        var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        var left = Math.max(0, box.scrollLeft + delta);
+        if (typeof box.scrollTo === 'function') box.scrollTo({ left: left, behavior: reduce ? 'auto' : 'smooth' });
+        else box.scrollLeft = left;
+    }
 
     // Submit a clicked preview target through the active decision. The mini card's data-mz IS the engine's
     // seat-tagged mzID (p{seat}{Zone}-{idx}), which is exactly what the decision expects — the callback's

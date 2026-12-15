@@ -1,0 +1,204 @@
+body.fab-fan-hand #myHand {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+#fab-fan-stage {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: 100;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#fab-fan-stage.is-collapsed {
+  display: none;
+}
+
+#fab-fan-stage .fab-fan-slot {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  pointer-events: none;
+}
+
+#fab-fan-stage .fab-fan-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: visible;
+  border-radius: 0;
+  transform: none;
+  transition: none;
+  will-change: auto;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#fab-fan-stage .fab-fan-card:hover {
+  transform: none;
+}
+
+#fab-fan-stage .fab-fan-slot.is-landing .fab-fan-card {
+  pointer-events: none;
+}
+
+#fab-fan-stage .fab-fan-card > a {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
+#fab-fan-stage .fab-fan-card > a > img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 450 / 628;
+  max-height: 100%;
+  border: 1px solid transparent;
+  border-radius: 4.5% / 3.2%;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .62);
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#fab-fan-stage .fab-fan-keywords {
+  position: absolute;
+  top: 4%;
+  left: calc(100% + 4px);
+  width: max-content;
+  max-width: min(360px, var(--fan-keyword-room, 360px));
+  pointer-events: none;
+}
+
+#fab-fan-stage .fab-fan-keywords.is-left {
+  left: auto;
+  right: calc(100% + 4px);
+}
+
+@media (orientation: portrait) {
+  #fab-fan-stage .fab-fan-keywords,
+  #fab-fan-stage .fab-fan-keywords.is-left {
+    top: auto;
+    bottom: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    display: flex;
+    justify-content: center;
+  }
+}
+
+#fab-fan-stage .fab-keyword-strip {
+  pointer-events: none;
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 8px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(100%, 360px);
+  margin-top: 4px;
+  padding: 9px 11px;
+  border-radius: 5px;
+  border: 1px solid var(--fab-line, rgba(255, 255, 255, .1));
+  background: var(--fab-panel, rgba(0, 0, 0, .95));
+  color: #f4eded;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 35%);
+  font-family: Inter, Segoe UI, sans-serif;
+  font-size: .72rem;
+  line-height: 1.25;
+  text-align: left;
+}
+
+#fab-fan-stage .fab-keyword-line {
+  display: contents;
+}
+
+#fab-fan-stage .fab-keyword-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  box-sizing: border-box;
+  width: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--fab-line, rgba(255, 255, 255, .1));
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .06);
+  color: #e0e0e0;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+#fab-fan-stage .fab-keyword-description {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+#fab-fan-stage .fab-keyword-more {
+  grid-column: 1 / -1;
+  color: rgba(255, 255, 255, .6);
+}
+
+#fab-fan-collapse {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  margin: 0;
+  border: none;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(20, 20, 20, .75) 0%, rgba(10, 10, 10, .9) 100%);
+  color: rgba(255, 255, 255, .75);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color .15s, background .15s, transform .1s;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 2px 8px rgba(0, 0, 0, .5);
+  -webkit-tap-highlight-color: transparent;
+}
+
+#fab-fan-collapse[hidden] {
+  display: none;
+}
+
+#fab-fan-collapse:active {
+  transform: scale(.96);
+}
+
+#fab-fan-collapse.is-collapsed {
+  color: #fff;
+}
+
+#fab-fan-collapse .fab-fan-collapse-count {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+#fab-fan-collapse .fab-fan-collapse-count[hidden] {
+  display: none;
+}

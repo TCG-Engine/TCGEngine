@@ -20,6 +20,9 @@ include __DIR__ . '/Playmats.php';
 <link rel="stylesheet" href="./FaBSim/Custom/Interaction.css?v=<?= filemtime(__DIR__ . '/Interaction.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/Shortcuts.css?v=<?= filemtime(__DIR__ . '/Shortcuts.css') ?>">
 <link rel="stylesheet" href="./FaBSim/Custom/TableControls.css?v=<?= filemtime(__DIR__ . '/TableControls.css') ?>">
+<link rel="stylesheet" href="./FaBSim/Custom/FanHand.css?v=<?= filemtime(__DIR__ . '/FanHand.css') ?>">
+<script defer src="./FaBSim/Custom/KeywordGlossary.js?v=<?= filemtime(__DIR__ . '/KeywordGlossary.js') ?>"></script>
+<script defer src="./FaBSim/Custom/FanHand.js?v=<?= filemtime(__DIR__ . '/FanHand.js') ?>"></script>
 <div id="fab-table"<?= $fabIsRoguelike ? ' class="fab-roguelike-table"' : '' ?>>
 <nav id="fab-table-tools" aria-label="Table controls">
   <a href="<?= $fabHomeHref ?>" aria-label="<?= $fabIsRoguelike ? 'Return to run' : 'Home' ?>">

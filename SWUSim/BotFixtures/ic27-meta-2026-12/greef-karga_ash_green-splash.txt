@@ -1,0 +1,47 @@
+# Real-deck self-play fixture — Greef Karga, Gracious Magistrate - Aldhani Garrison
+# Source: melee.gg 519585 (Sector Qualifier Melbourne, 2026-12-05), #28 of 228 (7-4-0), player PapaPalps
+#   https://melee.gg/Decklist/View/c7eaa6f9-e0f8-4440-a4bf-b516014d6386 — converted to SET_NNN by APIs/MeleeLinkToJson.php (rootName=SWUDeck; sideboard in the Sideboard section)
+#   IC27 Meta fixture (owner 2026-12-10): the champion list of Greef Karga (ASH) Green Splash — one of the most-played archetypes (0.81% of matches) across 21 IC27 Premier qualifiers with 32+ players (2026-11-28 to 2026-12-06). Champion = best placement inside the top 12.5% of its event (rank / event size).
+#   Main 51 (base minimum 50), sideboard 10.
+# Archetype: softaggro — the classifier's read (shape) — no owner label for this archetype yet, AWAITING THE OWNER'S CHECK
+# Style: softaggro
+
+Leader
+1 ASH_017
+
+Base
+1 LAW_022
+
+Deck
+3 LAW_067
+3 LAW_039
+3 SEC_094
+3 IC27_079
+3 ASH_220
+3 LAW_078
+3 HMW_048
+2 SEC_198
+2 LAW_236
+2 SEC_046
+2 LOF_093
+2 LOF_100
+2 HMW_124
+2 IC27_081
+1 IC27_163
+1 IC27_077
+3 JTL_096
+3 ASH_253
+2 SEC_204
+2 SEC_215
+2 ASH_222
+1 IC27_168
+1 HMW_238
+
+Sideboard
+2 LAW_191
+2 JTL_235
+2 IC27_159
+1 SEC_204
+1 IC27_163
+1 HMW_238
+1 LAW_149

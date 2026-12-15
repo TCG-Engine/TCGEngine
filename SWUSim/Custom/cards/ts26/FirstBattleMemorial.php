@@ -7,7 +7,10 @@
 $baseAbilities["TS26_09"] = function($player) {
     global $playerID; $playerID = intval($player);
     $n = 0;
-    foreach (GetUnitsInPlay(intval($player)) as $u) { if (empty($u->removed) && IsLeaderUnit($u)) $n++; }
+    // ⚠ "FRIENDLY leader unit" spans the TEAM (user ruling 2026-08-26 — as Dooku's / Sundari Palace): a
+    // teammate's deployed leader counts. Was GetUnitsInPlay($player), the activating seat only (bug report
+    // P-59). SWUFriendlyUnitObjects degrades to your own units outside a team game.
+    foreach (SWUFriendlyUnitObjects(intval($player)) as $u) { if (empty($u->removed) && IsLeaderUnit($u)) $n++; }
     FirstBattleMemorialGive(intval($player), $n);
 };
 

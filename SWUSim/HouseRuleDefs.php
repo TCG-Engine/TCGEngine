@@ -22,6 +22,11 @@ function SWUHouseRuleDefs(): array {
         ['id' => 'planScry', 'label' => 'Plan Scry',
          'desc' => 'Taking Plan looks at this many cards from the top of your deck instead: put each on the top or bottom. Nothing is drawn.',
          'value' => ['default' => 2, 'min' => 1, 'max' => 5, 'step' => 1], 'group' => null],
+        // Spec: docs/superpowers/specs/2026-12-14-twinsuns-protected-leader-design.md. Engine: SWUProtectedLeaderSentinel
+        // (live Sentinel, KeywordEffects.php) + SWUProtectedLeaderTokens (deploy, GameLogic.php).
+        ['id' => 'protectedLeader', 'label' => 'Protected Leader',
+         'desc' => 'Leaders deploy with a Shield token and Sentinel. A leader that already has Sentinel gets an Experience token instead.',
+         'value' => null, 'group' => null],
     ];
 }
 }

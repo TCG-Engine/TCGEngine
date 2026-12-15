@@ -3,7 +3,7 @@
 until the owner asks for a new baseline — never re-freeze unasked.
 
 usage: freeze.py <meta dir> <run dir> [--note "…"]
-Writes <meta>/baseline/: bot_games.tsv.gz (deck1 deck2 winner rounds), analysis.txt (analyze.py --no-baseline), matrix.json, meta.json
+Writes <meta>/baseline/: bot_games.tsv.gz (deck1 deck2 winner rounds seed), analysis.txt (analyze.py --no-baseline), matrix.json, meta.json
 (when, git HEAD + whether the tree was dirty, the sweep arm, games), and speed.games (speed_set.py). meta.json's codeRef is HEAD when the
 engine files on disk match it (same_code.py), else null — then confirm by hand which commit the games ran on and set it.
 Refuses to overwrite an existing baseline unless --force."""
@@ -19,7 +19,7 @@ if os.path.exists(os.path.join(B, 'bot_games.tsv.gz')) and '--force' not in sys.
 os.makedirs(B, exist_ok=True)
 bot, fails = load_run(run)
 with gzip.open(os.path.join(B, 'bot_games.tsv.gz'), 'wt') as f:
-    for (d1, d2), (w, r) in sorted(bot.items()): f.write(f'{d1}\t{d2}\t{w}\t{r}\n')
+    for (d1, d2, sd), (w, r) in sorted(bot.items()): f.write(f'{d1}\t{d2}\t{w}\t{r}\t{sd}\n')
 here = os.path.dirname(os.path.abspath(__file__))
 an = subprocess.run([sys.executable, os.path.join(here, 'analyze.py'), meta, run, '--no-baseline'], capture_output=True, text=True).stdout
 open(os.path.join(B, 'analysis.txt'), 'w').write(an)
@@ -32,6 +32,6 @@ note = sys.argv[sys.argv.index('--note') + 1] if '--note' in sys.argv else ''
 head = git('rev-parse', '--short', 'HEAD')
 json.dump({'frozen': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'gitHead': head,
            'treeDirty': bool(git('status', '--porcelain', '--', 'SWUSim', 'Core')), 'codeRef': None if same_code.changed(head) else head,
-           'arm': arm, 'games': len(bot), 'failed': fails, 'matches': nm, 'run': run, 'note': note}, open(os.path.join(B, 'meta.json'), 'w'), indent=1)
+           'arm': arm, 'seeds': len({k[2] for k in bot}), 'games': len(bot), 'failed': fails, 'matches': nm, 'run': run, 'note': note}, open(os.path.join(B, 'meta.json'), 'w'), indent=1)
 sp = speed_set.build(meta, run)
 print(f'froze {len(bot)} games ({fails} failed) from {run} into {B}; speed set {sp["games"]} games')

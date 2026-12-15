@@ -136,6 +136,14 @@ function SWUBotUnitView($obj, string $arena = ''): array {
     if ($arena === '') $arena = (stripos(strval($obj->Location ?? ''), 'Space') !== false) ? 'Space' : 'Ground';
     $attackPower = $power + $raid;   // Raid applies only while attacking (CR 7.5.8)
     if (function_exists('SWUBotFeatureOn') && SWUBotFeatureOn('condemnfore')) $attackPower = max(0, $attackPower - _SWUBotCondemnExpected($obj));
+    // Feature 'kylohp' (p80): an ENEMY unit SKY_003 Kylo Ren can make swing for its remaining HP threatens that much (P-62).
+    if (function_exists('SWUBotFeatureOn') && SWUBotFeatureOn('kylohp') && _SWUBotKyloHpSwings($obj)) {
+        $hpSwing = $hp - intval($obj->Damage ?? 0);
+        if ($hpSwing > $attackPower) {
+            if (function_exists('_SWUBotFired')) _SWUBotFired('kylohp', intval($GLOBALS['SWUBotViewerSeat'] ?? 0));
+            $attackPower = $hpSwing;
+        }
+    }
     return [
         'obj' => $obj, 'uid' => intval($obj->UniqueID ?? 0), 'cardID' => strval($obj->CardID ?? ''),
         'controller' => intval($obj->Controller ?? 0),
@@ -143,6 +151,10 @@ function SWUBotUnitView($obj, string $arena = ''): array {
         'power' => $power, 'attackPower' => $attackPower,
         'rawAttackPower' => $power + $raid,   // before any 'condemnfore' expectation: what a disclose defence actually blanks
         'hp' => $hp, 'remaining' => $hp - intval($obj->Damage ?? 0),
+        // What it strikes back with as a DEFENDER (read by SWUBotCombatOutcome). Feature 'kylohp' (p80): SKY_053 Kylo Ren's Lightsaber —
+        // "While defending, you may have this unit deal combat damage equal to its remaining HP instead of its power" (P-62/P-63).
+        'defendPower' => (function_exists('SWUBotFeatureOn') && SWUBotFeatureOn('kylohp') && _SWUUnitHasActiveUpgrade($obj, 'SKY_053')
+                          && !LostAbilities($obj)) ? max($power, $hp - intval($obj->Damage ?? 0)) : $power,
         // "isn't defeated by having no remaining HP" right now (SEC_012 Cassian with the initiative, SOR_004 Chirrut outside the
         // regroup phase, LOF_043's marker) — read by SWUBotDamageKills (feature 'hpimmune', p66).
         'hpImmune' => function_exists('SWUImmuneToHpDefeat') && SWUImmuneToHpDefeat($obj),
@@ -152,7 +164,65 @@ function SWUBotUnitView($obj, string $arena = ''): array {
         'shields' => $shields, 'upgrades' => $upgrades, 'downgrades' => $downgrades, 'upgradeValue' => $upgradeValue,
         'cost' => intval(CardCost(strval($obj->CardID ?? ''))),
         'isLeader' => function_exists('IsLeaderUnit') && IsLeaderUnit($obj),
+        // IC27_035 Yoda's mark: "Prevent all combat damage that would be dealt to and dealt by that unit for this phase" (feature 'yodamark').
+        'combatImmune' => function_exists('_SWUIc27035Marked') && _SWUIc27035Marked($obj),
     ];
+}
+
+// Feature 'yodamark' (p81, Petranaki bug report P-66, game 14216: "enemy units swinging into a unit that can't take damage due to Yoda instead
+// of damaging base"). A unit IC27_035 Yoda marked deals and takes no combat damage this phase, unless the damage is unpreventable (ASH_196).
+// p80's Kylo swing credit made Gungi hit the marked Moisture Farmer for 0 instead of the base. Does $att's combat damage reach $def, and
+// does $def's reach $att?
+function SWUBotHitLands(array $att, array $def): bool {
+    if (!function_exists('SWUBotFeatureOn') || !SWUBotFeatureOn('yodamark')) return true;
+    $unprev = function_exists('_SWUDamageUnpreventable') && !empty($att['obj']) && _SWUDamageUnpreventable($att['obj']);
+    return $unprev || (empty($def['combatImmune']) && empty($att['combatImmune']) && !_SWUBotYodaSelfMarks($att, $def));
+}
+function SWUBotCounterLands(array $att, array $def): bool {
+    if (!function_exists('SWUBotFeatureOn') || !SWUBotFeatureOn('yodamark')) return true;
+    $unprev = function_exists('_SWUDamageUnpreventable') && !empty($def['obj']) && _SWUDamageUnpreventable($def['obj']);
+    return $unprev || (empty($def['combatImmune']) && empty($att['combatImmune']) && !_SWUBotYodaSelfMarks($att, $def));
+}
+// The ATTACKING Yoda's own On Attack, foreseen: into a unit whose strike-back would kill her, the bot marks that defender to live (P-66 R3/R4:
+// Yoda into the Lightsaber Moisture Farmer, "dealt 0, took 0" both times) — so the attack lands nothing either way. Priced as that, the base wins.
+function _SWUBotYodaSelfMarks(array $att, array $def): bool {
+    if (strval($att['cardID'] ?? '') !== 'IC27_035' || empty($def['obj']) || (!empty($att['obj']) && LostAbilities($att['obj']))) return false;
+    if (intval($att['shields'] ?? 0) > 0) return false;   // a Shield takes the strike-back: no need to mark the defender
+    return SWUBotDamageKills($att, intval($def['defendPower'] ?? $def['power']));
+}
+
+// Feature 'kylohp' (p80, Petranaki bug report P-62, game 14175: "the bot doesn't prioritize hitting units … even though Kylo can have a
+// unit swing for much more damage"). SKY_003 Kylo Ren – Force Majeure: front "Action [1 resource, Exhaust]: Attack with a unit. For this
+// attack, it deals combat damage equal to its remaining HP instead of its power"; deployed "While a friendly unit is attacking, you may
+// have it deal combat damage equal to its remaining HP instead of its power." The human's 1/7 Nala Se (+Kylo's Lightsaber) hit the bot's
+// base for 9-10 every round while the bot read her as a 1-power body and raced. Does $obj swing for its remaining HP?
+//   • deployed Kylo (not blanked): every unit its controller has;
+//   • front-side Kylo: ONE unit a round — the controller's unit with the largest remaining-HP-over-power gain. Not gated on Kylo being
+//     ready (he readies each regroup, and this read also prices next round's threat), only on a resource to pay the Action with.
+// ENEMY units only (from the deciding bot's seat): an own Kylo is the bot PLAYING the card, a separate question. Memoised per controller.
+function _SWUBotKyloHpSwings($obj): bool {
+    $ctrl = intval($obj->Controller ?? 0);
+    if ($ctrl <= 0) return false;
+    $viewer = $GLOBALS['SWUBotViewerSeat'] ?? null;
+    if ($viewer === null || intval($viewer) === $ctrl || !SWUIsEnemySeat(intval($viewer), $ctrl)) return false;
+    $who = SWUBotMemo('kylohp|' . $ctrl, function () use ($ctrl) {
+        if (_SWULeaderDeployed($ctrl, 'SKY_003')) {
+            foreach (GetUnitsInPlay($ctrl) as $u)   // the deployed text lives on Kylo's unit: a blanked Kylo grants nothing
+                if (empty($u->removed) && strval($u->CardID ?? '') === 'SKY_003') return LostAbilities($u) ? 0 : -1;
+            return 0;
+        }
+        $ldr = SWUFindLeaderByCardID($ctrl, 'SKY_003');
+        if ($ldr === null || !empty($ldr->Deployed) || (function_exists('_SWUBrainInvadersInPlay') && _SWUBrainInvadersInPlay())) return 0;
+        if (SWUTotalPaymentCapacity($ctrl) < 1 && SWUResourceCount($ctrl) < 1) return 0;
+        $best = 0; $bestGain = 0;
+        foreach (GetUnitsInPlay($ctrl) as $u) {
+            if (!empty($u->removed)) continue;
+            $gain = (intval(ObjectCurrentHP($u)) - intval($u->Damage ?? 0)) - intval(ObjectCurrentPower($u));
+            if ($gain > $bestGain) { $bestGain = $gain; $best = intval($u->UniqueID ?? 0); }
+        }
+        return $best;   // that unit's UID, or 0
+    });
+    return $who === -1 || ($who > 0 && $who === intval($obj->UniqueID ?? 0));
 }
 
 // Feature 'condemnfore' (p36): the attack power an ENEMY Condemn (SEC_038 — "On Attack: the defending player may disclose
@@ -496,8 +566,8 @@ function SWUBotDamageKills(array $v, int $amount): bool {
 function SWUBotCombatOutcome(array $att, array $def): string {
     $defShielded = $def['shields'] > 0 && !$att['saboteur'];
     $attShielded = $att['shields'] > 0;
-    $kills = !$defShielded && SWUBotDamageKills($def, intval($att['attackPower']));
-    $dies  = !$attShielded && SWUBotDamageKills($att, intval($def['power']));
+    $kills = !$defShielded && SWUBotHitLands($att, $def) && SWUBotDamageKills($def, intval($att['attackPower']));   // HitLands: 'yodamark' (p81)
+    $dies  = !$attShielded && SWUBotCounterLands($att, $def) && SWUBotDamageKills($att, intval($def['defendPower'] ?? $def['power']));   // defendPower: 'kylohp' (p80)
     if ($kills && !$dies) return 'kill-survive';
     if ($kills && $dies)  return 'trade';
     if (!$kills && !$dies) return 'bounce';
@@ -531,7 +601,7 @@ function _SWUBotPhaseExpiryOutcome(array $att, array $def, string $out): array {
     }
     if (!$dies && $att['shields'] <= 0) {
         $exp = _SWUBotPhaseExpiryHp($att['obj'] ?? null);
-        if ($exp > 0 && SWUBotDamageKills(['remaining' => $att['remaining'] - $exp] + $att, intval($def['power']))) $dies = true;
+        if ($exp > 0 && SWUBotDamageKills(['remaining' => $att['remaining'] - $exp] + $att, intval($def['defendPower'] ?? $def['power']))) $dies = true;
     }
     return [$kills ? ($dies ? 'trade' : 'kill-survive') : ($dies ? 'die' : 'bounce'), $late];
 }

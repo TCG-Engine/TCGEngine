@@ -327,3 +327,56 @@ P1SPACEARENACOUNT:0
 P1HANDCOUNT:2
 P1LEADER:EXHAUSTED
 P1RESAVAILABLE:4
+
+---
+
+# Front_AmbushFinn_NotUpgraded_NoRestore
+#// Petranaki P-54 (game 12744): "Fennec's ability Ambushed Finn (IC27_037) and the Restore 2 did not register".
+#// NON-BUG, pinned here. IC27_037 Finn — "While this unit is upgraded, he gains Restore 2." A unit played by
+#// Fennec's Action enters with NO upgrade, so he is not upgraded when his Ambush attack happens and Restore 2 is
+#// not active: P1's base stays on 5 damage. The control section below proves the Restore keyword itself fires on
+#// an Ambush attack, so this is the card's gate, not a missing Restore on the Ambush path.
+
+## GIVEN
+CommonSetup: gyw/gyw/{myLeader:SHD_016; myBaseDamage:5}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1Hand: [IC27_037]
+WithP1Resources: 9
+WithP2GroundArena: SOR_176:1:0
+WithP2GroundArena: SOR_095:1:0
+
+## WHEN
+- P1>UseLeaderAbility
+- P1>AnswerDecision:myHand-0
+- P1>AnswerDecision:YES
+- P1>AnswerDecision:theirGroundArena-0
+
+## EXPECT
+P1GROUNDARENAUNIT:0:CARDID:IC27_037
+P1BASEDMG:5
+
+---
+
+# Front_AmbushRestoreUnit_HealsOnTheAmbushAttack
+#// CONTROL for the Finn section: a unit with a PRINTED Restore 2 (SOR_243) played by Fennec's Action heals the
+#// base when its Ambush attack happens — the same board, base damage 5 -> 3.
+
+## GIVEN
+CommonSetup: gyw/gyw/{myLeader:SHD_016; myBaseDamage:5}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1Hand: [SOR_243]
+WithP1Resources: 5
+WithP2GroundArena: SOR_176:1:0
+WithP2GroundArena: SOR_095:1:0
+
+## WHEN
+- P1>UseLeaderAbility
+- P1>AnswerDecision:myHand-0
+- P1>AnswerDecision:YES
+- P1>AnswerDecision:theirGroundArena-0
+
+## EXPECT
+P1GROUNDARENAUNIT:0:CARDID:SOR_243
+P1BASEDMG:3

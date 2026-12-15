@@ -230,3 +230,66 @@ WithP2GroundArena: [SOR_095:1:0 SOR_046:0:0]
 
 ## EXPECT
 ATTACKTARGETS:1:G:0:3
+
+---
+
+# Protected_GainsSentinel_IsAttackable
+#// LAW_185 Ben Solo — official ruling: "If the unit chosen by Ben Solo has OR GAINS Sentinel, it can be
+#// attacked." WhenPlayedSentinelStillAttackable covers a PRINTED Sentinel; this covers a GAINED one. P2's
+#// SEC_080 carries Ben Solo's CANT_BE_ATTACKED marker and then gains Sentinel for the phase (the turn
+#// effects TWI_015 General Grievous's grant leaves, as in bug report P-57). Sentinel overrides the
+#// protection AND restricts the attack, so P1's Wampa is offered SEC_080 alone — not the other P2 unit,
+#// not the base. Pair: Protected_Blanked_CantGainSentinel_NotAttackable below (same board + LAW_132).
+#// A single legal target auto-resolves (no picker to read), so the pool is pinned by its COUNT: 1 here
+#// (Sentinel applies) vs 2 if the protection wrongly held (the other unit + the base).
+
+## GIVEN
+CommonSetup: rrw/bgw/{}
+WithP1GroundArena: SOR_164:1:0
+WithP2GroundArena: [SEC_080:1:0:CANT_BE_ATTACKED~SWUBUFF-1-0^0~SENTINEL SOR_095:1:0]
+
+## WHEN
+
+## EXPECT
+ATTACKTARGETS:1:G:0:1
+
+---
+
+# Protected_Blanked_CantGainSentinel_NotAttackable
+#// Bug report P-57 (Twin Suns game 13374), NON-BUG. The live sequence: P1's LAW_132 The Tree Remembers made
+#// P2's K-2SO lose all abilities for the phase, P2's Ben Solo then readied it ("can't be attacked this
+#// phase"), and P3's General Grievous gave it +1/+0 and Sentinel. Official ruling (The Tree Remembers):
+#// "Losing all abilities means the chosen unit also can't gain abilities for this phase." So the Sentinel
+#// never applies, Ben Solo's protection stands (it is a lasting effect, not an ability of the unit), and
+#// the unit stays OUT of the pool: P1's Wampa is offered the other P2 unit and the base only. Same board as
+#// the section above plus the LAW_132 marker — the pair proves the marker is what flips the outcome.
+
+## GIVEN
+CommonSetup: rrw/bgw/{}
+WithP1GroundArena: SOR_164:1:0
+WithP2GroundArena: [SEC_080:1:0:LAW_132~CANT_BE_ATTACKED~SWUBUFF-1-0^0~SENTINEL SOR_095:1:0]
+
+## WHEN
+- P1>AttackGroundArena:0:?
+
+## EXPECT
+P1SELECTABLEEXACT:theirGroundArena-1&theirBase-0
+
+---
+
+# Blanked_Unprotected_GainedSentinel_IsOrdinaryTarget
+#// CONTROL for the section above: the same blanked unit WITHOUT Ben Solo's marker. Its gained Sentinel is
+#// still void (no restriction — the other unit and the base are offered), but nothing protects it, so it
+#// IS in the pool. Without this half, a pool that dropped the unit for an unrelated reason (e.g. the
+#// blanked unit vanishing from target enumeration) would read as Ben Solo's protection holding.
+
+## GIVEN
+CommonSetup: rrw/bgw/{}
+WithP1GroundArena: SOR_164:1:0
+WithP2GroundArena: [SEC_080:1:0:LAW_132~SWUBUFF-1-0^0~SENTINEL SOR_095:1:0]
+
+## WHEN
+- P1>AttackGroundArena:0:?
+
+## EXPECT
+P1SELECTABLEEXACT:theirGroundArena-0&theirGroundArena-1&theirBase-0
