@@ -164,7 +164,31 @@ function SWUBotUnitView($obj, string $arena = ''): array {
         'shields' => $shields, 'upgrades' => $upgrades, 'downgrades' => $downgrades, 'upgradeValue' => $upgradeValue,
         'cost' => intval(CardCost(strval($obj->CardID ?? ''))),
         'isLeader' => function_exists('IsLeaderUnit') && IsLeaderUnit($obj),
+        // IC27_035 Yoda's mark: "Prevent all combat damage that would be dealt to and dealt by that unit for this phase" (feature 'yodamark').
+        'combatImmune' => function_exists('_SWUIc27035Marked') && _SWUIc27035Marked($obj),
     ];
+}
+
+// Feature 'yodamark' (p81, Petranaki bug report P-66, game 14216: "enemy units swinging into a unit that can't take damage due to Yoda instead
+// of damaging base"). A unit IC27_035 Yoda marked deals and takes no combat damage this phase, unless the damage is unpreventable (ASH_196).
+// p80's Kylo swing credit made Gungi hit the marked Moisture Farmer for 0 instead of the base. Does $att's combat damage reach $def, and
+// does $def's reach $att?
+function SWUBotHitLands(array $att, array $def): bool {
+    if (!function_exists('SWUBotFeatureOn') || !SWUBotFeatureOn('yodamark')) return true;
+    $unprev = function_exists('_SWUDamageUnpreventable') && !empty($att['obj']) && _SWUDamageUnpreventable($att['obj']);
+    return $unprev || (empty($def['combatImmune']) && empty($att['combatImmune']) && !_SWUBotYodaSelfMarks($att, $def));
+}
+function SWUBotCounterLands(array $att, array $def): bool {
+    if (!function_exists('SWUBotFeatureOn') || !SWUBotFeatureOn('yodamark')) return true;
+    $unprev = function_exists('_SWUDamageUnpreventable') && !empty($def['obj']) && _SWUDamageUnpreventable($def['obj']);
+    return $unprev || (empty($def['combatImmune']) && empty($att['combatImmune']) && !_SWUBotYodaSelfMarks($att, $def));
+}
+// The ATTACKING Yoda's own On Attack, foreseen: into a unit whose strike-back would kill her, the bot marks that defender to live (P-66 R3/R4:
+// Yoda into the Lightsaber Moisture Farmer, "dealt 0, took 0" both times) — so the attack lands nothing either way. Priced as that, the base wins.
+function _SWUBotYodaSelfMarks(array $att, array $def): bool {
+    if (strval($att['cardID'] ?? '') !== 'IC27_035' || empty($def['obj']) || (!empty($att['obj']) && LostAbilities($att['obj']))) return false;
+    if (intval($att['shields'] ?? 0) > 0) return false;   // a Shield takes the strike-back: no need to mark the defender
+    return SWUBotDamageKills($att, intval($def['defendPower'] ?? $def['power']));
 }
 
 // Feature 'kylohp' (p80, Petranaki bug report P-62, game 14175: "the bot doesn't prioritize hitting units … even though Kylo can have a
@@ -542,8 +566,8 @@ function SWUBotDamageKills(array $v, int $amount): bool {
 function SWUBotCombatOutcome(array $att, array $def): string {
     $defShielded = $def['shields'] > 0 && !$att['saboteur'];
     $attShielded = $att['shields'] > 0;
-    $kills = !$defShielded && SWUBotDamageKills($def, intval($att['attackPower']));
-    $dies  = !$attShielded && SWUBotDamageKills($att, intval($def['defendPower'] ?? $def['power']));   // defendPower: 'kylohp' (p80)
+    $kills = !$defShielded && SWUBotHitLands($att, $def) && SWUBotDamageKills($def, intval($att['attackPower']));   // HitLands: 'yodamark' (p81)
+    $dies  = !$attShielded && SWUBotCounterLands($att, $def) && SWUBotDamageKills($att, intval($def['defendPower'] ?? $def['power']));   // defendPower: 'kylohp' (p80)
     if ($kills && !$dies) return 'kill-survive';
     if ($kills && $dies)  return 'trade';
     if (!$kills && !$dies) return 'bounce';

@@ -1,0 +1,34 @@
+# Real-deck self-play fixture — Mace Windu, Here With Backup - Kachirho
+# Source: Petranaki bug report P-66 (2026-12-14), game 14216 seat 2: the Arenabot deck whose Gungi hit a Yoda-marked unit for 0 and whose Yoda marked its own kill.
+#   Pulled from the game's opening undo snapshot; main deck only (no sideboard). Built for the p81 'yodamark' paired run.
+#   Style label below is MY read, AWAITING THE OWNER'S CHECK.
+# Style: midrange
+
+Leader
+1 IC27_004
+
+Base
+1 HMW_021
+
+Deck
+3 ASH_056
+2 ASH_062
+3 HMW_035
+2 HMW_036
+1 HMW_078
+2 HMW_081
+3 HMW_151
+2 IC27_035
+2 IC27_043
+2 JTL_096
+2 LAW_039
+3 LAW_133
+3 LOF_045
+3 LOF_093
+2 LOF_096
+3 LOF_100
+2 SEC_046
+3 SEC_051
+2 SEC_078
+3 SEC_094
+2 SEC_098

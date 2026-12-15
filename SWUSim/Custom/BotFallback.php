@@ -487,10 +487,33 @@ const SWU_BOT_KYLO_SWINGS = 3;
 function _SWUBotKyloSwingCut(array $att, array $def, array $W): float {
     if (!SWUBotFeatureOn('kylohp') || empty($def['obj']) || !_SWUBotKyloHpSwings($def['obj'])) return 0.0;
     if (intval($def['shields']) > 0 && empty($att['saboteur'])) return 0.0;   // the hit only pops a Shield
+    if (!SWUBotHitLands($att, $def)) return 0.0;   // 'yodamark' (p81, P-66): Yoda prevents it — nothing stays on the unit
     $dmg = min(max(0, intval($att['attackPower'])), max(0, intval($def['remaining'])));
     if ($dmg <= 0) return 0.0;
     _SWUBotFired('kylohp', intval($att['controller']));
     return floatval($W['base']) * $dmg * SWU_BOT_KYLO_SWINGS;
+}
+
+// Feature 'yodamark' (p81, P-66): the bot's OWN IC27_035 Yoda "On Attack: You may choose an enemy unit. Prevent all combat damage … dealt to and
+// dealt by that unit for this phase." The pick went to the DEFENDER Yoda was killing (game 14216 R4: the 3-HP Moisture Farmer, "dealt 0, took 0"),
+// i.e. it cancelled its own kill. Now: the defender only when Yoda's hit does not kill it AND its strike-back would kill Yoda (marking it saves
+// her); any other enemy unit for the swing it can no longer make this phase (W[base] x attack power if ready, a sliver if exhausted); the
+// decline stays 0. null = not this prompt.
+function _SWUBotYodaMarkPick(int $seat, string $tip, string $c, array $W): ?float {
+    if (!SWUBotFeatureOn('yodamark') || $tip !== 'Choose_an_enemy_unit:_combat_damage_to_and_by_it_is_prevented_this_phase') return null;
+    $v = ($c !== '' && str_contains($c, '-')) ? SWUBotViewForMz($seat, $c) : null;
+    if ($v === null || !SWUBotIsEnemyMz($seat, $c)) return 0.0;   // the decline
+    _SWUBotFired('yodamark', $seat);
+    $defUid = intval(GetSWUVar('SWU_CURRENT_DEFENDER_UID', '0')); $atkUid = intval(GetSWUVar('SWU_CURRENT_ATTACKER_UID', '0'));
+    if ($defUid > 0 && intval($v['uid']) === $defUid) {
+        $yoda = null;
+        foreach (SWUBotUnits($seat) as $u) if (intval($u['uid']) === $atkUid) $yoda = $u;
+        if ($yoda === null) return -0.5;
+        $killsIt = !(intval($v['shields']) > 0 && empty($yoda['saboteur'])) && SWUBotDamageKills($v, intval($yoda['attackPower']));
+        $diesTo  = intval($yoda['shields']) <= 0 && SWUBotDamageKills($yoda, intval($v['defendPower'] ?? $v['power']));
+        return (!$killsIt && $diesTo) ? floatval($W['loss']) * SWUBotUnitValue($yoda) : -0.5;
+    }
+    return !empty($v['ready']) ? floatval($W['base']) * max(0, intval($v['attackPower'])) : 0.01 * max(0, intval($v['attackPower']));
 }
 
 // SWUBotTargetValue against a unit, before the leader draw.
@@ -532,7 +555,7 @@ function _SWUBotUnitTargetValue(array $att, array $def, array $W): float {
             if ($def['shields'] > 0 && !$att['saboteur'])
                 return (_SWUBotShieldTrader($att) ? _SWUBotShieldPopValue(intval($att['controller']), $def, $W, true) : $W['chip'])
                        - 0.05 * $att['attackPower'] + (SWUBotFeatureOn('popkill') ? _SWUBotPopKillCredit($att, $def, $W) : 0.0);
-            $dmg = min($att['attackPower'], $def['remaining']);
+            $dmg = SWUBotHitLands($att, $def) ? min($att['attackPower'], $def['remaining']) : 0;   // 'yodamark' (p81): a prevented hit chips nothing
             return $W['chip'] * $dmg - ($def['grit'] ? $W['grit'] * $dmg : 0.0)   // guide: don't feed Grit
                    + _SWUBotKyloSwingCut($att, $def, $W);
         default: // 'die'
@@ -1181,6 +1204,7 @@ function SWUBotScoreAction(array $ctx, array $action, int $index): float {
     $head = _SWUBotContinuationHead($ctx);
     // 2026-10-15 ASH lever hunt, bug class: 'discloseanswer', 'plotpick', 'hostileexhaust' (_SWUBotPromptFixScore, end of file).
     if (($pf = _SWUBotPromptFixScore($ctx, $seat, $tip, $type, $head, $c, $W)) !== null) return $pf - $index * 1e-6;
+    if (($ym = _SWUBotYodaMarkPick($seat, $tip, $c, $W)) !== null) return $ym - $index * 1e-6;   // 'yodamark' (p81)
     if (($lv = SWUBotLeverFirst('decision', $ctx, $seat, $tip, $type, $head, $c, $W)) !== null) return $lv - $index * 1e-6;   // lever registry
     // Feature 'uniquewd' (p45): the uniqueness pick inside Maul's "play it, then defeat it" defeats the OTHER copy — the played one carries
     // Maul's marker and dies to the Action anyway; defeating it instead would waste the old copy's When Defeated (and keep nothing).

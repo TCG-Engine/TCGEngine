@@ -200,3 +200,84 @@ P1OnlyActions: true
 P2BASEDMG:6
 P1HANDCOUNT:1
 P1DISCARDUNIT:0:CARDID:SEC_080
+
+---
+
+# WithRey_BothPlusTwoBonusesStack
+#// Bug report P-67 (Twin Suns game 14218): "luke discarding together with rey ICO doesnt add overwhelm". Rey's Action gives the attacker
+#// "+2/+0 for this attack" and deployed Luke's On Attack gives HIMSELF "+2/+0 for this attack" — two independent bonuses that must ADD.
+#// Both were stored as the same turn-effect string (SWU_ATK_POWER_2) and AddTurnEffect refuses a string the unit already carries, so the
+#// second +2 vanished: Luke hit for 6, not 8 (the live log: "dealt 6" into a 6-HP Chewbacca, no spill).
+#// Rey's Action (discard 1) attacks with Luke (4/6 Overwhelm); Luke's own discard follows (+2). 4 + 2 + 2 = 8 into P2's 3/3 Battlefield
+#// Marine: 3 to kill it, 5 spill to the base. (Rey alone / Luke alone are 3 — the two sections below.)
+
+## GIVEN
+CommonSetup: rrw/rrk/{myLeader:IC27_006:1:1:1:0:1;myResources:1;myhandCardIds:SOR_095,SOR_095,SOR_095}
+P1OnlyActions: true
+WithP1GroundArena: IC27_120:1:0
+WithP2GroundArena: SOR_095:1:0
+
+## WHEN
+- P1>UseUnitAbility:myGroundArena-0
+- P1>AnswerDecision:myHand-0
+- P1>AnswerDecision:myGroundArena-1
+- P1>AnswerDecision:theirGroundArena-0
+- P1>AnswerDecision:YES
+- P1>AnswerDecision:myHand-1
+
+## EXPECT
+P2GROUNDARENACOUNT:0
+P2BASEDMG:5
+P1HANDCOUNT:1
+P1DISCARDCOUNT:2
+
+---
+
+# WithRey_LukeDeclinesHisDiscard_OnlyReysBonus
+#// The control for the section above: Rey's +2 alone (Luke declines his discard) is 4 + 2 = 6 → 3 spill. Without it, "5" above could be
+#// an unrelated extra source rather than the second +2.
+
+## GIVEN
+CommonSetup: rrw/rrk/{myLeader:IC27_006:1:1:1:0:1;myResources:1;myhandCardIds:SOR_095,SOR_095,SOR_095}
+P1OnlyActions: true
+WithP1GroundArena: IC27_120:1:0
+WithP2GroundArena: SOR_095:1:0
+
+## WHEN
+- P1>UseUnitAbility:myGroundArena-0
+- P1>AnswerDecision:myHand-0
+- P1>AnswerDecision:myGroundArena-1
+- P1>AnswerDecision:theirGroundArena-0
+- P1>AnswerDecision:-
+
+## EXPECT
+P2GROUNDARENACOUNT:0
+P2BASEDMG:3
+P1HANDCOUNT:2
+P1DISCARDCOUNT:1
+
+---
+
+# WithRey_BothBonusesStack_SurvivesTheRequestBoundary
+#// The same stack with Luke's discard answered in a SEPARATE request from Rey's Action: the first +2 rides the unit's serialized turn
+#// effects across the boundary and the second must still ADD to it, not be dropped or re-collapsed on the way back in.
+
+## GIVEN
+CommonSetup: rrw/rrk/{myLeader:IC27_006:1:1:1:0:1;myResources:1;myhandCardIds:SOR_095,SOR_095,SOR_095}
+P1OnlyActions: true
+WithP1GroundArena: IC27_120:1:0
+WithP2GroundArena: SOR_095:1:0
+
+## WHEN
+- P1>UseUnitAbility:myGroundArena-0
+- P1>AnswerDecision:myHand-0
+- P1>AnswerDecision:myGroundArena-1
+- P1>AnswerDecision:theirGroundArena-0
+- P1>SimulateRequestBoundary
+- P1>AnswerDecision:YES
+- P1>SimulateRequestBoundary
+- P1>AnswerDecision:myHand-1
+
+## EXPECT
+P2GROUNDARENACOUNT:0
+P2BASEDMG:5

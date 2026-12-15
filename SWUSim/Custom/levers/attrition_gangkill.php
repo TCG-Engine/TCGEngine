@@ -32,6 +32,7 @@ function _SWUBotLvGangKillCredit(array $att, array $def, array $W): ?float {
     $out = SWUBotCombatOutcome($att, $def);
     if ($out !== 'die' && $out !== 'bounce') return null;
     if (intval($def['shields']) > 0 && empty($att['saboteur'])) return null;
+    if (!SWUBotHitLands($att, $def)) return null;   // 'yodamark' (p81): a Yoda-prevented hit sets nothing up
     $hit = intval($att['attackPower']);
     $left = intval($def['remaining']) - $hit;
     if ($hit <= 0 || $left <= 0 || !empty($def['hpImmune'])) return null;

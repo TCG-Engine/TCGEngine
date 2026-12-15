@@ -363,3 +363,58 @@ WithP2GroundArena: SOR_063:1:0
 P2GROUNDARENAUNIT:1:CARDID:SOR_063
 P2GROUNDARENAUNIT:1:DAMAGE:1
 P2GROUNDARENAUNIT:0:SHIELDCOUNT:1
+
+---
+
+# Accept_SpendsTheMandalorianShield_TheProtectedUnitKeepsItsOwn
+#// Bug report P-65 (game 14192), NON-BUG: "Hunter kept getting shields, I can't tell why." HMW_035 Hunter gave itself ONE Shield when
+#// played (R5) and was never given another. What read as "Hunter keeps its Shield" was ASH_062 The Mandalorian: replayed each time Trask
+#// Walker returned it, he re-gained a Shield (Shielded) and spent THAT one to prevent the damage to Hunter ("damage to Hunter was prevented
+#// (The Mandalorian)") — Hunter's own Shield stayed untouched. Official ruling: "If you control multiple effects that would be used to
+#// prevent the same damage, you choose which to resolve" — accepting spends the Mandalorian's, by choice.
+#// P1's SOR_046 hits P2's Hunter, who has its OWN Shield beside a shielded Mandalorian. P2 accepts: the Mandalorian's Shield is gone, the
+#// hit lands nothing on Hunter, and Hunter still carries its own Shield. (Decline is the section above's mirror: it pops Hunter's own.)
+
+## GIVEN
+CommonSetup: ggw/ggw
+P1OnlyActions: true
+WithP1GroundArena: SOR_046:1:0
+WithP2GroundArena: [ASH_062:1:0 HMW_035:1:0]
+WithP2GroundArenaUpgrade: [0:SOR_T02 1:SOR_T02]
+
+## WHEN
+- P1>AttackGroundArena:0:theirGroundArena-1
+- P2>AnswerDecision:YES
+
+## EXPECT
+P2GROUNDARENAUNIT:0:CARDID:ASH_062
+P2GROUNDARENAUNIT:0:SHIELDCOUNT:0
+P2GROUNDARENAUNIT:1:CARDID:HMW_035
+P2GROUNDARENAUNIT:1:SHIELDCOUNT:1
+P2GROUNDARENAUNIT:1:DAMAGE:0
+P2GROUNDARENACOUNT:2
+
+---
+
+# Decline_PopsTheProtectedUnitsOwnShield_MandalorianKeepsHis
+#// The mirror of the section above, and its control: with the offer declined, the hit goes to Hunter's OWN Shield (it pops) and the
+#// Mandalorian keeps his. Without this half, "Hunter still has its Shield" could be the Mandalorian prevention never being offered at all.
+
+## GIVEN
+CommonSetup: ggw/ggw
+P1OnlyActions: true
+WithP1GroundArena: SOR_046:1:0
+WithP2GroundArena: [ASH_062:1:0 HMW_035:1:0]
+WithP2GroundArenaUpgrade: [0:SOR_T02 1:SOR_T02]
+
+## WHEN
+- P1>AttackGroundArena:0:theirGroundArena-1
+- P2>AnswerDecision:-
+
+## EXPECT
+P2GROUNDARENAUNIT:0:CARDID:ASH_062
+P2GROUNDARENAUNIT:0:SHIELDCOUNT:1
+P2GROUNDARENAUNIT:1:CARDID:HMW_035
+P2GROUNDARENAUNIT:1:SHIELDCOUNT:0
+P2GROUNDARENAUNIT:1:DAMAGE:0
+P2GROUNDARENACOUNT:2

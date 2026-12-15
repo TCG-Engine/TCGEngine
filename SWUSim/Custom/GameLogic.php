@@ -1758,9 +1758,18 @@ function SWUApplyPhaseBuff(string $mzID, int $power, int $hp, string $source = '
 // bonus that SWUCombatDamage adds to attack power and REMOVES (mirrors Raid). So the unit's
 // ObjectCurrentPower is unchanged before/after; only the dealt damage is boosted. The cards
 // are all +N/+0, so power-only. Cleared in RegroupPhaseStart too, in case an attack fizzles.
+// ⚠ BONUSES STACK, so this must NOT go through AddTurnEffect: that refuses an effect string the unit already carries, and two "+2/+0
+// for this attack" sources on one attacker are the same string — the second +2 vanished (bug report P-67, game 14218: Rey's Action AND
+// deployed Luke's own discard, 6 damage instead of 8, no Overwhelm spill). The consumers (CombatLogic's attack-power sum, the in-flight
+// power read at GameLogic ~1085) already sum EVERY matching entry and clear them all, so only the add had to change.
 function SWUAddAttackPowerBonus(string $mzID, int $power): void {
     if ($power <= 0) return;
-    AddTurnEffect($mzID, "SWU_ATK_POWER_{$power}");
+    $obj = &GetZoneObject($mzID);
+    if ($obj === null) return;
+    if (!isset($obj->TurnEffects) || !is_array($obj->TurnEffects)) $obj->TurnEffects = [];
+    $effectID = "SWU_ATK_POWER_{$power}";
+    array_push($obj->TurnEffects, $effectID);   // duplicates ARE the point
+    if (function_exists('SWULogTurnEffect')) SWULogTurnEffect($obj, $effectID);   // game log: same line AddTurnEffect writes
 }
 
 // ── Uniqueness rule (CR 8.19.1.b / 29.3) ────────────────────────────────────

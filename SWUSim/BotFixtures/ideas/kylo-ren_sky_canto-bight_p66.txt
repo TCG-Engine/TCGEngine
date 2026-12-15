@@ -1,0 +1,34 @@
+# Real-deck self-play fixture — Kylo Ren, Force Majeure - Canto Bight
+# Source: Petranaki bug report P-66 (2026-12-14), game 14216 seat 1: the reporter's (human) deck, the P-66 build: Kylo swings a Moisture Farmer with Kylo's Lightsaber.
+#   Pulled from the game's opening undo snapshot; main deck only (no sideboard). Built for the p81 'yodamark' paired run.
+#   Style label below is MY read, AWAITING THE OWNER'S CHECK.
+# Style: midrange
+
+Leader
+1 SKY_003
+
+Base
+1 LAW_028
+
+Deck
+2 ASH_042
+3 ASH_048
+2 ASH_081
+3 ASH_218
+2 ASH_219
+2 ASH_224
+3 ASH_239
+3 HMW_060
+3 HMW_082
+3 HMW_202
+3 IC27_046
+2 IC27_060
+2 IC27_172
+2 LAW_129
+2 LAW_133
+3 SHD_055
+3 SKY_046
+2 SKY_049
+3 SKY_053
+2 SKY_250
+2 SOR_069
