@@ -3643,8 +3643,13 @@ foreach($CardActivateAbilityCountData as $gaWhiteoutCardID => $gaWhiteoutCount) 
         $gaWhiteoutKey = $gaWhiteoutCardID . ":" . $gaWhiteoutIdx;
         $gaWhiteoutOriginal = $activateAbilityPrereqs[$gaWhiteoutKey] ?? null;
         $activateAbilityPrereqs[$gaWhiteoutKey] = function($player, $mzID, $abilityIndex) use ($gaWhiteoutOriginal) {
-            if(GATotalWhiteoutBlocks($player, $mzID)) return false;
-            return $gaWhiteoutOriginal === null ? true : $gaWhiteoutOriginal($player, $mzID, $abilityIndex);
+            if(GATotalWhiteoutBlocks($player, $mzID) || GACBLActivatedBlocked(GetZoneObject($mzID))) return false;
+            $tax=GACBLRelicTax(GetZoneObject($mzID));
+            if(CountAvailableReservePayments($player)<$tax)return false;
+            $oldBudget=$GLOBALS['gaAbilityTaxBudget'] ?? 0;
+            $GLOBALS['gaAbilityTaxBudget']=$oldBudget+$tax;
+            try { return $gaWhiteoutOriginal === null ? true : $gaWhiteoutOriginal($player, $mzID, $abilityIndex); }
+            finally { $GLOBALS['gaAbilityTaxBudget']=$oldBudget; }
         };
     }
 }
@@ -3699,3 +3704,8 @@ $cardActivatedAbilities["x79cuuw5vo:0"] = function($player) {
     DecisionQueueController::AddDecision($player, "MZMULTICHOOSE", "0|" . count($choices) . "|" . implode("&", $choices), 1, tooltip:"Choose_cards_to_wither");
     DecisionQueueController::AddDecision($player, "CUSTOM", "FrostnipPirouetteWitherLoop", 1);
 };
+
+// Aenean Progression is now calculated once by the shared activation-cost hook,
+// from persistent resolution history (including CBL Purging Interference).
+// The legacy Repudiation row used an end-of-turn global-effect counter.
+$activationCostModifierAbilities['t91W06HOqY:0'] = function($player,$subjectObj,$currentValue,$sourceObj) { return 0; };

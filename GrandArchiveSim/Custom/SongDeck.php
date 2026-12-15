@@ -91,7 +91,11 @@ function GAFireSongPremiere(int $player, $entry): void {
     if ($ability === null) return;
     // Premiere has its own context; never inherit the Song's declared targets.
     DecisionQueueController::StoreVariable('mzID', 'EffectStack-'.$entry->mzIndex);
-    $ability($player);
+    GASetTargetResolutionContext($player, $entry);
+    $oldSource = $GLOBALS['gaDeclaredSourceCard'] ?? null;
+    $GLOBALS['gaDeclaredSourceCard'] = $entry->CardID;
+    try { $ability($player); }
+    finally { $GLOBALS['gaDeclaredSourceCard'] = $oldSource; }
 }
 
 function GALoadSongDeck(int $player, array $deck): void {
@@ -122,4 +126,118 @@ function GAValidateSongDeck(array $deck): string {
         $names[$name] = true;
     }
     return '';
+}
+
+// Inner lineage contains printed card identities, not field objects. Exclude the
+// current champion, Spirits, and non-champion attachments such as Curses.
+function GAInnerChampionCostChoices(int $player, string $ref): array {
+    $champion = GetZoneObject($ref);
+    if ($champion === null || $champion->removed || HasNoAbilities($champion) || intval($champion->Controller ?? 0) !== $player
+        || !PropertyContains(EffectiveCardType($champion), 'CHAMPION')) return [];
+    $choices = [];
+    foreach ($champion->Subcards ?? [] as $index => $id) {
+        if (PropertyContains(CardType($id), 'CHAMPION') && !PropertyContains(CardSubtypes($id), 'SPIRIT')) $choices[$index] = $id;
+    }
+    return $choices;
+}
+
+function GAQueueInnerChampionCost(int $player, string $ref): void {
+    $choices = GAInnerChampionCostChoices($player, $ref);
+    if (!$choices) return;
+    $obj = GetZoneObject($ref);
+    $labels = [];
+    foreach ($choices as $index => $id) $labels[] = str_replace([' ', '|', '&'], '_', CardName($id)).'_('.($index+1).')';
+    $payload = rawurlencode(json_encode($choices));
+    DecisionQueueController::AddDecision($player, 'MZMODAL', '1|1|'.implode('&', $labels), 100,
+        tooltip:'Banish_a_non-Spirit_champion_from_inner_lineage');
+    DecisionQueueController::AddDecision($player, 'CUSTOM', 'GAInnerChampionCost|'.$obj->UniqueID.'|'.$payload, 100, dontSkipOnPass:1);
+}
+
+function GAResolveInnerChampionCost(int $player, array $parts, $answer): void {
+    $ref = FindFieldMzByUniqueID(intval($parts[0] ?? 0));
+    $choices = $ref === '' ? [] : GAInnerChampionCostChoices($player, $ref);
+    $offered = json_decode(rawurldecode($parts[1] ?? ''), true);
+    if (!is_array($offered)) $offered = [];
+    $keys = array_keys($offered);
+    $index = is_string($answer) && ctype_digit($answer) ? ($keys[intval($answer)] ?? null) : null;
+    if ($index === null || !isset($choices[$index]) || $choices[$index] !== ($offered[$index] ?? null)) {
+        // A mandatory cost cannot be declined or paid with a forged/stale selection.
+        if ($choices) GAQueueInnerChampionCost($player, $ref);
+        else {
+            $queue = &GetDecisionQueue($player);
+            $queue = array_values(array_filter($queue, fn($d) => $d->Param !== 'AbilityActivated|H7UiwwSLS5|0'));
+        }
+        return;
+    }
+    $champion = GetZoneObject($ref);
+    $id = $champion->Subcards[$index];
+    array_splice($champion->Subcards, $index, 1);
+    if (isset($champion->Counters['gaLineageUnplayed'])) {
+        array_splice($champion->Counters['gaLineageUnplayed'], $index, 1);
+        if (!in_array(1, $champion->Counters['gaLineageUnplayed'], true)) unset($champion->Counters['gaLineageUnplayed']);
+    }
+    MZAddZone($player, 'myBanish', $id);
+}
+
+function GADeclarePendingPremiereTargets(): bool {
+    global $premiereTargetsAbilities, $playerID;
+    foreach(array_reverse(GetLiveEffectStackEntries()) as $entry) {
+        if(($entry->TriggerType ?? '') !== 'PREMIERE' || !empty($entry->Counters['premiereDeclared'])) continue;
+        $entry->Counters['premiereDeclared'] = 1;
+        if(!isset($premiereTargetsAbilities[$entry->CardID.':0'])) continue;
+        $saved = $playerID; $playerID = intval($entry->Controller);
+        try { return GABeginTargetDeclaration($playerID, $entry, [], 'opportunity'); }
+        finally { $playerID = $saved; }
+    }
+    return false;
+}
+function GAAngelRegaliaTargets(int $player): array {
+    $refs = [];
+    foreach(GAAllFieldTargets(['REGALIA']) as $ref) {
+        $obj = GetZoneObject($ref);
+        if(intval($obj->Controller) === $player || CardCost_memory($obj->CardID) < 0 || CardMemoryCost($obj) > 1) continue;
+        $refs[] = $ref;
+    }
+    return FilterSpellshroudTargets($refs);
+}
+function GAAngelReturnRegalia(int $player, string $ref): void {
+    if(!in_array($ref,GAAngelRegaliaTargets($player),true)) return;
+    $obj = GetZoneObject($ref);
+    $owner = intval($obj->Owner); $controller = intval($obj->Controller);
+    $cost = CardMemoryCost($obj); $uid = intval($obj->UniqueID);
+    OnLeaveField($player,$ref);
+    $ref = FindFieldMzByUniqueID($uid);
+    if($ref === '') return;
+    global $playerID;
+    $dest = $owner === intval($playerID) ? 'myMaterial' : 'theirMaterial';
+    $moved = MZMove($player,$ref,$dest);
+    if($moved !== null && $cost === 1) DrawIntoMemory($controller,1);
+}
+function GAParfaitFoodChoices(int $controller, int $recipient): string {
+    $refs = [];
+    foreach(GetField($controller) as $i=>$obj) {
+        if($obj->removed || intval($obj->Controller) !== $controller || !PropertyContains(EffectiveCardType($obj),'ITEM')
+            || !PropertyContains(EffectiveCardSubtypes($obj),'FOOD')) continue;
+        $refs[] = ($controller === $recipient ? 'my' : 'their').'Field-'.$i;
+    }
+    return implode('&',$refs);
+}
+function GAParfaitGiveFood(int $recipient, int $controller, string $ref): void {
+    $choices = explode('&',GAParfaitFoodChoices($controller,$recipient));
+    if(!in_array($ref,$choices,true)) return;
+    global $playerID;
+    $actualRef = $recipient === intval($playerID) ? $ref : FlipZonePerspective($ref);
+    if(GAChangeFieldController($actualRef,$recipient)) DrawIntoMemory($controller,1);
+}
+
+// Coruscant IEM checks only its controller's live, revealed fire Songs.
+function GACanActivateCoruscantIEM($player, $mzID) {
+    $source = GetZoneObject($mzID);
+    if($source === null || $source->removed || intval($source->Controller ?? 0) !== intval($player)
+        || HasNoAbilities($source) || !IsCasellaBonusActive($player)) return false;
+    foreach(GetSong($player) as $song) {
+        if(!$song->removed && intval($song->FaceUp) === 1
+            && PropertyContains(EffectiveCardElement($song), 'FIRE')) return true;
+    }
+    return false;
 }

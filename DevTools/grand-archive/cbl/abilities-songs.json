@@ -42,6 +42,137 @@
         "macroName": "Enter",
         "abilityCode": "await Empower($player, 2, \"AilaEbfFA9\");\n$champion = GetPlayerChampion($player);\nif($champion !== null && GetCounterCount($champion, \"aria\") >= 5) {\n    Draw($player, 1);\n}"
       }
+    ],
+    "H7UiwwSLS5": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "$amount = 0;\nforeach(GetBanish($player) as $card) {\n    if(!$card->removed && PropertyContains(EffectiveCardElement($card), \"ARCANE\")) ++$amount;\n}\nRecoverChampion($player, $amount);"
+      },
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "$choices = GASingSongChoices($player);\nif($choices === \"\") return;\n$chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\nGASingSong($player, $chosen);"
+      }
+    ],
+    "3TSih3nbDE": [
+      {
+        "macroName": "PremiereTargets",
+        "abilityCode": "return [GATargetSpec(\"regalia\", GAAngelRegaliaTargets($player), 0, 1)];"
+      },
+      {
+        "macroName": "Premiere",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$target = GAReadDeclaredTarget(\"regalia\", GAAngelRegaliaTargets($player));\nif($target !== \"-\") GAAngelReturnRegalia($player, $target);"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$count = 0;\nforeach(GetSong($player) as $song) {\n    if(!$song->removed && intval($song->FaceUp) === 1) ++$count;\n}\nif($count >= 4) RecoverChampion($player, 4);"
+      }
+    ],
+    "PeunLtKX0J": [
+      {
+        "macroName": "PremiereTargets",
+        "abilityCode": "$targets = array_merge(ZoneSearch(\"myGraveyard\"), ZoneSearch(\"theirGraveyard\"));\nreturn [GATargetSpec(\"graveyard\", $targets, 0, 2, \"targets\", 0, \"same-graveyard\")];"
+      },
+      {
+        "macroName": "Premiere",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$targets = array_merge(ZoneSearch(\"myGraveyard\"), ZoneSearch(\"theirGraveyard\"));\n$chosen = GAReadDeclaredTarget(\"graveyard\", $targets);\nGAEachDeclaredTarget($player, $chosen, function($controller, $ref) {\n    $destination = str_starts_with($ref, \"my\") ? \"myBanish\" : \"theirBanish\";\n    MZMove($controller, $ref, $destination);\n});"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"opponent\", ZoneSearch(\"theirField\", [\"CHAMPION\"]), 0, 1, \"player\")];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$controller = $player;\n$opponent = GAReadDeclaredPlayer(\"opponent\");\nif($opponent !== 3 - $controller) return;\n$choices = GAParfaitFoodChoices($controller, $opponent);\nif($choices !== \"\") {\n    $chosen = await $opponent.MZChoose($choices, \"Choose_a_Food_to_gain_control_of\");\n    GAParfaitGiveFood($opponent, $controller, $chosen);\n}"
+      }
+    ],
+    "GsqkZRdoMA": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "if(IsHarmonizeActive($player)) {\n    await Empower($player, 2, \"GsqkZRdoMA\");\n}\nif(!IsCasellaBonusActive($player)) return;\n$choices = GASingSongChoices($player);\nif($choices !== \"\") {\n    $chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\n    GASingSong($player, $chosen);\n}"
+      }
+    ],
+    "MVc3eVZ3TB": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$amount = 1 + count(ZoneSearch(\"myField\", [\"ALLY\"]));\nawait Empower($player, $amount, \"MVc3eVZ3TB\");\n$forese = false;\nforeach(GetField($player) as $ally) {\n    if(!$ally->removed && PropertyContains(EffectiveCardType($ally), \"ALLY\") && CardName($ally->CardID) === \"Forese, Fervid Cantor\") $forese = true;\n}\nif(!$forese) return;\nif(!IsCasellaBonusActive($player)) return;\n$choices = GASingSongChoices($player);\nif($choices !== \"\") {\n    $chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\n    GASingSong($player, $chosen);\n}"
+      }
+    ],
+    "e98gIgkwfC": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "if(!IsCasellaBonusActive($player)) return;\n$choices = GASingSongChoices($player);\nif($choices === \"\") return;\n$chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\nGASingSong($player, $chosen);"
+      }
+    ],
+    "uKSqanN2kS": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$amount = 0;\nforeach(GetGraveyard($player) as $card) {\n    if(!$card->removed && PropertyContains(EffectiveCardElement($card), \"WATER\")) ++$amount;\n}\n$amount = min(4, $amount);\nawait Empower($player, $amount, \"uKSqanN2kS\");"
+      }
+    ],
+    "Co4e64y6YJ": [
+      {
+        "macroName": "ActivateAbility",
+        "prereqCode": "return GACanActivateCoruscantIEM($player, $mzID);",
+        "abilityCode": "$champion = FindChampionMZ($player);\nif($champion !== null) DealDamage($player, \"Co4e64y6YJ\", $champion, 3);\n$choices = GASingSongChoices($player);\nif($choices === \"\") return;\n$chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\nGASingSong($player, $chosen);"
+      }
+    ],
+    "w6vhzerqIU": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"primary\", GAAllFieldTargets())];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$target = GAReadDeclaredTarget(\"primary\", GAAllFieldTargets());\nif($target === \"-\") return;\nDealDamage($player, $mzID, $target, 4);\nif(!IsCasellaBonusActive($player)) return;\n$choices = GASingSongChoices($player);\nif($choices === \"\") return;\n$chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\nGASingSong($player, $chosen);"
+      }
+    ],
+    "B2M4UK3UB2": [
+      {
+        "macroName": "Premiere",
+        "abilityCode": "await Empower($player, 2, \"B2M4UK3UB2\");"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$champion = GetPlayerChampion($player);\nif($champion === null || GetCounterCount($champion, \"aria\") < 3) return;\n$pay = await $player.YesNo(\"Remove_three_aria_to_draw_into_memory?\");\nif($pay !== \"YES\") return;\n$champion = GetPlayerChampion($player);\n$championMZ = FindChampionMZ($player);\nif($champion === null || $championMZ === null || GetCounterCount($champion, \"aria\") < 3) return;\nRemoveCounters($player, $championMZ, \"aria\", 3);\nDrawIntoMemory($player, 1);"
+      }
+    ],
+    "494zcdJQbw": [
+      {
+        "macroName": "Premiere",
+        "abilityCode": "AddGlobalEffects($player, \"494zcdJQbw\");"
+      },
+      {
+        "macroName": "ActivationCostModifier",
+        "abilityCode": "global $suspendModifierConsumption;\nif($sourceObj === null || ($sourceObj->_sourceZone ?? \"\") !== \"GlobalEffects\" || intval($sourceObj->Controller) !== $player) return 0;\nif(!PropertyContains(EffectiveCardType($subjectObj), \"ALLY\")) return 0;\nif(empty($suspendModifierConsumption)) RemoveGlobalEffect($player, \"494zcdJQbw\");\nreturn -2;"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "if(GetInfluence($player) <= 7) ScavengeForType($player, 7, \"ALLY\");"
+      }
+    ],
+    "GyWSMnMM1Y": [
+      {
+        "macroName": "Premiere",
+        "abilityCode": "$elements = [\"NORM\", \"FIRE\", \"WATER\", \"WIND\", \"ARCANE\", \"ASTRA\", \"CRUX\", \"EXIA\", \"LUXEM\", \"NEOS\", \"TERA\", \"UMBRA\"];\nfor($i = 0; $i < count($elements); ++$i) {\n    $element = $elements[$i];\n    $choices = [];\n    foreach(array_merge(ZoneSearch(\"myField\", [\"ALLY\"]), ZoneSearch(\"theirField\", [\"ALLY\"])) as $ref) {\n        if(!GetZoneObject($ref)->removed && PropertyContains(EffectiveCardElement(GetZoneObject($ref)), $element)) $choices[] = $ref;\n    }\n    $choices = implode(\"&\", $choices);\n    if($choices !== \"\") {\n        $prompt = \"You_may_buff_one_\" . $element . \"_ally\";\n        $chosen = await $player.MZMayChoose($choices, $prompt);\n        if($chosen !== \"-\" && !GetZoneObject($chosen)->removed && in_array($chosen, array_merge(ZoneSearch(\"myField\", [\"ALLY\"]), ZoneSearch(\"theirField\", [\"ALLY\"]))) && PropertyContains(EffectiveCardElement(GetZoneObject($chosen)), $elements[$i])) {\n            AddCounters($player, $chosen, \"buff\", 1);\n        }\n    }\n}"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"ally\", GAAllFieldTargets([\"ALLY\"]), 0, 1)];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$target = GAReadDeclaredTarget(\"ally\", GAAllFieldTargets([\"ALLY\"]));\nif($target !== \"-\") AddTurnEffect($target, \"PREVENT_ALL_3\");"
+      }
+    ],
+    "REWb9iR49h": [
+      {
+        "macroName": "Premiere",
+        "abilityCode": "$choices = [];\nforeach(GetMemory($player) as $i => $card) {\n    if(!$card->removed) $choices[] = \"myMemory-\" . $i;\n}\nif(empty($choices)) return;\n$maximum = min(3, count($choices));\n$choiceString = implode(\"&\", $choices);\n$selected = await $player.MZMultiChoose($choiceString, 0, $maximum, \"Banish_up_to_three_cards_from_memory\");\n$choices = ZoneSearch(\"myMemory\");\n$banished = 0;\nforeach(array_slice(array_unique(explode(\"&\", $selected)), 0, 3) as $ref) {\n    if(!in_array($ref, $choices)) continue;\n    $card = GetZoneObject($ref);\n    if($card === null || $card->removed) continue;\n    if(MZMove($player, $ref, \"myBanish\") !== null) ++$banished;\n}\nif($banished > 0) Draw($player, $banished);"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$songs = 0;\nforeach(GetSong($player) as $song) {\n    if(!$song->removed && intval($song->FaceUp) === 1) ++$songs;\n}\nif($songs < 4) return;\n$amount = 0;\nforeach(GetBanish($player) as $card) {\n    if(!$card->removed && PropertyContains(EffectiveCardElement($card), \"ARCANE\")) ++$amount;\n}\n$amount = min(6, $amount);\nif($amount === 0) return;\nforeach(GetField($player) as $i => $ally) {\n    if(!$ally->removed && PropertyContains(EffectiveCardType($ally), \"ALLY\")) AddTurnEffect(\"myField-\" . $i, \"REWb9iR49h_POWER_\" . $amount);\n}"
+      }
     ]
   }
 }

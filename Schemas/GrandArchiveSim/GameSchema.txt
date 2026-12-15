@@ -34,9 +34,12 @@ Macro: Name=CardActivationDeclared(cardID,element,type,targets); Action={}
 Macro: Name=ActivationTargets(mzID); Action={}
 Macro: Name=ActivationCompleted(mzID); Action={}
 Macro: Name=Premiere(mzID); Action={}
+Macro: Name=PremiereTargets(mzID); Action={}
 Macro: Name=DeclaredCardResolution(mzID); Action={}
 Macro: Name=DeclaredPlayResolution(mzID); Action={}
 Macro: Name=StaticPropertyModifier(property,subjectObj,sourceObj); MacroType=ValueModifier; ReturnType=Int; ModifierMode=Delta; DefaultValue=0
+Macro: Name=EnterTargets(mzID); Action={}
+Macro: Name=KillTargets(mzID); Action={}
 Macro: Name=Enter(mzID); ChoiceFunction=OnEnter; Action={}
 Macro: Name=ReserveCard(); Choice={MZCHOOSE:myHand}; AfterChoice=OnCardReserved; Action={}
 Macro: Name=CardActivated(mzID); ChoiceFunction=OnCardActivated; Toast=Card; ToastCardParam=mzID; ToastLabel=Activated; Action={}
@@ -54,6 +57,9 @@ Macro: Name=BeginRecollection(mzID); Action={}
 Macro: Name=BeginEnd(mzID); Action={}
 Macro: Name=EscortHit(mzID); Action={}
 Macro: Name=AlternativeCost(mzID,reserveCost); Action={}
+Macro: Name=ReservePayment(); Action={}
+Macro: Name=AutomatonTargets(mzID); Action={}
+Macro: Name=AutomatonResolution(mzID); Action={}
 Macro: Name=OnFoster(mzID); ChoiceFunction=OnFosterTrigger; Action={}
 Deck - CardID:string
 AddReplacement: DeckAddReplacement
@@ -61,6 +67,7 @@ BeforeAdd: TokenCeaseBeforeAdd
 Display: Visibility=Private, Mode=Single, BindTo=DeckSlot
 Macros: Shuffle
 Banish - CardID:string, TurnEffects:array[string], Counters:json
+BeforeRemove: GACompiledLeaving
 BeforeAdd: TokenCeaseBeforeAdd
 AfterAdd: BanishAfterAdd
 Index: TurnEffects

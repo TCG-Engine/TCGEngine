@@ -69,7 +69,10 @@ function GAStaticProperty($player, $property, $subjectObj = null) {
         $source->_sourceZone = "GlobalEffects";
         $value += EvaluateStaticPropertyModifier($source->CardID, $player, $property, $subjectObj, $source);
     }
-    return $value;
+    if($property==='power' && $subjectObj!==null && PropertyContains(EffectiveCardType($subjectObj),'ALLY') && PropertyContains(EffectiveCardSubtypes($subjectObj),'AUTOMATON')) {
+        foreach(GetField(3-intval($player)) as $source) if(!$source->removed && $source->CardID==='WRgClnHgQK' && !HasNoAbilities($source)) $value+=EvaluateStaticPropertyModifier($source->CardID,3-intval($player),$property,$subjectObj,$source);
+    }
+    return $value + GAEnemyProgramProperty($player, $property, $subjectObj);
 }
 
 function GATricastlesHandCosts($player) {
@@ -1208,7 +1211,7 @@ function GALightweaverOrderPick($player) {
         $recipient = $entry['context']['revealIdentityCardID'] ?? $entry['cardID'];
         $labels[] = str_replace([' ', '&', '|'], ['_', '', ''], CardName($entry['cardID']) . ' ability on ' . CardName($recipient));
     }
-    DecisionQueueController::AddDecision($player, 'MZMODAL', '1|1|' . implode('&', $labels), 100, 'Choose_the_reveal_ability_to_resolve_next');
+    DecisionQueueController::AddDecision($player, 'MZMODAL', '1|1|' . implode('&', $labels), 100, 'Choose_the_ability_to_resolve_next');
     DecisionQueueController::AddDecision($player, 'CUSTOM', 'LightweaverOrderPick', 100);
 }
 $customDQHandlers['LightweaverOrderPick'] = function($player, $parts, $answer) {
