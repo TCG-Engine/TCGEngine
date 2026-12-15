@@ -8,14 +8,15 @@ import { chromium, firefox, webkit } from 'playwright';
 
 const root = process.cwd();
 const sessionPath = mkdtempSync(join(tmpdir(), 'fab-roguelike-'));
-let html, localHtml, disabledHtml;
-function renderPage(local, packEnabled) {
+let html, localHtml, disabledHtml, menuHtml;
+function renderPage(local, packEnabled, page = 'Roguelike') {
     const host = local ? "$_SERVER['HTTP_HOST'] = 'localhost:3100';" : '';
     return execFileSync('php', ['-d', `session.save_path="${sessionPath}"`, '-r',
-        `$_SERVER['DOCUMENT_ROOT'] = dirname(getcwd()); ${host} require 'SharedUI/Sites/FaBSim/Roguelike.php';`
+        `$_SERVER['DOCUMENT_ROOT'] = dirname(getcwd()); ${host} require 'SharedUI/Sites/FaBSim/${page}.php';`
     ], {encoding: 'utf8', env: {...process.env, FAB_ROGUELIKE_CONTENT_PACK_1: packEnabled ? '1' : '0'}});
 }
 try {
+    menuHtml = renderPage(false, true, 'MainMenu');
     html = renderPage(false, true);
     localHtml = renderPage(true, true);
     disabledHtml = renderPage(true, false);
@@ -28,6 +29,7 @@ const engines = { chromium, firefox, webkit };
 const origin = 'https://fab-roguelike.test';
 const localOrigin = 'http://localhost:3100';
 const path = '/TCGEngine/SharedUI/Sites/FaBSim/Roguelike.php';
+const menuPath = '/TCGEngine/SharedUI/Sites/FaBSim/MainMenu.php';
 const powers = ['rogue604', 'rogue603', 'rogue707'];
 const rewards = ['flying_kick_yellow', 'salt_the_wound_yellow', 'phoenix_flame_red', 'wounding_blow_red'];
 const deckChoices = ['head_jab_blue', 'fyendals_fighting_spirit_red', 'brand_with_cinderclaw_red', 'rise_up_red'];
@@ -82,6 +84,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         const routeRequest = async route => {
             const url = new URL(route.request().url());
             if (url.origin !== origin && url.origin !== localOrigin) return route.abort();
+            if (url.pathname === menuPath) return route.fulfill({contentType: 'text/html', body: menuHtml});
             if (url.pathname === path) {
                 const body = url.origin === localOrigin ? (url.search ? disabledHtml : localHtml) : html;
                 return route.fulfill({contentType: 'text/html', body});
@@ -100,6 +103,38 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             }
         };
         await page.route('**/*', routeRequest);
+        async function checkShortWindows(screen) {
+            await page.locator('main img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
+            for (const [width, height] of [[1366, 640], [1280, 720], [1024, 576], [800, 600]]) {
+                await page.setViewportSize({width, height});
+                const overflow = await page.evaluate(() => {
+                    const root = document.documentElement;
+                    return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];
+                });
+                assert.deepEqual(overflow, [0, 0], `${name} ${screen} overflow at ${width}×${height}`);
+            }
+        }
+        await page.goto(origin + menuPath);
+        await checkShortWindows('main menu');
+        await page.goto(localOrigin + path);
+        await checkShortWindows('hero selection');
+        // Lexi has four backgrounds with long starting deck lists.
+        await page.getByRole('button', {name: 'Lexi', exact: true}).press('Enter');
+        await checkShortWindows('backgrounds');
+        await page.locator('.fab-run-backgrounds button').first().press('Enter');
+        await checkShortWindows('regions');
+        await page.locator('.fab-solana').press('Enter');
+        await checkShortWindows('starting powers');
+        await page.locator('.fab-powers button').first().press('Enter');
+        await checkShortWindows('opening map');
+        await loadRun(page, null, localOrigin);
+        await page.getByRole('button', {name: 'Fai', exact: true}).press('Enter');
+        await page.locator('.fab-run-backgrounds button').first().press('Enter');
+        await page.locator('.fab-savage').press('Enter');
+        await page.locator('.fab-powers button').first().press('Enter');
+        await checkShortWindows('Savage Lands arrival');
+        await page.getByRole('button', {name: 'Continue to map'}).press('Enter');
+        await checkShortWindows('Savage Lands map');
         for (const width of [1280, 320]) {
             await page.setViewportSize({width, height: 850});
             await loadRun(page, {...run, travel: [], battle: {opponent: 'rogue001', gameName: '998', authKey: 'test'}}, localOrigin);
@@ -405,6 +440,15 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             assert.equal(await markers.count(), routeRows[1].length);
 
             await loadRun(page, null);
+            await page.goto(origin + menuPath);
+            const campaign = page.locator('.fab-mode-roguelike');
+            assert.match(await campaign.innerText(), /Start a run/);
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            await page.locator('#deck-input').fill('Custom deck');
+            assert.ok(await page.locator('#fab-default-deck').isHidden());
+            await page.locator('#deck-input').fill('');
+            assert.ok(await page.locator('#fab-default-deck').isVisible());
+            await campaign.press('Enter');
             const setupCards = page.locator('.fab-run-image-choice');
             const chooseHero = page.getByRole('heading', { name: 'Choose a hero' });
             const chooseBackground = page.getByRole('heading', { name: 'Choose a background to begin' });
@@ -450,6 +494,13 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             assert.equal(newRun.campaign, 'solana_frontier');
             assert.equal(newRun.archiveFight, null);
             assert.equal(await setupCards.count(), 3);
+            assert.equal(await setupCards.locator('.fab-run-power-rules').count(), 3);
+            assert.deepEqual(await layoutErrors(setupCards), [], `${name} starting powers at ${width}px`);
+            await page.goto(origin + menuPath);
+            assert.match(await campaign.innerText(), /Continue run/);
+            await campaign.click();
+            await page.getByRole('heading', {name: 'Choose a starting power'}).waitFor();
+            assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey), newRun);
             const openingCards = await page.evaluate(key => {
                 const {legacy} = JSON.parse(document.getElementById('fab-run-content').textContent);
                 return JSON.parse(localStorage.getItem(key)).travel[0].stock.map(id => [id, legacy.powers[id].rarity]);
@@ -685,7 +736,7 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.equal(await arrival.count(), 0);
         assert.equal(await localMap.locator('.fab-run-map-field [data-kind="event"]').count(), 6);
         assert.equal(await localMap.locator('.fab-run-map-field [data-kind="hunt"]').count(), 4);
-        assert.equal(await localMap.locator('.fab-run-map-field [data-kind="combat"]').count(), 7);
+        assert.equal(await localMap.locator('.fab-run-map-field [data-kind="combat"]').count(), 5);
         assert.equal(await localMap.locator('.fab-run-map-story button').count(), 0);
         await page.reload();
         await localMap.waitFor();
@@ -705,6 +756,8 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             }
         }
         const openingMapSave = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        openingMapSave.route = [['rogue001', 'rogue004'], ['rogue033', 'rogue034'], ['rogue040']];
+        await loadRun(page, openingMapSave);
         const riverbank = localMap.getByRole('button', {name: /^Follow the riverbank/});
         const brawnhide = localMap.getByRole('button', {name: /^Cross the brawnhide trail/});
         const woottonhogNote = localMap.getByText(/The Woottonhog hits harder/);
@@ -830,12 +883,28 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         assert.equal(fresh.campaign, 'savage_lands');
         assert.equal(fresh.act, 'savage_lands');
         assert.equal(fresh.health, 20);
-        assert.equal(fresh.route.length, 7);
+        assert.deepEqual(fresh.route.map(row => row.length), [2, 2, 2, 2, 2, 2, 1]);
+        assert.deepEqual(fresh.huntRoute[3].length, 2);
+        assert.deepEqual(fresh.huntRoute[6].length, 2);
         await page.locator('.fab-run-image-choice').first().click();
         await page.getByRole('button', {name: 'Continue to map'}).click();
         const campaignMap = page.getByRole('group', {name: 'Savage Lands', exact: true});
-        assert.equal(await campaignMap.locator('[data-kind="combat"]').count(), 15);
-        assert.equal(await campaignMap.locator('[data-kind="hunt"]').count(), 5);
+        assert.equal(await campaignMap.locator('[data-kind="combat"]').count(), 13);
+        assert.equal(await campaignMap.locator('[data-kind="hunt"]').count(), 4);
+        await page.reload();
+        await campaignMap.waitFor();
+        const reloaded = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        assert.deepEqual(reloaded.route, fresh.route);
+        assert.deepEqual(reloaded.huntRoute, fresh.huntRoute);
+        const legacyRoute = fresh.route.map((row, round) => round === 0 ? ['rogue001', 'rogue004', 'rogue038'] : row);
+        await loadRun(page, {...reloaded, route: legacyRoute, battle: null, encounterPreview: 'rogue038'});
+        const migrated = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+        assert.equal(migrated.route[0].length, 2);
+        assert.ok(migrated.route[0].includes('rogue038'), 'Keep the encounter already selected in an older save');
+        reloaded.route[0] = ['rogue001', 'rogue004'];
+        reloaded.route[3] = ['rogue033', 'rogue034'];
+        reloaded.huntRoute[3] = ['rogue035', 'rogue036'];
+        await loadRun(page, reloaded);
         for (const width of [320, 900]) {
             await page.setViewportSize({width, height: 850});
             assert.deepEqual(await layoutErrors(campaignMap.locator('button.fab-run-map-marker')), [],
@@ -857,6 +926,9 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         }
         await playSavageFight(/Woottonhog, 10 life/, 'rogue001', 0);
         await playSavageFight(/Scarbit Pair, 12 life/, 'rogue041', 1);
+        await campaignMap.getByRole('button', {name: /Avalanche Caller, 18 life/}).click();
+        await page.getByText(/Rockslide — Each hit for 4 or more/).waitFor();
+        await page.getByRole('button', {name: 'Back', exact: true}).click();
         await playSavageFight(/Togark the Wrangler, 16 life/, 'rogue043', 2);
         await playSavageFight(/Rek’vas Venomscale, 19 life/, 'rogue035', 3, 'Scabskin Leathers');
         await campaignMap.getByRole('img', {name: /Rek’vas Venomscale, defeated/}).waitFor();

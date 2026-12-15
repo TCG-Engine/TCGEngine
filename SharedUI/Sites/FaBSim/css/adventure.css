@@ -1,0 +1,205 @@
+/* The menu and the first choices in Blackjack's Tavern share a warm, brass frame. */
+.fab-home.fab-start,.fab-home:has(.fab-setup){max-width:1160px}
+.fab-start,.fab-home:has(.fab-setup){--brass:#f1cb83;--ivory:#fff3db}
+.fab-start :is(a,button,textarea,select):focus-visible,.fab-setup button:focus-visible{
+  outline:3px solid #ffe2a4;outline-offset:3px
+}
+.fab-start .fab-mode-roguelike{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  min-height:clamp(270px,37vh,420px);box-sizing:border-box;padding:clamp(22px,4vw,52px);
+  background:linear-gradient(90deg,#100d0bfa,#170e09ce 29%,transparent 74%),
+    url('/TCGEngine/FaBSim/Assets/Playmats/Solana.webp') center 45% / cover;
+  color:var(--ivory);text-decoration:none;border:1px solid #ad8650;border-radius:13px;
+  box-shadow:inset 0 0 40px #1d0d0670,0 12px 32px #0005
+}
+.fab-home .fab-kicker{color:var(--brass);font:700 12px/1.4 'Segoe UI',sans-serif;text-transform:uppercase;letter-spacing:.16em}
+.fab-mode-roguelike strong{font:700 clamp(40px,5vw,68px)/1.15 Georgia,serif;letter-spacing:-.035em;margin:4px 0 8px}
+.fab-intro{max-width:38ch;font:17px/1.5 'Segoe UI',sans-serif;text-shadow:0 1px 4px black}
+.fab-enter{display:flex;align-items:center;gap:24px;padding:0 20px;min-height:46px;margin-top:24px;
+  border:1px solid #ffe0a0;border-radius:6px;background:linear-gradient(#ffdf99,#d9a356);
+  color:#2a180b;font:700 16px 'Segoe UI',sans-serif;box-shadow:0 3px 12px #0006}
+.fab-start .fab-enter span{color:#2a180b;font:inherit}
+.fab-menu-grid h2 label,.fab-bot-picker label{font:inherit;color:inherit;margin:0}
+.fab-start .fab-enter span:last-child,.fab-mode span{font-size:22px}
+.fab-mode-roguelike:is(:hover,:focus-visible) .fab-enter{background:#ffe3a2}
+.fab-menu-page .fab-start .fab-menu-grid,.fab-menu-page .fab-run:has(.fab-setup) .fab-panel{
+  background:linear-gradient(125deg,#271f19f5,#151312f7);border-color:#896b43;padding:clamp(16px,2vw,28px)
+}
+.fab-menu-grid{display:grid;grid-template-columns:4fr 5fr;gap:24px;margin-top:18px}
+.fab-menu-grid > div{min-width:0;display:flex;flex-direction:column;gap:14px}
+.fab-menu-grid h2{font:700 23px/1.2 Georgia,serif;margin:0;color:var(--ivory)}
+.fab-loadout{padding-right:24px;border-right:1px solid #dab98142}
+.fab-loadout,.fab-matches{color:#e2d9ca;font:15px/1.4 'Segoe UI',sans-serif}
+#fab-default-deck a{color:var(--brass);display:inline-block;margin-left:8px}
+#fab-default-deck{line-height:40px}
+.fab-menu-grid :is(textarea,select){
+  min-width:0;flex:1;margin:0;box-sizing:border-box;padding:8px 12px;color:#fff1df;
+  background-color:#100e0d;border:1px solid #77634d;border-radius:6px;font:inherit
+}
+.fab-menu-grid textarea{resize:vertical;width:100%;min-height:82px}
+.fab-menu-grid textarea::placeholder{color:#c0b5a7}
+.fab-bot-picker{display:flex;align-items:center;gap:12px}
+.fab-bot-picker select{width:0;min-height:40px}
+.fab-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1}
+.fab-start .fab-panel button.fab-mode{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin:0;padding:14px;min-height:82px;height:auto;white-space:normal;text-align:left;
+  color:#fff6e6;border:1px solid #93764e;border-radius:8px;font:700 17px/1.25 'Segoe UI',sans-serif;
+  background:linear-gradient(90deg,#0e0906f5,#130d09a8 60%,#10090045),var(--art) center / cover;
+  text-shadow:0 1px 4px black;cursor:pointer
+}
+.fab-mode-bot{--art:url('../assets/data-doll.webp')}
+.fab-mode-upf{--art:url('../assets/deathmatch-arena.webp')}
+.fab-mode span{color:var(--brass)}
+.fab-start .fab-panel button.fab-mode:hover,.fab-start .fab-mode-roguelike:hover{border-color:var(--brass);filter:brightness(1.1)}
+@media(max-width:820px){
+  .fab-menu-grid{grid-template-columns:minmax(0,1fr);gap:18px}
+  .fab-loadout{padding:0 0 18px;border-right:0;border-bottom:1px solid #dab98142}
+  .fab-menu-grid > div{gap:10px}
+  #fab-default-deck{line-height:1.6}
+}
+@media(max-width:560px){
+  .fab-start .fab-mode-roguelike{background-image:linear-gradient(90deg,#100b08f2,#170e0980),url('/TCGEngine/FaBSim/Assets/Playmats/Solana.webp')}
+  .fab-intro{font-size:15px}
+  .fab-modes{grid-template-columns:1fr}
+  .fab-start .fab-panel button.fab-mode{min-height:58px}
+  #fab-default-deck a{margin-left:0}
+}
+
+.fab-home .fab-run:has(.fab-setup){max-width:none}
+.fab-setup{gap:16px}
+.fab-step{display:flex;align-items:center;gap:16px;width:100%;padding-bottom:14px;border-bottom:1px solid #dcb07350}
+.fab-step-count,.fab-step-note{font:15px/1.45 'Segoe UI',sans-serif;color:#d6c4ad}
+.fab-run .fab-step-count{margin-left:auto;white-space:nowrap}
+.fab-step a,.fab-run .fab-step .fab-run-button{
+  display:inline-flex;align-items:center;gap:8px;margin:0;min-height:42px;padding:0 14px;box-sizing:border-box;
+  border:1px solid #917044;border-radius:6px;color:var(--ivory);text-decoration:none;font:600 15px 'Segoe UI',sans-serif
+}
+.fab-step a:hover{background:#493825}
+.fab-step :is(a,button)::before{content:'';width:7px;height:7px;border:solid var(--brass);border-width:0 0 2px 2px;transform:rotate(45deg)}
+.fab-run .fab-setup h2{font:700 clamp(25px,3vw,36px)/1.2 Georgia,serif;color:var(--ivory);scroll-margin-top:100px}
+.fab-setup .fab-run-dialogue{max-width:100%;color:#dfd1bf;font:17px/1.45 Georgia,serif}
+.fab-setup .fab-run-dialogue + .fab-run-dialogue{margin-top:-10px}
+.fab-setup .fab-run-card-choices{justify-content:center;gap:12px}
+.fab-run .fab-setup .fab-heroes > .fab-run-button{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:9px;flex:0 1 calc((100% - 72px)/7);text-align:center;
+  font:700 17px/1.3 Georgia,serif;color:var(--ivory)
+}
+.fab-heroes small{display:block;color:var(--brass);font:14px/1.5 'Segoe UI',sans-serif}
+.fab-setup .fab-run-choices{margin-block:6px}
+.fab-setup .fab-run-button-copy strong{font:700 21px/1.25 Georgia,serif;color:var(--ivory)}
+.fab-setup .fab-run-button-copy small{font:15px/1.45 'Segoe UI',sans-serif;color:#ede2d1}
+.fab-run-background-loadout b{color:var(--brass);font-weight:600}
+.fab-run .fab-setup .fab-run-backgrounds .fab-run-button{border-radius:9px;padding:16px}
+.fab-run .fab-setup .fab-regions > .fab-run-button{
+  align-items:flex-end;min-height:clamp(220px,33vh,340px);padding:22px;border-radius:9px;
+  background:linear-gradient(transparent 5%,#0e0a08ef 75%),var(--region) center / cover
+}
+.fab-solana{--region:url('/TCGEngine/FaBSim/Assets/Playmats/Solana.webp')}
+.fab-savage{--region:url('/TCGEngine/FaBSim/Assets/Playmats/Savage-Lands.webp')}
+.fab-setup .fab-regions strong{font-size:26px;text-shadow:0 2px 6px #000}
+.fab-setup .fab-regions strong::after{content:' →';color:var(--brass)}
+.fab-setup .fab-run-choices button:hover{border-color:var(--brass);filter:brightness(1.1)}
+@media(max-width:1000px){
+  .fab-run .fab-setup .fab-heroes > .fab-run-button{flex-basis:calc((100% - 36px)/4)}
+}
+@media(max-width:850px){
+  .fab-setup .fab-run-backgrounds{grid-template-columns:1fr}
+  .fab-setup .fab-run-button-layout-with-art{grid-template-columns:20% minmax(0,1fr);align-items:start}
+}
+@media(max-width:620px){
+  .fab-step{flex-wrap:wrap;gap:10px}
+  .fab-step .fab-kicker{order:1;width:100%;font-size:11px}
+  .fab-setup .fab-run-dialogue{font-size:15px}
+  .fab-run .fab-setup .fab-heroes > .fab-run-button{flex-basis:calc((100% - 24px)/3);font-size:15px}
+  .fab-setup .fab-regions{grid-template-columns:1fr}
+  .fab-run .fab-setup .fab-regions > .fab-run-button{min-height:170px;padding:14px}
+  .fab-run .fab-setup .fab-run-backgrounds .fab-run-button{padding:10px}
+  .fab-setup .fab-run-button-copy small{font-size:14px}
+}
+@media(max-width:360px){
+  .fab-run .fab-setup .fab-heroes > .fab-run-button{flex-basis:calc((100% - 12px)/2)}
+}
+
+.fab-run .fab-setup .fab-powers > .fab-run-image-choice{
+  max-width:210px;flex-basis:calc((100% - 24px)/3)
+}
+.fab-powers .fab-run-power-rules{font:15px/1.4 'Segoe UI',sans-serif;padding:10px 2px 0}
+.fab-setup .fab-run-actions{justify-self:center}
+@media(max-width:620px){
+  .fab-run .fab-setup .fab-powers > .fab-run-image-choice{
+    grid-template-columns:30% minmax(0,1fr);gap:12px;align-items:center;
+    max-width:none;flex-basis:100%;padding:8px;border:1px solid #876941;border-radius:8px
+  }
+  .fab-powers .fab-run-power-rules{padding:0;font-size:14px}
+}
+
+/* Short desktop windows, including the space left below browser chrome. */
+@media(min-width:760px) and (max-height:1050px){
+  .fab-menu-page .fab-home{padding-block:clamp(6px,4vh - 16px,20px)}
+  .fab-home .fab-home-header{margin-bottom:clamp(6px,3vh - 10px,16px)}
+  .fab-home .fab-home-logo{width:clamp(96px,20vh - 16px,160px)}
+  .fab-menu-page .fab-start .fab-menu-grid,.fab-menu-page .fab-run:has(.fab-setup) .fab-panel{
+    padding-block:clamp(10px,6vh - 24px,28px)
+  }
+  .fab-start .fab-mode-roguelike{
+    min-height:min(34vh,350px);padding-block:clamp(12px,12vh - 58px,48px)
+  }
+  .fab-mode-roguelike strong{font-size:clamp(38px,8vh,68px)}
+  .fab-enter{margin-top:clamp(10px,5vh - 18px,24px)}
+  .fab-menu-grid{margin-top:clamp(10px,3vh - 6px,18px)}
+  .fab-menu-grid > div,.fab-run .fab-setup,.fab-run .fab-panel{gap:clamp(8px,3vh - 10px,16px)}
+  .fab-setup .fab-step{padding-bottom:8px}
+  .fab-run .fab-setup h2{font-size:clamp(24px,4vh,36px)}
+  .fab-setup .fab-run-dialogue{font-size:16px;line-height:1.35}
+  .fab-setup .fab-run-dialogue + .fab-run-dialogue{margin-top:-5px}
+  .fab-setup .fab-run-choices{margin-block:0}
+  .fab-run .fab-setup .fab-heroes > .fab-run-button{flex-basis:calc((100% - 72px)/7)}
+  .fab-setup .fab-run-backgrounds{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fab-setup .fab-run-backgrounds:has(> :nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+
+  .fab-setup .fab-run-backgrounds .fab-run-button-layout{grid-template-columns:minmax(0,1fr)}
+  .fab-run .fab-setup .fab-run-backgrounds .fab-run-button{padding:12px}
+  .fab-setup .fab-run-backgrounds img{width:clamp(50px,14vh - 23px,96px)}
+  .fab-setup .fab-run-button-copy small{font-size:14px;line-height:1.35}
+  .fab-setup .fab-powers img{width:auto;max-width:100%;height:clamp(125px,45vh - 90px,290px);object-fit:contain;justify-self:center}
+  /* Wide routes stagger adjacent rows, so two rows share one marker height. */
+  .fab-run .fab-run-map-field{--route-row-height:clamp(25px,7vh - 20px,62px);height:clamp(305px,100vh - 260px,485px)}
+  .fab-run .fab-run-act-arrival > img,.fab-run .fab-run-card-scene{max-height:clamp(130px,100vh - 420px,460px)}
+  .fab-run .fab-run-map-story{padding-block:8px}
+  /* Keep the collapsed local-only tools in the gap between logo and links. */
+  .fab-run .fab-panel{position:relative}
+  .fab-run .fab-run-dev-tools:not([open]){
+    position:absolute;bottom:calc(100% + clamp(7px,3vh - 9px,17px));left:50%;
+    transform:translateX(-50%);padding:8px 12px;background:#241c16
+  }
+}
+@media(min-width:760px) and (max-width:1150px) and (max-height:1050px),
+      (min-width:760px) and (max-height:740px){
+  .fab-menu-page .fab-home{padding-inline:14px}
+  .fab-menu-page .fab-start .fab-menu-grid,.fab-menu-page .fab-run:has(.fab-setup) .fab-panel{padding:12px}
+  .fab-menu-grid{grid-template-columns:4fr 5fr;gap:14px}
+  .fab-loadout{padding:0 14px 0 0;border-right:1px solid #dab98142;border-bottom:0}
+  .fab-menu-grid textarea,.fab-start .fab-panel button.fab-mode{min-height:64px}
+  .fab-start .fab-panel button.fab-mode{padding:8px}
+  .fab-setup .fab-run-button-copy strong{font-size:18px}
+  .fab-run .fab-setup .fab-run-backgrounds .fab-run-button{padding:9px}
+  .fab-setup .fab-run-backgrounds .fab-run-button-layout{grid-template-columns:48px minmax(0,1fr);gap:8px}
+  .fab-setup .fab-run-backgrounds .fab-run-button-copy{display:contents}
+  .fab-setup .fab-run-backgrounds strong{align-self:center}
+  .fab-setup .fab-run-background-loadout{grid-column:1/-1;gap:6px}
+  .fab-setup .fab-run-background-loadout b{display:inline;margin-right:4px}
+  .fab-setup .fab-powers .fab-run-power-rules{font-size:14px;line-height:1.3}
+}
+@media(min-width:760px) and (max-height:620px){
+  .fab-start .fab-mode-roguelike{padding-block:10px}
+  .fab-mode-roguelike strong{margin-block:0}
+  .fab-start .fab-intro{line-height:1.3}
+  .fab-run .fab-setup .fab-heroes > .fab-run-button{max-width:24vh}
+  .fab-setup .fab-run-dialogue,.fab-setup .fab-step-note{font-size:14px}
+  .fab-run .fab-setup .fab-run-backgrounds{gap:6px}
+  .fab-run .fab-setup .fab-run-backgrounds .fab-run-button{padding:7px}
+  .fab-setup .fab-run-backgrounds .fab-run-button-layout{grid-template-columns:38px minmax(0,1fr);gap:6px}
+  .fab-setup .fab-run-button-copy small{line-height:1.25}
+  .fab-run .fab-run-map-story .fab-run-dialogue{font-size:14px;line-height:1.35;max-width:100%}
+}

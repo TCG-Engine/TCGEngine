@@ -42,6 +42,18 @@ $chosen = await $player.MZMultiChoose($targets, 0, $maximum, "Brilliant_Blender:
 PokeDiscardSelection($player, $chosen);
 PokeShuffle($player);
 CODE);
+$cards['sv05-085'][] = $ability('PokemonBenched', 'Dig Dig Dig', <<<'CODE'
+$search = await $player.YesNo('Dig_Dig_Dig:_search_your_deck?');
+if ($search === 'YES') {
+    $targets = PokeCandidates($player, 'Deck', 'basicFighting');
+    if ($targets !== '') {
+        $maximum = min(3, count(explode('&', $targets)));
+        $chosen = await $player.MZMultiChoose($targets, 0, $maximum, 'Dig_Dig_Dig:_discard_up_to_three_Basic_Fighting_Energy');
+        PokeDiscardSelection($player, $chosen);
+    }
+    PokeShuffle($player);
+}
+CODE, 'return PokeCount($player, "Deck") > 0;');
 foreach (['me02.5-196', 'me01-173'] as $id) $cards[$id][] = $ability('TrainerPlayed','Night Stretcher', <<<'CODE'
 $targets = PokeCandidates($player, 'Discard', 'pokemonOrEnergy');
 $chosen = await $player.MZChoose($targets, "Night_Stretcher:_recover_a_Pokémon_or_basic_Energy");

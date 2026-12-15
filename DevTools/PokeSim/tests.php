@@ -91,6 +91,39 @@ foreach (explode(' ', '30th-120 sv06-126 sv06-018 sv06-149 me06-080 me06-096 me0
 }
 $attack = ['type'=>'attack', 'player'=>1, 'source'=>'p1Active-0', 'index'=>0];
 
+$drilburDeck = PokeParseDeckText("1 Drilbur TEF 85\n59 mee-006");
+check(!PokeValidateDeck($drilburDeck), 'TEF 85 Drilbur passes deck validation');
+$benchDrilbur = ['type'=>'bench', 'player'=>1, 'source'=>'p1Hand-0'];
+foreach (['NO', 'zero', 'three', 'no matches'] as $search) {
+    fixture();
+    PokeAdd(1, 'Hand', 'sv05-085');
+    PokeAdd(1, 'Deck', 'sv05-161');
+    if ($search !== 'no matches') {
+        for ($i = 0; $i < 4; ++$i) PokeAdd(1, 'Deck', 'mee-006');
+    }
+    PokeApplyAction($benchDrilbur);
+    check(PokeDecisionOptions(1)['type'] === 'YESNO' && GetZoneObject('p1Bench-0')->CardID === 'sv05-085', 'Drilbur offers Dig Dig Dig when Benched from hand');
+    $randomBeforeSearch = GetRandomState();
+    answer($search === 'NO' ? 'NO' : 'YES');
+    if ($search === 'zero' || $search === 'three') {
+        $decision = PokeDecisionOptions(1);
+        check($decision['min'] === 0 && $decision['max'] === 3 && array_column($decision['choices'], 'card') === array_fill(0, 4, 'mee-006'),
+            'Dig Dig Dig offers up to three Basic Fighting Energy and excludes other Energy');
+        answer($search === 'zero' ? '-' : implode('&', array_slice(array_column($decision['choices'], 'value'), 0, 3)));
+    }
+    check(PokeCount(1, 'Discard') === ($search === 'three' ? 3 : 0) && PokeDecisionOptions(1) === null, 'Dig Dig Dig finishes with the chosen number discarded');
+    check((GetRandomState() !== $randomBeforeSearch) === ($search !== 'NO'), 'Dig Dig Dig shuffles only after accepting the search');
+}
+fixture();
+$drilbur = PokeAdd(1, 'Deck', 'sv05-085');
+PokePlayBasicFromZone(1, PokeRef(1, 'Deck', $drilbur->mzIndex));
+PokeDrain();
+check(PokeDecisionOptions(1) === null, 'Drilbur placed on the Bench from the deck does not search');
+fixture('sv05-085', 'sv05-085');
+GetZoneObject('p1Active-0')->Energy = ['mee-006', 'mee-005'];
+PokeApplyAction($attack);
+check(GetZoneObject('p2Active-0')->Damage === 20, 'Sand Spray deals 20 damage');
+
 fixture('30th-120');
 GetZoneObject('p1Active-0')->Energy = [];
 foreach (['me06-080', 'me05-005', 'sv06-126'] as $id) PokeAdd(1, 'Bench', $id)->Controller = 1;

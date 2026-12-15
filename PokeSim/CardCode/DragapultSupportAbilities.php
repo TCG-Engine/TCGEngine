@@ -56,6 +56,35 @@ if ($chosen !== '-' && $chosen !== '' && $chosen !== 'PASS') {
     PokeAttachEnergySelection($player, $chosen, $target);
 }
 CODE, 'return PokeCount($player, "Prizes") > PokeCount(3 - $player, "Prizes") && PokeStageTwoTargets($player) !== "" && PokeCandidates($player, "Discard", "basicEnergy") !== "";');
+$cards['sv06-148'][]=$ability('TrainerPlayed','Enhanced Hammer', <<<'CODE'
+$targets = PokeEnergySources(3 - $player, 'Special');
+$target = await $player.MZChoose($targets, 'Enhanced_Hammer:_choose_an_opposing_Pokémon');
+$preview = PokePreviewAttachedEnergy($player, $target, 'Special');
+$targets = implode('&', array_keys($preview));
+$chosen = await $player.MZChoose($targets, 'Enhanced_Hammer:_discard_a_Special_Energy');
+PokeClearEnergyPreview($preview);
+PokeDiscardAttachedEnergy($target, $preview[$chosen]);
+CODE, 'return PokeEnergySources(3 - $player, "Special") !== "";');
+$cards['sv09-146'][]=$ability('TrainerPlayed',"Brock's Scouting", <<<'CODE'
+$basic = await $player.YesNo('Brock’s_Scouting:_search_for_up_to_two_Basic_Pokémon?_(No_for_one_Evolution)');
+if ($basic === 'YES') {
+    $targets = PokeCandidates($player, 'Deck', 'basicPokemon');
+    $chosen = await $player.MZMultiChoose($targets, 0, 2, 'Brock’s_Scouting:_choose_up_to_two_Basic_Pokémon');
+} else {
+    $targets = PokeCandidates($player, 'Deck', 'evolution');
+    $chosen = await $player.MZMayChoose($targets, 'Brock’s_Scouting:_choose_one_Evolution_Pokémon');
+}
+PokeResolveSearch($player, $chosen);
+CODE, 'return PokeCount($player, "Deck") > 0;');
+$cards['me03-073'][]=$ability('TrainerPlayed','Energy Swatter', <<<'CODE'
+$opponent = 3 - $player;
+PokeRevealHandSelection($opponent, PokeCandidates($opponent, 'Hand'));
+$targets = PokeCandidates($opponent, 'Hand', 'energy');
+if ($targets !== '') {
+    $chosen = await $player.MZChoose($targets, 'Energy_Swatter:_put_an_Energy_on_the_bottom_of_the_opposing_deck');
+    PokeMoveSimple($chosen, $opponent, 'Deck');
+}
+CODE, 'return PokeCount(3 - $player, "Hand") > 0;');
 $cards['me03-071'][]=$ability('TrainerPlayed','Crushing Hammer', <<<'CODE'
 $heads = PokeRandom(1) === 1;
 PokeLog('coin-flip', ['player'=>$player, 'heads'=>$heads]);

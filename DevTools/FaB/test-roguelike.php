@@ -158,6 +158,44 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
             checkRoguelike(($trap->CardID ?? '') === 'boulder_trap_yellow' && empty($trap->FaceDown), 'Togark did not set a visible trap');
         }
         checkRoguelike(FaBBotAct(2), "Bot did not take its opening step for $opponent");
+        if ($opponent === 'rogue044') {
+            checkRoguelike($enemyData['health'] === 18 && CardIntelligence($opponent) == 4
+                && in_array('Guardian', CardTypes($opponent), true) && $deck['weapons'] === ['anothos'],
+                'Avalanche Caller has the wrong stats or loadout');
+            $pending = FaBFindUID(intval(FaBGetState()['pendingPayment']['uid'] ?? 0));
+            checkRoguelike($pending && FaBWTRIsAttackAction($pending['object']), 'Avalanche Caller failed to open with an attack');
+            for ($step = 0; $step < 4 && !empty(FaBGetState()['pendingPayment']); ++$step) {
+                checkRoguelike(FaBBotAct(2), 'Avalanche Caller stalled while paying for its attack');
+            }
+            checkRoguelike(empty(FaBGetState()['pendingPayment']) && FaBChoiceRefs(2, 'Pitch'),
+                'Avalanche Caller failed to pay for its attack');
+            $resolve = static function(int $damage, int $blocked, int $expected, string $target = 'HERO'): void {
+                FaBRoguelikeChainLinkResolved(2, ['damageDealt' => $damage, 'attackPower' => 7,
+                    'defenseValue' => $blocked, 'defender' => 1, 'attackTarget' => ['type' => $target]]);
+                checkRoguelike((FaBObjectCounters(GetHero(2)[0])['RUBBLE'] ?? 0) === $expected,
+                    "Incorrect Rubble after $damage damage and $blocked defense against $target");
+            };
+            $resolve(0, 7, 0);
+            $resolve(7, 0, 0, 'ALLY');
+            $resolve(4, 3, 1);
+            $resolve(3, 4, 1);
+            $resolve(0, 3, 1); // Prevention is not a full block.
+            $resolve(7, 0, 2);
+            $resolve(0, 8, 1);
+            $resolve(5, 2, 2);
+            checkRoguelike(GetHealth(1) == 20, 'Avalanche fired before three Rubble');
+            // Let the bot's actual opening attack land on two Rubble.
+            $power = FaBAttackPower(FaBGetState());
+            checkRoguelike($power >= 4, 'Avalanche Caller opened below the Rockslide threshold');
+            for ($step = 0; $step < 8 && FaBGetState()['attackUID']; ++$step) {
+                if (intval(GetPriorityPlayer()) === 2) FaBBotAct(2);
+                else FaBPassPriority(1);
+                GameAfterEngineAction([], []);
+            }
+            checkRoguelike(GetHealth(1) == 20 - $power - 3 && empty(FaBObjectCounters(GetHero(2)[0])['RUBBLE']),
+                'Avalanche did not deal three extra damage and clear Rubble');
+            $resolve(7, 0, 1);
+        }
         if ($opponent === 'rogue041') {
             $lead = (object)['CardID' => 'fervent_forerunner_red', 'TurnEffects' => []];
             if (!FaBCRUCount(2, 'ATTACKS')) FaBCRUAdd(2, 'ATTACKS');

@@ -77,17 +77,19 @@ function PokeAttachDiscardMetal(int $player, string $source, string $target): vo
     EnergyAttached($player, $target, $id);
 }
 function PokeMarkAbilityUsed(string $ref): void { GetZoneObject($ref)->Counters['abilityTurn']=GetTurnNumber(); }
-function PokeBasicEnergySources(int $player): string {
-    return implode('&', array_filter(PokeFieldRefs($player), fn($ref)=>count(array_filter(GetZoneObject($ref)->Energy, fn($id)=>CardEnergyType($id) === 'Normal')) > 0));
+function PokeEnergySources(int $player, string $type): string {
+    return implode('&', array_filter(PokeFieldRefs($player), fn($ref)=>in_array($type, array_map('CardEnergyType', GetZoneObject($ref)->Energy), true)));
 }
+function PokeBasicEnergySources(int $player): string { return PokeEnergySources($player, 'Normal'); }
 /** Chooser-only copies map to attachment indexes and are removed after the move. */
-function PokePreviewBasicEnergy(int $player, string $source): array {
+function PokePreviewAttachedEnergy(int $player, string $source, string $type): array {
     $preview=[];
-    foreach (GetZoneObject($source)->Energy as $i=>$id) if (CardEnergyType($id) === 'Normal') {
+    foreach (GetZoneObject($source)->Energy as $i=>$id) if (CardEnergyType($id) === $type) {
         $obj=PokeAdd($player,'TempZone',$id); $preview[PokeRef($player,'TempZone',$obj->mzIndex)]=$i;
     }
     return $preview;
 }
+function PokePreviewBasicEnergy(int $player, string $source): array { return PokePreviewAttachedEnergy($player, $source, 'Normal'); }
 function PokeClearEnergyPreview(array $preview): void {
     foreach ($preview as $ref=>$index) { $obj=GetZoneObject($ref); if ($obj && !$obj->Removed()) $obj->Remove(); }
 }

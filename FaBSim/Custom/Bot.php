@@ -139,9 +139,9 @@ function FaBBotAct(int $p): bool {
             if(FaBIsUzuriBot($p))$v=FaBUzuriPlayScore($p,$o,$z);
             if(FaBIsArakniBot($p))$v=FaBArakniPlayScore($p,$o,$z);
             if(FaBIsDromaiBot($p))$v=FaBDromaiPlayScore($p,$o,$z);
-            if ($encounterHero === 'rogue044' && FaBWTRBase($o->CardID) === 'rocktop_bellow') {
-                // Leave two resources for an attack after the Bellow.
-                $v = FaBAvailablePitch($p, intval($o->UniqueID)) >= FaBCardCost($o, $p) + 2 ? 25 : -100;
+            if ($encounterHero === 'rogue044' && FaBWTRIsAttackAction($o)) {
+                // One big swing per turn. Prefer the hardest payable hit over saving a blue.
+                $v = 10 + intval(CardPower($o->CardID));
             }
             if ($encounterHero === 'rogue046' && FaBWTRBase($o->CardID) === 'wild_ride'
                 && FaBHandCount($p) >= 3 && FaBAvailablePitch($p, intval($o->UniqueID)) >= FaBCardCost($o, $p) + 2) {

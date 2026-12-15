@@ -46,7 +46,10 @@
           },
           {
             "rogue043": "Find Togark at the river crossing",
-            "rogue044": "Climb the rocktop pass"
+            "rogue044": {
+              "route": "Brave the crumbling pass",
+              "threat": "Rockslide — Each hit for 4 or more adds 1 Rubble. Fully block an attack to clear 1. At 3 Rubble, an avalanche deals 3 extra damage and clears all Rubble."
+            }
           },
           {
             "rogue033": "Investigate the abandoned camp",
@@ -301,16 +304,17 @@
       "cards": {"searing_shot_red": 5, "searing_shot_blue": 6, "hamstring_shot_blue": 5, "take_aim_red": 3, "feisty_locals_red": 5, "nimby_blue": 4}
     },
     "rogue044": {
-      "name": "Rocktop at the Pass",
-      "health": 17,
+      "name": "Avalanche Caller",
+      "health": 18,
       "intellect": 4,
-      "class": "Brute",
+      "class": "Guardian",
+      "rules": "Rockslide — When my attack deals 4 or more damage to a hero, put a Rubble counter on me. When my attack is fully defended, remove one. At 3 Rubble, remove all Rubble and deal 3 damage to the defending hero.",
       "dialogue": {
-        "intro": "The rocktop bellows from above the trail. If its revealed card has at least six base power, its next attack gets overpower.",
-        "victory": "The rocktop backs away and the pass falls quiet."
+        "intro": "The expedition’s rope disappears under a slab of stone. High above, the Avalanche Caller raises a hammer. The first blow sends pebbles skittering past your boots.",
+        "victory": "The hammer falls silent. Beneath the loose stones you find the cut end of the rope. Bootprints lead down toward the camp."
       },
-      "gear": [],
-      "cards": {"rocktop_bellow_red": 1, "rocktop_bellow_blue": 4, "rawhide_rumble_red": 5, "pack_call_red": 5, "riled_up_blue": 5, "wrecker_romp_blue": 6}
+      "gear": ["anothos"],
+      "cards": {"cartilage_crush_red": 4, "crush_confidence_red": 4, "disable_red": 2, "boulder_drop_red": 3, "boulder_drop_blue": 6, "thunk_blue": 5, "disable_blue": 4}
     },
     "rogue045": {
       "name": "The Boneyard Keeper",

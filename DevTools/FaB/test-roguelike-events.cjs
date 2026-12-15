@@ -238,6 +238,8 @@ test('converts a browser save from the combat-only port', async () => {
             this.dataset = {};
             this.style = {};
             this.classList = new Set();
+            this.classList.remove = this.classList.delete;
+            this.classList.contains = this.classList.has;
         }
         append(...children) { this.children.push(...children); }
         setAttribute(name, value) { this.attributes.set(name, value); }

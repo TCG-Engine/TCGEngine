@@ -60,6 +60,20 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
         await page.route(`${origin}/**`, respond);
         await page.goto(`${origin}/roguelike`);
         await seedBoard(page);
+        for (const count of [0, 1, 2, 0]) {
+            await page.evaluate(n => {
+                window.theirHeroData = 'rogue044 0 ' + JSON.stringify({Counters: n ? {RUBBLE:n} : []});
+                window.RenderFaBMultiplayer('', 0, [], 82, 1);
+            }, count);
+            const badge = page.locator('#theirHeroSlot .fab-rubble');
+            assert.ok(await badge.isVisible());
+            assert.equal(await badge.textContent(), `Rubble ${count}/3`);
+        }
+        await page.evaluate(() => {
+            window.theirHeroData = 'rogue018 0 {}';
+            window.FaBRefreshOptionalCounters();
+        });
+        assert.equal(await page.locator('.fab-rubble').count(), 0);
         await page.evaluate(() => {
             window.SubmitInput = (mode, payload) => { window.removedBlock = [mode, payload]; };
             window.GameStateData = JSON.stringify({combatOpen: true, chainLink: 1, combatStep: 'DEFEND',

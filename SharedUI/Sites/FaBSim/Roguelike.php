@@ -9,6 +9,7 @@ $localTestTools = preg_match('/\A(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?\
 echo RenderHead($def);
 ?>
 <body class="fab-menu-page">
+<link rel="stylesheet" href="css/adventure.css?v=<?= filemtime(__DIR__ . '/css/adventure.css') ?>">
 <style>
 .fab-run{
   --btn-hover-transform:none;

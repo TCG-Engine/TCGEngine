@@ -360,6 +360,20 @@ function FaBRoguelikeHit(int $player, string $source, object $attack, int $amoun
 }
 
 function FaBRoguelikeChainLinkResolved(int $player, array $state): void {
+    if (FaBRoguelikeHero($player) === 'rogue044' && ($state['attackTarget']['type'] ?? 'HERO') === 'HERO') {
+        $caller = GetHero($player)[0];
+        $rubble = intval(FaBObjectCounters($caller)['RUBBLE'] ?? 0);
+        if ($state['damageDealt'] >= 4) {
+            ++$rubble;
+            FaBSetObjectCounter($caller, 'RUBBLE', $rubble >= 3 ? 0 : $rubble);
+            $defender = intval($state['defender']);
+            if ($rubble >= 3 && FaBSeatIsLive($defender)) {
+                DoDamage($player, FaBChoiceRefs($player, 'Hero')[0], $defender, 3, 'GENERIC');
+            }
+        } elseif ($rubble && $state['attackPower'] > 0 && $state['defenseValue'] >= $state['attackPower']) {
+            FaBSetObjectCounter($caller, 'RUBBLE', $rubble - 1);
+        }
+    }
     if (FaBRoguelikeHero($player) === 'rogue039' && FaBCRUCount($player, 'ATTACKS') === 1
         && $state['attackPower'] > 0 && $state['defenseValue'] >= $state['attackPower']) {
         FaBSUPCrowd($player, false);

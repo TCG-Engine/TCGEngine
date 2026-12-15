@@ -42,10 +42,16 @@
             run = {...run, result: '', world: {location: worldContent.start, completed: []}};
         }
         if (run?.act && activeAct()) {
-            const rounds = activeRounds();
+            const act = activeAct();
             const legacyRound = run.act === 'savage_lands' && run.route?.length === 2 && run.round === 1;
-            const regionalHunts = run.regionalHunts ?? (run.regionalHunt ? {[rounds.length - 1]: run.regionalHunt} : {});
-            run = {...run, round: legacyRound ? 2 : run.round, route: rounds.map(Object.keys), regionalHunts};
+            const regionalHunts = run.regionalHunts ?? (run.regionalHunt ? {[act.rounds.length - 1]: run.regionalHunt} : {});
+            const next = {...run, round: legacyRound ? 2 : run.round, regionalHunts};
+            const offers = regionalOffers(act, next);
+            if (JSON.stringify([run.route, run.huntRoute]) !== JSON.stringify([offers.route, offers.huntRoute])) {
+                saveRun({...next, ...offers});
+            } else {
+                run = next;
+            }
         }
         if (run?.travel?.[0]?.openingReward && !run.travel[0].reroll?.opening) {
             run = {...run, travel: [events.openingOffer(run), ...run.travel.slice(1)]};
@@ -226,6 +232,25 @@
         return activeAct()?.rounds ?? content.rounds;
     }
 
+    function regionalOffers(act, state = {}) {
+        function offer(pool, savedChoices, selected) {
+            const ids = Object.keys(pool);
+            if (ids.length !== 3) return ids;
+            const required = ids.includes(selected) ? [selected] : [];
+            const savedPair = savedChoices?.length === 2 && new Set(savedChoices).size === 2
+                && savedChoices.every(id => ids.includes(id)) && required.every(id => savedChoices.includes(id));
+            if (savedPair) return savedChoices;
+            const pair = [...required, ...events.pick(ids.filter(id => !required.includes(id)), 2 - required.length)];
+            return ids.filter(id => pair.includes(id));
+        }
+        const current = state.battle?.opponent ?? state.rewardFrame?.opponent ?? state.encounterPreview;
+        const route = act.rounds.map((pool, round) => offer(pool, state.route?.[round],
+            state.routeHistory?.[round] ?? (round === state.round ? current : null)));
+        const huntRoute = Object.fromEntries(Object.entries(act.detours ?? {}).map(([round, pool]) => [round,
+            offer(pool, state.huntRoute?.[round], state.regionalHunts?.[round] ?? (Number(round) === state.round ? current : null))]));
+        return {route, huntRoute};
+    }
+
     function encounterInfo(id) {
         return run.act ? activeRounds()[run.round][id] ?? activeAct()?.detours?.[run.round]?.[id] ?? activeAct()?.retiredBosses?.[id]
             : id === content.cave.id ? content.cave.enemy
@@ -240,22 +265,50 @@
         return heading;
     }
 
-    function showSetup(focus = false) {
+    function setupStep(step, title, back, hero, background) {
         view.replaceChildren();
+        view.classList.add('fab-setup');
+        const bar = document.createElement('div');
+        bar.className = 'fab-step';
+        view.append(bar);
+        if (back) {
+            button('Back', back, bar);
+        } else {
+            const home = document.createElement('a');
+            home.href = 'MainMenu.php';
+            home.textContent = 'Main menu';
+            bar.append(home);
+        }
+        const starter = content.heroes[hero];
+        const context = [starter?.name, starter?.backgrounds[background]?.name].filter(Boolean);
+        paragraph(['Roguelike', ...context].join('  /  '), 'fab-kicker', bar);
+        paragraph(`Step ${step} of ${worldContent ? 3 : 2}`, 'fab-step-count', bar);
+        return setupHeading(title, view, 'h2');
+    }
+
+    function showSetup(focus = false) {
+        const heading = setupStep(1, 'Choose a hero');
         narrate(dialogue.tavern.welcome);
         narrate(dialogue.tavern.hero);
-        const heading = setupHeading('Choose a hero');
         const parent = cardChoices();
+        parent.classList.add('fab-heroes');
         for (const [id, hero] of Object.entries(content.heroes)) {
-            cardButton(hero.name, hero.hero, () => showBackground(id), parent);
+            const choice = cardButton(hero.name, hero.hero, () => showBackground(id), parent);
+            const caption = document.createElement('span');
+            caption.textContent = hero.name;
+            caption.setAttribute('aria-hidden', 'true');
+            const health = document.createElement('small');
+            health.textContent = `${hero.startHealth} life`;
+            caption.append(health);
+            choice.append(caption);
+            choice.setAttribute('aria-description', health.textContent);
         }
         if (focus) heading.focus();
     }
 
     function showBackground(hero) {
-        view.replaceChildren();
+        const heading = setupStep(2, 'Choose a background to begin', () => showSetup(true), hero);
         narrate(dialogue.tavern.background);
-        const heading = setupHeading('Choose a background to begin');
         const parent = choices();
         parent.classList.add('fab-run-backgrounds');
         for (const [id, background] of Object.entries(content.heroes[hero].backgrounds)) {
@@ -280,22 +333,23 @@
             copy.append(loadout);
             choice.setAttribute('aria-describedby', loadout.id);
         }
-        button('Back', () => showSetup(true));
+        paragraph(worldContent ? 'Your background determines your starting gear and extra cards.'
+            : 'Choose a background to start your run. Progress saves in this browser.', 'fab-step-note');
         heading.focus();
     }
 
     function showRegion(hero, background) {
-        view.replaceChildren();
-        const heading = setupHeading('Choose a region');
+        const heading = setupStep(3, 'Choose a region', () => showBackground(hero), hero, background);
         const parent = choices();
+        parent.classList.add('fab-regions');
         const frontier = worldContent.start;
         button(worldContent.regions[frontier].name, () => beginRun(hero, background, frontier), parent,
-            'Track Ira across the frontier.');
+            'Track Ira across the frontier.').classList.add('fab-solana');
         for (const [id, region] of Object.entries(worldContent.regions)) {
             if (region.act) button(region.name, () => beginRun(hero, background, id), parent,
-                'Follow the missing hunting party and take on optional hunts.');
+                'Follow the missing hunting party and take on optional hunts.').classList.add('fab-savage');
         }
-        button('Back', () => showBackground(hero));
+        paragraph('Choosing a region starts your run. Progress saves in this browser.', 'fab-step-note');
         heading.focus();
     }
 
@@ -318,7 +372,7 @@
         if (act) {
             next.act = campaign;
             next.actArrival = Boolean(act.intro);
-            next.route = act.rounds.map(Object.keys);
+            Object.assign(next, regionalOffers(act));
         }
         next.travel = [events.openingOffer(next)];
         update(next);
@@ -356,10 +410,11 @@
         element.classList.add('fab-run-image-choice');
         element.replaceChildren(image);
         enableCardPreview(element, image);
-        if (card === 'rogue604' || /^rogue61[1-6]$/.test(card)) {
+        if (parent.classList.contains('fab-powers') || card === 'rogue604' || /^rogue61[1-6]$/.test(card)) {
             const rules = document.createElement('span');
             rules.className = 'fab-run-power-rules';
             rules.textContent = description;
+            if (parent.classList.contains('fab-powers')) rules.setAttribute('aria-hidden', 'true');
             element.append(rules);
         }
         if (priceText) {
@@ -370,14 +425,16 @@
             element.append(price);
         }
         image.src = `/TCGEngine/FaBSim/WebpImages/${card}.webp`;
+        return element;
     }
 
     function showCardChoice(frame, finish, reroll) {
         const titles = {add: 'Choose a reward', remove: 'Choose a card to remove', removeAll: 'Choose a card to remove every copy of',
             copy: 'Choose a card to copy', duplicate: 'Choose a card to copy twice',
             pitchCard: 'Choose a card to change', pitchColor: 'Choose its new pitch color'};
-        paragraph(titles[frame.mode] + '.');
+        if (!frame.openingReward) paragraph(titles[frame.mode] + '.');
         const parent = cardChoices();
+        if (frame.openingReward) parent.classList.add('fab-powers');
         const stock = frame.stock.filter(card => events.canCollect(run, card));
         for (const card of stock) {
             const select = () => finish(events.choose(run, frame, card), card);
@@ -437,7 +494,11 @@
         if (frame.kind === 'regionalResult') {
             showRegionalResult(frame, remaining);
         } else if (frame.kind === 'cards') {
-            if (frame.openingReward) narrate(run.act ? 'Take one power with you into the Savage Lands.' : dialogue.tavern.reward);
+            if (frame.openingReward) {
+                view.classList.add('fab-setup');
+                setupHeading('Choose a starting power', view, 'h2').focus();
+                narrate(run.act ? 'Take one power with you into the Savage Lands.' : dialogue.tavern.reward);
+            }
             showCardChoice(frame, (next, card) => {
                 if (frame.mode === 'pitchCard' && card) {
                     update({...run, travel: [{...events.pitchColorOffer(card), regionalEvent: frame.regionalEvent}, ...remaining]});
@@ -849,9 +910,8 @@
                     return;
                 }
                 const act = region.legacyAct ?? region.act;
-                const route = act.rounds.map(Object.keys);
                 const actArrival = Boolean(act.intro);
-                update({...run, act: id, actArrival, world: {...run.world, location: id}, round: 0, route, routeHistory: {},
+                update({...run, act: id, actArrival, world: {...run.world, location: id}, round: 0, ...regionalOffers(act), routeHistory: {},
                     finalOpponent: null, openingTravelDone: false, regionalHistory: {}, regionalHunts: {}, scouted: false, washedScent: false});
                 document.getElementById(actArrival ? 'fab-act-arrival-heading' : 'fab-route-heading')?.focus();
             }, map);
@@ -968,12 +1028,12 @@
                 rows.push({ids: stops, round, kind: 'event', available, visited: run.regionalHistory?.[round]});
             }
             if (act?.detours?.[round]) {
-                const hunts = Object.keys(act.detours[round]);
+                const hunts = run.huntRoute[round];
                 rows.push({ids: hunts, round, kind: 'hunt', available: active && huntAvailable ? hunts : [], visited: run.regionalHunts?.[round]});
             }
             return [...rows, combat];
         });
-        if (stages.length > 8) field.style.minHeight = `${stages.length * 62}px`;
+        if (stages.length > 8) field.style.minHeight = `calc(${stages.length} * var(--route-row-height, 62px))`;
         const rows = stages.map(({ids, round, kind, available, visited}, row) => ids.map((id, index) => ({
             id,
             round,
@@ -1099,6 +1159,7 @@
 
     function render() {
         window.HideCardDetail?.(true);
+        view.classList.remove('fab-setup');
         view.replaceChildren();
         if (!run) return showSetup();
         const {battle, rewardFrame, market, travel, encounterPreview} = run;

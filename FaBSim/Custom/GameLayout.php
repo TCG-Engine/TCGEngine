@@ -111,6 +111,12 @@ html,body{margin:0;overflow:hidden;background:var(--fab-surface);color:#f3eee5;f
 /* Hero in the middle, weapons flanking it, arsenal immediately beneath/above. */
 #myHeroSlot,#theirHeroSlot{left:calc(50% - (var(--fab-card-size) + 10px)/2);z-index:23}
 #theirHeroSlot{top:var(--fab-hero-inset)}#myHeroSlot{bottom:var(--fab-hero-inset)}
+.fab-rubble{
+  position:absolute;top:2px;left:50%;transform:translateX(-50%);z-index:2;
+  padding:3px 5px;border:1px solid #d4b477;border-radius:5px;background:#241b14;
+  color:#fff3db;font:700 12px/1.2 'Segoe UI',sans-serif;white-space:nowrap;pointer-events:none
+}
+.fab-rubble[data-count="2"]{background:#862a16;border-color:#ffbb75}
 #myWeaponsSlot,#theirWeaponsSlot{left:calc(50% - var(--fab-card-size)*1.5 - 1vh - 4px);width:calc(var(--fab-card-size)*3 + 2vh + 8px);height:calc(var(--fab-card-size) + 10px);padding:5px 0 0;border:0;background:transparent;box-shadow:none}
 #theirWeaponsSlot{top:var(--fab-hero-inset)}#myWeaponsSlot{bottom:var(--fab-hero-inset)}
 #myWeaponsSlot:before,#theirWeaponsSlot:before{display:none}
@@ -452,6 +458,26 @@ function FaBRefreshOptionalCounters() {
   var opponent = Number(seats.find(function(seat) { return Number(seat) !== viewer; }));
   [['my', viewer], ['their', opponent]].forEach(function(entry) {
     var prefix = entry[0];
+    var heroSlot = document.getElementById(prefix + 'HeroSlot');
+    if (heroSlot && heroSlot.closest('.fab-roguelike-table')) {
+      var badge = heroSlot.querySelector('.fab-rubble');
+      var hero = String(window[prefix + 'HeroData'] || '').trim().split('<|>')[0].split(' ');
+      if (hero[0] === 'rogue044') {
+        var counters;
+        try { counters = JSON.parse(hero[2]).Counters; } catch { counters = null; }
+        var rubble = Number(counters?.RUBBLE || 0);
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'fab-rubble';
+          badge.setAttribute('role', 'status');
+          heroSlot.appendChild(badge);
+        }
+        if (badge.dataset.count !== String(rubble)) {
+          badge.dataset.count = String(rubble);
+          badge.textContent = 'Rubble ' + rubble + '/3';
+        }
+      } else if (badge) badge.remove();
+    }
     var chi = document.getElementById(prefix + 'ChiSlot');
     if (chi) chi.hidden = !(Number(window[prefix + 'ChiData']) > 0);
     var soul = document.getElementById(prefix + 'SoulSlot');
