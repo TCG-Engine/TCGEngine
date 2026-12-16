@@ -1,0 +1,1078 @@
+{
+    "set": "CBL",
+    "auditedAt": "2026-12-15T01:49:06+00:00",
+    "total": 178,
+    "authored": 177,
+    "keywordSupported": 1,
+    "cards": [
+        {
+            "id": "k7Lc23hZnf",
+            "name": "Aenean Frostbite",
+            "status": "authored-with-focused-tests",
+            "text": "Rest target unit. That unit doesn’t wake up during its controller’s next wake up phase.\n\n[Class Bonus] [Level 3+] The next time that unit would take damage from a Spell source this turn, it takes that much damage plus 3 instead."
+        },
+        {
+            "id": "zEsd0APLjE",
+            "name": "Aenean Guiding Breeze",
+            "status": "authored-with-focused-tests",
+            "text": "Up to one target ally you control gets +2POWER until end of turn.\n\n[Class Bonus] [Level 3+] Each other ally you control gets +1POWER until end of turn."
+        },
+        {
+            "id": "xrlWgZbwos",
+            "name": "Aenean Immolation",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] [Level 3+] This card costs 2 less to activate.\n\nDestroy target item or weapon with memory cost 0 or reserve cost 4 or less."
+        },
+        {
+            "id": "ZLVMsocbUs",
+            "name": "Aenean Splintering Rime",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] [Level 5+] This card costs 4 less to activate.\n\n[Class Bonus] [Level 9+] This card costs 4 less to activate.\n\nDestroy any amount of target rested non-champion objects. Then rest all objects you don't control."
+        },
+        {
+            "id": "jXjPzZguTO",
+            "name": "Aenean Whirled Ward",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] As long as you control an Elysian object, this card costs 1 less to activate.\n\nPrevent the next 2+LV damage that would be dealt to target unit this turn."
+        },
+        {
+            "id": "Xqvx0tPbKn",
+            "name": "Aerodrift",
+            "status": "authored-with-focused-tests",
+            "text": "Target unit becomes distant. (Units stay distant until the end of their controller’s turn.)\n\n[Class Bonus] If that unit is an ally without any buff counters on it, put a buff counter on it."
+        },
+        {
+            "id": "361DSoqbyL",
+            "name": "Amped Bandmate",
+            "status": "authored-with-focused-tests",
+            "text": "Intercept, Vigor\n\n[Casella Bonus] Amped Bandmate gets +XPOWER, where X is the amount of face up Song cards in your Song deck."
+        },
+        {
+            "id": "z0JjAXW206",
+            "name": "Amped Striker",
+            "status": "authored-with-focused-tests",
+            "text": "Whenever you activate a Harmony or Melody card, Amped Striker's next attack this turn gets +1POWER."
+        },
+        {
+            "id": "3TSih3nbDE",
+            "name": "Angel in Disguise",
+            "status": "authored-with-focused-tests",
+            "text": "On Premiere: As a Spell, return up to one target regalia object you don't control with memory cost 1 or less to its owner's material deck. If an object with memory cost 1 was returned this way, its controller draws a card into their memory.\n\nFinale — If there are four or more face up cards in your Song deck, recover 4."
+        },
+        {
+            "id": "30bJo25MTk",
+            "name": "Automaton Processor",
+            "status": "authored-with-focused-tests",
+            "text": "Ally Link, Fast Activation\n\nLinked ally is an Automaton in addition to its other types.\n\n[Beatrice Bonus]On Enter: Draw a card.\n"
+        },
+        {
+            "id": "Iil0B90S7b",
+            "name": "Auxiliary Power",
+            "status": "authored-with-focused-tests",
+            "text": "As an additional cost to activate this card, sacrifice a Powercell item or an Automaton ally.\n\nPut two buff counters on target Automaton ally.\n\n[Level 1+] Floating Memory"
+        },
+        {
+            "id": "mQXhzhZkz5",
+            "name": "Avarita’s Mire",
+            "status": "authored-with-focused-tests",
+            "text": "At the beginning of each player's end phase, that player may pay (1). When they do, depending on D6+D6— \n• 2 to 5— Avarita’s Mire's controller draws a card.\n• 6 to 8— Nothing happens.\n• 9 to 11— That player draws a card.\n• 12— That player draws two cards."
+        },
+        {
+            "id": "9gv4vm4kj3",
+            "name": "Backup Charger",
+            "status": "existing-authored-needs-review",
+            "text": "(3), Banish Backup Charger: Summon a Powercell token rested. Draw a card into your memory."
+        },
+        {
+            "id": "38oEAzdP20",
+            "name": "Beatrice, Cybernetic Catalyst",
+            "status": "authored-with-focused-tests",
+            "text": "Beatrice Lineage\n\nOn Enter: You may sacrifice a Powercell item or an Automaton ally. If you do, draw a card.\n\n[Beatrice Bonus] Inherited Effect — You may activate compiled cards as though they had fast activation."
+        },
+        {
+            "id": "sPBk7xPbXw",
+            "name": "Beatrice, Master Directive",
+            "status": "authored-with-focused-tests",
+            "text": "Beatrice Lineage\n\n(2), REST, Put a compiled card from your banishment into your graveyard: Summon two Servitor tokens. Then if you control seven or more Automaton allies, put a buff counter on each Automaton ally you control."
+        },
+        {
+            "id": "pLR4sC9lLq",
+            "name": "Beatrice, Program Architect",
+            "status": "authored-with-focused-tests",
+            "text": "[Beatrice Bonus] Inherited Effect — On Enter: Banish up to two Program cards from your hand and/or memory compiled. Draw a card into your memory for each card banished this way. (You may activate compiled cards from your banishment.)"
+        },
+        {
+            "id": "sggls5ETpl",
+            "name": "Bianca, Opulent Portress",
+            "status": "authored-with-focused-tests",
+            "text": "[Level 1+] Fast Activation\n\nIf another object you control would be dealt damage from a Spell source, prevent half of that damage, rounded up."
+        },
+        {
+            "id": "dm110jCKnh",
+            "name": "Bitter Union",
+            "status": "authored-with-focused-tests",
+            "text": "For each of up to two Elysian allies you control, draw a card into your memory."
+        },
+        {
+            "id": "eCDeb9da5k",
+            "name": "Blighthearted Sojourn",
+            "status": "authored-with-focused-tests",
+            "text": "Omnishroud\n\nWhenever you activate an Aenean Spell card, if you control an Elysian object, put a training counter on Blighthearted Sojourn.\n\n[Dante Bonus] (2), Sacrifice Blighthearted Sojourn: Empower 6 and recover 6. Activate this ability only if there are three or more training counters on Blighthearted Sojourn."
+        },
+        {
+            "id": "uxCGSWtMfa",
+            "name": "Blistering Haze",
+            "status": "authored-with-focused-tests",
+            "text": "Until end of turn, target opponent can’t recover.\n\n[Class Bonus] Empower 2. (The next Spell card you activate this turn activates and resolves as if your champion got +2 level.)"
+        },
+        {
+            "id": "cwpAUBSxIr",
+            "name": "Blistering Insight",
+            "status": "authored-with-focused-tests",
+            "text": "As an additional cost to activate this card, deal 4 unpreventable damage to your champion. \n\nDraw two cards."
+        },
+        {
+            "id": "8ItoFYQW4T",
+            "name": "Blood Offering",
+            "status": "authored-with-focused-tests",
+            "text": "Each opponent sacrifices an ally. Then if no allies were sacrificed this way, draw a card into your memory."
+        },
+        {
+            "id": "Tp4tDzyTBk",
+            "name": "Cafe Host",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: Summon a Delicious Pastry token."
+        },
+        {
+            "id": "BWuKDfyzNH",
+            "name": "Capacitor Core",
+            "status": "authored-with-focused-tests",
+            "text": "Active Memory (While paying for a memory cost, you may sacrifice this object to pay for 1 of that cost.)\n\nOn Sacrifice: Automaton allies that enter the field under your control the next time this turn each enter with an additional buff counter on them."
+        },
+        {
+            "id": "e98gIgkwfC",
+            "name": "Casella's Encore",
+            "status": "authored-with-focused-tests",
+            "text": "[Casella Bonus] Casella sings.\n\nEphemerate — (3) (You may activate this card from your graveyard by paying this cost. Action cards played this way become ephemeral on the effects stack.)"
+        },
+        {
+            "id": "H7UiwwSLS5",
+            "name": "Casella, Sky's Cantatrice",
+            "status": "authored-with-focused-tests",
+            "text": "Casella Lineage\n\nOn Enter: Recover X, where X is the amount of arcane element cards in your banishment.\n\n(3), Banish a non-Spirit champion card from Casella's inner lineage: Casella sings."
+        },
+        {
+            "id": "oBkxedexOT",
+            "name": "Casella's Poise",
+            "status": "authored-with-focused-tests",
+            "text": "Active Memory (While paying for a memory cost, you may sacrifice this object to pay for 1 of that cost.)\n\n[Casella Bonus] On Enter: Casella sings."
+        },
+        {
+            "id": "Q0WjUaH9Gs",
+            "name": "Casella's Prelude",
+            "status": "authored-with-focused-tests",
+            "text": "[Casella Bonus] Casella sings. (You may copy a Song card from your Song deck and activate that copy. If you do, turn the copied card face up if it’s face down.)\n\nFloating Memory"
+        },
+        {
+            "id": "PGEOxsS9ns",
+            "name": "Casella, Volant Songstress",
+            "status": "authored-with-focused-tests",
+            "text": "A deck with this card in it unlocks the Song deck. (It's an unordered private deck consisting of a maximum of four different Song cards.)\n\nOn Enter: Empower 2.\n\nInherited Effect — If you would empower an amount, you may put that many aria counters on Casella instead.\n\n"
+        },
+        {
+            "id": "AilaEbfFA9",
+            "name": "Casella, Wistful Refrain",
+            "status": "authored-with-focused-tests",
+            "text": "Casella Lineage\n\nOn Enter: Empower 2. Then if there are five or more aria counters on Casella, draw a card."
+        },
+        {
+            "id": "atE924DCnV",
+            "name": "Charon, Limbus Operator",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: Cascade—\n• 1 and 3— Glimpse 2.\n• 2 and 4— Scavenge 2 for a Fractal card.\n\nWhenever a Fractal object enters the field under your control, trigger each of Charon's on enter abilities."
+        },
+        {
+            "id": "KFk5PMnRLT",
+            "name": "Charred Reminder",
+            "status": "authored-with-focused-tests",
+            "text": "Active Memory (While paying for a memory cost, you may sacrifice this object to pay for 1 of that cost.)\n\nOn Enter: Deal 1 damage to target champion."
+        },
+        {
+            "id": "5780RvRwiz",
+            "name": "Ciacco, Cerberus Butcher",
+            "status": "authored-with-focused-tests",
+            "text": "Vigor\n\n[Class Bonus] Ambush\n\n[Class Bonus] On Enter: If your champion's lineage has no basic element champion cards in it, put a buff counter on Ciacco."
+        },
+        {
+            "id": "NDdFzKqwsu",
+            "name": "Cinders of Conflict",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] This card costs 1 less to activate.\n\nPut three preparation counters on your champion.  At the beginning of the next end phase, remove three preparation counters from your champion. For each counter removed this way, deal 2 damage to your champion."
+        },
+        {
+            "id": "IuYNGBL2vQ",
+            "name": "Ciriatto, Turbine Overdroid",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] Powercell objects you control have active memory. (While paying for a memory cost, you may sacrifice an object with active memory to pay for 1 of that cost.)\n\nOn Enter: Ciriatto gains stealth until the beginning of your next turn. "
+        },
+        {
+            "id": "4uXTAYUlqI",
+            "name": "Cocytean Relic",
+            "status": "authored-with-focused-tests",
+            "text": "Activated abilities of other regalia objects without divine relic cost (3) more to activate.\n\nREST: Destroy Cocytean Relic. "
+        },
+        {
+            "id": "N06C45Dgbp",
+            "name": "Cognoid Cycler",
+            "status": "authored-with-focused-tests",
+            "text": "[Beatrice Bonus] This card costs 1 less to materialize.\n\nPay only using active memory for this card’s memory cost.\n\nOn Enter: Draw two cards, then discard two cards."
+        },
+        {
+            "id": "OOVu373gch",
+            "name": "Cognoid Energizer",
+            "status": "authored-with-focused-tests",
+            "text": "[Beatrice Bonus] This card costs 1 less to materialize.\n\nPay only using active memory for this card’s memory cost.\n\nOn Enter: Summon a Powercell token rested."
+        },
+        {
+            "id": "on7hyo6K1I",
+            "name": "Cognoid Revitalizer",
+            "status": "authored-with-focused-tests",
+            "text": "[Beatrice Bonus] This card costs 1 less to materialize.\n\nPay only using active memory for this card's memory cost.\n\nOn Attack: Recover 3."
+        },
+        {
+            "id": "K0zdiIzQ4L",
+            "name": "Condense Aura",
+            "status": "authored-with-focused-tests",
+            "text": "Materialize a champion card from your material deck.  Pay only using floating memory for that card's memory cost. \n\nWhenever your champion levels up the next time this turn, wake up your champion."
+        },
+        {
+            "id": "caLUApuvNt",
+            "name": "Construct Slime",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] As long as Construct Slime is linked to an object, it gets +2POWER and +2LIFE."
+        },
+        {
+            "id": "ZXhKVGYdJs",
+            "name": "Contrapasso Sequence",
+            "status": "authored-with-focused-tests",
+            "text": "Spellshroud\n\n[Beatrice Bonus] At the beginning of your recollection phase, for each Automaton and/or Program object you control, cascade—\n• 1 to 99— Disabling consciousness...\n• 100— Sacrifice Contrapasso Sequence and destroy all non-Automaton allies. For the rest of the game, non-Automaton allies enter the field with two additional debuff counters on them."
+        },
+        {
+            "id": "Co4e64y6YJ",
+            "name": "Coruscant IEM",
+            "status": "authored-with-focused-tests",
+            "text": "[Casella Bonus] Banish Coruscant IEM:  Deal 3 damage to your champion. Casella sings. Activate this ability only if there are one or more face up fire element cards in your Song deck."
+        },
+        {
+            "id": "gn2jOyevRY",
+            "name": "CPU Bot",
+            "status": "authored-with-focused-tests",
+            "text": "Active Memory\n\n[Beatrice Bonus] On Enter: If you have no compiled cards in your banishment, you may banish a Program card from your hand or memory compiled. If you do, draw a card into your memory. (You may activate compiled cards from your banishment.)"
+        },
+        {
+            "id": "aLKqGP0Fjc",
+            "name": "Cremate",
+            "status": "authored-with-focused-tests",
+            "text": "(Exalted — This element is enabled for you as long as you have another advanced element enabled.)\n\nDestroy target advanced element ally.\n\nFloating Memory"
+        },
+        {
+            "id": "HZTUxaRJJA",
+            "name": "Curious Prodigy",
+            "status": "authored-with-focused-tests",
+            "text": "Elysian Aura\n\nOn Enter: Scavenge 8 for an Aenean Spell card. (To scavenge an amount, reveal cards from the top of your deck until you reveal that many cards or until you reveal the specified card. Put the specified card into your hand and the rest on the bottom of your deck in a random order.)"
+        },
+        {
+            "id": "mgeEMYGbOW",
+            "name": "Curious Synthesizer",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: The next Harmony or Melody card you activate this turn costs 2 less to activate."
+        },
+        {
+            "id": "NAoHvCVul6",
+            "name": "Decompile Program",
+            "status": "authored-with-focused-tests",
+            "text": "As an additional cost to activate this card, put a compiled Program card from your banishment into your graveyard.\n\nIf your influence is four or less, draw two cards. (A player’s influence is equal to the total amount of cards in their hand and memory.)"
+        },
+        {
+            "id": "DGkkQA7v5G",
+            "name": "Deflect Projectiles",
+            "status": "authored-with-focused-tests",
+            "text": "Prevent the next 4 damage that would be dealt to target unit this turn from distant sources. If an opponent controls one or more distant units, you draw a card into your memory."
+        },
+        {
+            "id": "tCTH0Bpfr5",
+            "name": "Delicious Pastry",
+            "status": "existing-authored-needs-review",
+            "text": "Sacrifice Delicious Pastry: Recover 2.\n\n(2), Sacrifice Delicious Pastry: Put a buff counter on target ally."
+        },
+        {
+            "id": "wt6V69naa0",
+            "name": "Deploy the Future",
+            "status": "authored-with-focused-tests",
+            "text": "[Beatrice Bonus] You may put an Automaton ally card from your hand onto the field. It enters without any of its on enter abilities."
+        },
+        {
+            "id": "rIJHvSHIjN",
+            "name": "Divergent Horizon",
+            "status": "authored-with-focused-tests",
+            "text": "Exalted Resonance (As long as another player has the exalted element enabled, you may play this card ignoring its exalted elemental requirement.)\n\nDraw a card into your memory. Until end of turn, advanced element cards cost (2) more to activate."
+        },
+        {
+            "id": "S1b09628tK",
+            "name": "ElecTech Slime",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] On Enter: You may banish a card at random from your memory. If you do, draw a card. If the banished card is a Slime or VelTech card with reserve cost 3 or less, put it onto the field. It gains ally link and becomes linked to ElecTech Slime."
+        },
+        {
+            "id": "3DCP7WmBpx",
+            "name": "Elysian Test Subject",
+            "status": "authored-with-focused-tests",
+            "text": "Elysian Aura (As long as you control an object with Elysian Aura, Aenean Spell cards you own activate and resolve as if your champion got +2 level. Does not stack.)\n\nStealth (This unit can’t be targeted by attacks unless permitted by true sight.)"
+        },
+        {
+            "id": "eME9D7NQsv",
+            "name": "Elysian Vector Manifestor",
+            "status": "authored-with-focused-tests",
+            "text": "Elysian Aura, Stealth \n\n[Dante Bonus] At the beginning of your recollection phase, materialize a non-champion card from your material deck. Trigger this ability only once."
+        },
+        {
+            "id": "JHBnC6PVkC",
+            "name": "Embertrail Executioner",
+            "status": "authored-with-focused-tests",
+            "text": "As long as Embertrail Executioner is attacking an ally, Embertrail Executioner gets +2POWER.\n\nOn Kill: Deal 2 damage to target champion."
+        },
+        {
+            "id": "bbUAk25wyh",
+            "name": "Empowering Vortex",
+            "status": "authored-with-focused-tests",
+            "text": "Choose one—\n• Suppress target ally. (To suppress an object, banish it and return it to the field under its owner’s control at the beginning of the next end phase.)\n• Empower 3. (The next Spell card you activate this turn activates and resolves as if your champion got +3 level.)\n"
+        },
+        {
+            "id": "kGaxiRLwUA",
+            "name": "Enhancing Bubble",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] This card costs 1 less to activate.\n\nPut a buff counter on target non-Human ally. Then you may banish a card with floating memory from your graveyard. If you do, put another buff counter on that ally and draw a card into your memory."
+        },
+        {
+            "id": "ZYkNhg6xoU",
+            "name": "Enthusiastic Concertgoers",
+            "status": "authored-with-focused-tests",
+            "text": "[Casella Bonus] On Enter: If Enthusiastic Concertgoers isn't a token, summon two token copies of Enthusiastic Concertgoers."
+        },
+        {
+            "id": "IYdwFlCzXU",
+            "name": "Essence Accumulator",
+            "status": "authored-with-focused-tests",
+            "text": "Taunt (While awake, this ally must be targeted before other objects you control during your opponents’ attack declarations if able.)\n\nOn Enter: Summon a Neos Essence token."
+        },
+        {
+            "id": "pvWCL7XNkN",
+            "name": "Essence Cultivation",
+            "status": "authored-with-focused-tests",
+            "text": "You may ignore this card’s elemental requirements as you activate it. As an additional cost to activate this card this way, banish a neos element card from your hand.\n\nSummon two Neos Essence tokens."
+        },
+        {
+            "id": "Lvuf0KmHIW",
+            "name": "Essence Harvester",
+            "status": "authored-with-focused-tests",
+            "text": "As an additional cost to activate this card, sacrifice an object named Neos Essence.\n\nIntercept\n\n(2), Discard this card from your hand: Summon a Neos Essence token."
+        },
+        {
+            "id": "7O1R8PHJfR",
+            "name": "Evil Claw-Calcabrina",
+            "status": "authored-with-focused-tests",
+            "text": "Vigor\n\n[Beatrice Bonus] On Enter: Choose one—\n• Summon a Neos Essence token.\n• You may sacrifice an object named Neos Essence. When you do, if target opponent has influence eight or more, they banish two cards at random from their memory."
+        },
+        {
+            "id": "Q4qwgYZ4eg",
+            "name": "Evil Claw-Malacoda",
+            "status": "authored-with-focused-tests",
+            "text": "Stealth, True Sight\n\n[Beatrice Bonus] Evil Claw-Malacoda has multistrike X, where X is the amount of Program objects linked to it.\n\n[Beatrice Bonus] On Death: Summon X Servitor tokens, where X is the amount of Program objects that was linked to Evil Claw-Malacoda."
+        },
+        {
+            "id": "xKLIYc08Ba",
+            "name": "Exia Elemental",
+            "status": "authored-with-focused-tests",
+            "text": "This card costs 1 less to activate for every four damage counters on your champion.\n\nWhenever your champion is dealt an amount of damage, Exia Elemental gets +XPOWER  until end of turn, where X is that amount.\n\nOn Enter: As a Spell, deal 4 damage to target unit."
+        },
+        {
+            "id": "qCz3qp0VOw",
+            "name": "FilmTech S",
+            "status": "authored-with-focused-tests",
+            "text": "REST: Target unit loses stealth until end of turn. It can’t gain stealth this turn.\n\n(3), Sacrifice FilmTech S: Draw a card into your memory."
+        },
+        {
+            "id": "aqFni5PBXJ",
+            "name": "First Mistake",
+            "status": "authored-with-focused-tests",
+            "text": "You may put a card from your hand on the bottom of your deck. If you do, draw a card.\n\nFloating Memory (While paying for a memory cost, you may banish this card from your graveyard to pay for 1 of that cost.)"
+        },
+        {
+            "id": "GsqkZRdoMA",
+            "name": "Flaring Cadenza",
+            "status": "authored-with-focused-tests",
+            "text": "Harmonize — If you’ve activated a Melody card this turn, empower 2. (The next Spell card you activate this turn activates and resolves as if your champion got +2 level.)\n\n[Casella Bonus] Casella sings."
+        },
+        {
+            "id": "MVc3eVZ3TB",
+            "name": "Forese's Confession",
+            "status": "authored-with-focused-tests",
+            "text": "Empower 1+X, where X is the amount of allies you control.\n\n[Casella Bonus] If you control an ally named Forese, Fervid Cantor, Casella sings."
+        },
+        {
+            "id": "szeb8zzj86",
+            "name": "Fractal of Mana",
+            "status": "existing-authored-needs-review",
+            "text": "Reservable (While paying for a reserve cost, you may rest this object to pay for 1 of that cost.)\n\n[Class Bonus] REST: Empower 1. (The next Spell card you activate this turn activates and resolves as if your champion got +1 level.)"
+        },
+        {
+            "id": "4dxbX5o6Cq",
+            "name": "Galvanic Necklace",
+            "status": "authored-with-focused-tests",
+            "text": "Champion Link\n\nGalvanic Necklace enters the field with two static counters on it.\n\n[Class Bonus] On Enter: If your influence is six or less, draw a card."
+        },
+        {
+            "id": "ddv1au7t9m",
+            "name": "Gentle Respite",
+            "status": "existing-authored-needs-review",
+            "text": "If target opponent's influence is greater than yours, draw a card into your memory. (A player’s influence is equal to the total amount of cards in their hand and memory.)\n\nFloating Memory"
+        },
+        {
+            "id": "YA9dJPu2vn",
+            "name": "Geryon, Paradox Synthesis",
+            "status": "authored-with-focused-tests",
+            "text": "REST: Cascade—\n• 1— Summon two Neos Essence tokens.\n• 2— You may sacrifice an object named Neos Essence. If you do, draw two cards.\n• 3— Target object named Neos Essence becomes an ally in addition to its other types with base power and life 9."
+        },
+        {
+            "id": "Jwhmu7EKcD",
+            "name": "Gustfront Birdroid",
+            "status": "authored-with-focused-tests",
+            "text": "Fast Activation, True Sight\n\n[Class Bonus] On Enter: If it's not your turn, you may rest Gustfront Birdroid. When you do, deal 2 damage to target unit."
+        },
+        {
+            "id": "0jgcHR7wFp",
+            "name": "Half Angel's Echo",
+            "status": "authored-with-focused-tests",
+            "text": "(4), Banish Half Angel's Echo: Draw a card into your memory. This ability costs (1) less to activate for each face up card in your Song deck."
+        },
+        {
+            "id": "Hy9TsA17y7",
+            "name": "Harmonious Fractal",
+            "status": "authored-with-focused-tests",
+            "text": "Reservable (While paying for a reserve cost, you may rest this object to pay for 1 of that cost.)\n\nHarmonize — On Enter: If you've activated a Melody card this turn, glimpse 3 and recover 3."
+        },
+        {
+            "id": "zFsRldAPsO",
+            "name": "Heated Ravager",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] On Attack: The controller of the defending unit draws a card into their memory. If they do, this attack gets +3POWER."
+        },
+        {
+            "id": "dfC7hMaT9n",
+            "name": "Hydrocycler Droid",
+            "status": "authored-with-focused-tests",
+            "text": "Whenever a Program object becomes linked to Hydrocycler Droid, you may banish a card with floating memory from your graveyard. If you do, draw a card and put a buff counter on Hydrocycler Droid."
+        },
+        {
+            "id": "ECuPTFSS1X",
+            "name": "Hydrofilter Biroid",
+            "status": "authored-with-focused-tests",
+            "text": "Whenever a Program object becomes linked to Hydrofilter Biroid, scavenge 3 for a card with floating memory. Put that card into your graveyard rather than putting it into your hand.\n\n[Class Bonus] Floating Memory"
+        },
+        {
+            "id": "uKSqanN2kS",
+            "name": "Hydromantic Clarity",
+            "status": "authored-with-focused-tests",
+            "text": "Empower X, where X is the amount of water element cards in your graveyard. X is capped at 4.\n\n[Class Bonus] Floating Memory (While paying for a memory cost, you may banish this card from your graveyard to pay for 1 of that cost.)"
+        },
+        {
+            "id": "fiY2DzPLw6",
+            "name": "HyperRAM Hydroid",
+            "status": "authored-with-focused-tests",
+            "text": "Active Memory (While paying for a memory cost, you may sacrifice this object to pay for 1 of that cost.)\n\n[Class Bonus] Floating Memory (While paying for a memory cost, you may banish this card from your graveyard to pay for 1 of that cost.)"
+        },
+        {
+            "id": "rrodlchsYF",
+            "name": "Ice Cream Sundae",
+            "status": "authored-with-focused-tests",
+            "text": "At the beginning of your end phase, if you don't own Ice Cream Sundae, sacrifice it. When you do, put three cards from your hand into your memory."
+        },
+        {
+            "id": "DralH0fRQe",
+            "name": "Idyll Quarter",
+            "status": "authored-with-focused-tests",
+            "text": "(Siegeable — This domain can be attacked. It takes damage in the form of removing durability counters.)\n\nAt the beginning of your end phase, scavenge 3 for a domain card. If a card was scavenged this way, Idyll Quarter loses this ability."
+        },
+        {
+            "id": "cIhIF2aalL",
+            "name": "Ignitive Synthwright",
+            "status": "authored-with-focused-tests",
+            "text": "On Champion Hit:  Until end of turn, damage dealt by Harmony and/or Melody sources you control can’t be prevented.\n\nFloating Memory (While paying for a memory cost, you may banish this card from your graveyard to pay for 1 of that cost.)"
+        },
+        {
+            "id": "FM1QqhQVFB",
+            "name": "Incinerator Drone",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] On Death: You may banish two other fire element cards from your graveyard. If you do, draw a card into your memory."
+        },
+        {
+            "id": "pjCEZzADvx",
+            "name": "Instantiation",
+            "status": "authored-with-focused-tests",
+            "text": "Choose one—\n• Summon a Powercell token rested.\n• Banish a Program card from your hand or memory compiled. If you do, draw a card into your memory.\n\n[Beatrice Bonus] Floating Memory"
+        },
+        {
+            "id": "6xrqJvMjHX",
+            "name": "In Vitro Nostalgia",
+            "status": "authored-with-focused-tests",
+            "text": "Put all cards from your graveyard on the bottom of your deck in a random order. Banish In Vitro Nostalgia.\n\nEphemerate — (6) (You may activate this card from your graveyard by paying this cost. Action cards played this way become ephemeral on the effects stack.)"
+        },
+        {
+            "id": "8NlodaRGjB",
+            "name": "Kizuna AI, Virtual Artist",
+            "status": "authored-with-focused-tests",
+            "text": "Whenever you activate an unlockable Song card, if that card's aria cost is greater than the amount of buff counters on Kizuna AI, put a buff counter on Kizuna AI.\n\n[Casella Bonus] On Enter: Casella sings."
+        },
+        {
+            "id": "wnVuTDqLsO",
+            "name": "Klutzy Waiter",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: Summon a Delicious Pastry token. Then if D6 is even, rest Klutzy Waiter and sacrifice a Food item. When you do, deal 4 damage to target unit."
+        },
+        {
+            "id": "1IYQ1QA1yB",
+            "name": "Lapith, Of Higher Ground",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] On Enter: As a Spell, target unit becomes marked. (Units stay marked until the beginning of their controller’s turn.)\n\n[Class Bonus] Marked units lose stealth and can't gain stealth. They also gain \"On Death: If it’s not your turn, the turn player draws a card into their memory.\" "
+        },
+        {
+            "id": "18Xj52f2Ur",
+            "name": "Leviathan Irruption",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] On Hit: Banish up to three cards with floating memory from your graveyard. Depending on the amount of cards banished this way—\n• 1 or more— Wake up the attacker.\n• 2 or more— Draw two cards.\n• 3— The attacker's next attack this turn gets +6POWER."
+        },
+        {
+            "id": "cQZBgtxkmm",
+            "name": "Libero Shredder",
+            "status": "authored-with-focused-tests",
+            "text": "[Level 1+] Whenever you activate a Harmony or Melody card, you may rest Libero Shredder. If you do, trigger each of Libero Shredder's on enter abilities.\n\nOn Enter:  Destroy up to one target non-advanced element phantasia you don't control with reserve cost 2 or less."
+        },
+        {
+            "id": "0ifIOJTTQE",
+            "name": "Lightning's Premonition",
+            "status": "authored-with-focused-tests",
+            "text": "You may ignore this card’s elemental requirements as you activate it. If you do, it costs 2 more to activate.\n\nDraw a card into your memory. Banish Lightning's Premonition."
+        },
+        {
+            "id": "WRgClnHgQK",
+            "name": "Limbus, District Outskirts",
+            "status": "authored-with-focused-tests",
+            "text": "(Siegeable — This domain can be attacked. It takes damage in the form of removing durability counters.)\n\nOn Enter: Each player sacrifices a Powercell item.\n\nAutomaton allies get -1POWER."
+        },
+        {
+            "id": "D2Wl4SJnPZ",
+            "name": "Limpid Bladehand",
+            "status": "authored-with-focused-tests",
+            "text": "True Sight\n\nAs long as Limpid Bladehand is attacking a unit with stealth, it gets +1POWER.\n\n[Class Bonus] Floating Memory"
+        },
+        {
+            "id": "y1LIFjBPc3",
+            "name": "Lucan, Reactive Generator",
+            "status": "authored-with-focused-tests",
+            "text": "While paying for a reserve cost of an arcane element card, you may remove a static counter from an object you control to pay for 1 of that cost.\n\n[Class Bonus] On Enter: Put a static counter on each other arcane element object you control."
+        },
+        {
+            "id": "kDq1FrhWy9",
+            "name": "Machinist's Ward",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] This card costs 2 less to activate if its activation targets an Automaton ally.\n\nTarget ally gains omnishroud until end of turn. (An object with omnishroud can’t be targeted by activations, materializations, or triggers.)"
+        },
+        {
+            "id": "XMCDfsfiwJ",
+            "name": "Maundy, VelTech Chief",
+            "status": "authored-with-focused-tests",
+            "text": "True Sight\n\nOn Enter: If you haven't materialized a VelTech card this game, you may rest Maundy. If you do, materialize a VelTech card from your material deck."
+        },
+        {
+            "id": "oY7ovRTy3L",
+            "name": "Mechanized Showdown",
+            "status": "authored-with-focused-tests",
+            "text": "Wake up target non-Human ally. Until end of turn, that ally can't attack champions."
+        },
+        {
+            "id": "h48CEGOqKY",
+            "name": "Memory Extraction",
+            "status": "authored-with-focused-tests",
+            "text": "Choose a non-advanced element card name. Target opponent reveals all cards in their memory. If one or more cards with the chosen name is revealed this way, that opponent discards one of them.\n\nFloating Memory"
+        },
+        {
+            "id": "eUSeJkKtbc",
+            "name": "Mindfrost",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] Target opponent recollects two less cards during the resolution of their next recollection phase. (They choose which cards to recollect.)\n\nDraw a card into your memory."
+        },
+        {
+            "id": "VYoRPY5LMm",
+            "name": "Mole's Mark",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: Target unit becomes marked. (Units stay marked until the beginning of their controller’s turn.)\n\n[Class Bonus] Whenever the marked unit is dealt damage from a source for the first time each turn, that source's controller glimpses 2 and recovers 2."
+        },
+        {
+            "id": "FvXjwolWjH",
+            "name": "Morbid Curiosity",
+            "status": "authored-with-focused-tests",
+            "text": "Scavenge 8 for an Automaton, Elysian, or Program card. (To scavenge an amount, reveal cards from the top of your deck until you reveal that many cards or until you reveal the specified card. Put the specified card into your hand and the rest on the bottom of your deck in a random order.)"
+        },
+        {
+            "id": "2TtCtQcDKX",
+            "name": "Multistroke Flash",
+            "status": "authored-with-focused-tests",
+            "text": "Multistrike 2 (You may assign up to two additional targets as you declare this attack.)\n\n[Class Bonus] As long as the attacker is attacking exactly one unit, Multistroke Flash gets +3POWER."
+        },
+        {
+            "id": "9WQZUGyMDr",
+            "name": "Neos Essence",
+            "status": "implemented-by-keyword",
+            "text": "Active Memory (While paying for a memory cost, you may sacrifice this object to pay for 1 of that cost.)"
+        },
+        {
+            "id": "mDamQGdCNR",
+            "name": "Orphanage Caretaker",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: Summon an Elysian Test Subject token."
+        },
+        {
+            "id": "oTPhCI18OS",
+            "name": "Parallelization Barrier",
+            "status": "authored-with-focused-tests",
+            "text": "Prevent the next 2+X damage that would be dealt to target unit this turn, where X is the amount of Program objects you control.\n\nFloating Memory (While paying for a memory cost, you may banish this card from your graveyard to pay for 1 of that cost.)"
+        },
+        {
+            "id": "3xJ0Nfvr5s",
+            "name": "Pericardium Fractal",
+            "status": "authored-with-focused-tests",
+            "text": "Elysian Aura, Reservable\n\n[Class Bonus] On Enter: Depending on the amount of damage counters on your champion—\n• 14 or less— Scavenge 7 for an Aenean Spell card.\n• 15— Empower 7. The next Aenean Spell card you activate this turn costs 2 less to activate.\n• 16 or more— Recover 7."
+        },
+        {
+            "id": "gkrWG9Rf9W",
+            "name": "Phlebotomize",
+            "status": "authored-with-focused-tests",
+            "text": "Efficiency (This card costs LV less to activate. LV refers to your champion’s level.)\n\nChoose one—\n• Recover 6.\n• Deal 6 damage to target unit."
+        },
+        {
+            "id": "sCTRBfADXs",
+            "name": "PlasmaTech Pistol",
+            "status": "authored-with-focused-tests",
+            "text": "Ally Link\n\nLinked ally has ranged 1. (As long as a unit with ranged 1 is distant, its attacks get +1POWER. Multiple instances of ranged stack.)\n\nOn Enter: Draw a card into your memory."
+        },
+        {
+            "id": "CykXeNguVH",
+            "name": "Pocket Incinerator",
+            "status": "authored-with-focused-tests",
+            "text": "Banish Pocket Incinerator: Draw a card, then discard a card."
+        },
+        {
+            "id": "qzzadf9q1v",
+            "name": "Powercell",
+            "status": "existing-authored-needs-review",
+            "text": "(1), REST, Sacrifice Powercell: Target Automaton ally gets +2 POWER until end of turn."
+        },
+        {
+            "id": "1cFzG361bX",
+            "name": "Preemptive Ward",
+            "status": "authored-with-focused-tests",
+            "text": "Your champion gains spellshroud until the beginning of your next turn. Banish Preemptive Ward. (Objects with spellshroud can’t be targeted by Spells.)"
+        },
+        {
+            "id": "PMJo2iOXhe",
+            "name": "Prismatic Bolt",
+            "status": "authored-with-focused-tests",
+            "text": "Deal 2 damage to target unit. If you have all basic elements enabled, deal 4 damage to that unit instead. (Fire, water, and wind are basic elements.)"
+        },
+        {
+            "id": "yEJDXq2vY1",
+            "name": "Progenerator Overseer",
+            "status": "authored-with-focused-tests",
+            "text": "[Beatrice Bonus]On Attack: Summon X Servitor tokens rested, where X is the amount of Program objects linked to Progenerator Overseer."
+        },
+        {
+            "id": "zoDaUUR3HC",
+            "name": "Protocol/AWAKEN",
+            "status": "authored-with-focused-tests",
+            "text": "(Exalted — This element is enabled for you as long as you have another advanced element enabled.)\n\nAutomaton Ally Link\n\nLinked ally gets +1POWER.\n\nWhenever linked ally attacks for the first time each turn, you may sacrifice a Powercell object. If you do, wake up linked ally."
+        },
+        {
+            "id": "ZJAzPDXr3F",
+            "name": "Protocol/BLITZ",
+            "status": "authored-with-focused-tests",
+            "text": "Automaton Ally Link\n\nOn Enter: Linked ally gets +XPOWER until end of turn, where X is the amount of objects linked to that ally. If you control that ally, sacrifice it at the beginning of your next end phase."
+        },
+        {
+            "id": "Z3ivKhePTu",
+            "name": "Protocol/FORCE",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] This card costs 1 less to activate.\n\nAutomaton Ally Link\n\nCombat damage dealt by linked ally is unpreventable."
+        },
+        {
+            "id": "cwoVi9Ux6I",
+            "name": "Protocol/FREEZE",
+            "status": "authored-with-focused-tests",
+            "text": "Automaton Ally Link\n\n[Beatrice Bonus] On Enter: Rest linked ally.\n\nLinked ally gets +4LIFE and can't wake up.\n\n"
+        },
+        {
+            "id": "Y0RA2t3NCh",
+            "name": "Protocol/IMMUNE",
+            "status": "authored-with-focused-tests",
+            "text": "(Exalted — This element is enabled for you as long as you have another advanced element enabled.)\n\nAutomaton Ally Link\n\nLinked ally gets +2LIFE and has intercept and spellshroud.\n\n[Beatrice Bonus] Floating Memory"
+        },
+        {
+            "id": "uYtifa65aO",
+            "name": "Protocol/MEMORY",
+            "status": "authored-with-focused-tests",
+            "text": "Automaton Ally Link\n\nLinked ally gets +1LIFE. As long as Protocol/MEMORY is linked to an Automaton ally, Protocol/MEMORY has active memory. (While paying for a memory cost, you may sacrifice an object with active memory to pay for 1 of that cost.)"
+        },
+        {
+            "id": "2wvg8TAwkz",
+            "name": "Protocol/OVERHEAT",
+            "status": "authored-with-focused-tests",
+            "text": "(Exalted — This element is enabled for you as long as you have another advanced element enabled.)\n\nAutomaton Ally Link\n\nLinked ally gets +3POWER and has \"On Attack: Deal 2 damage to all units.\""
+        },
+        {
+            "id": "yj9Aynrrzm",
+            "name": "Protocol/SCALE",
+            "status": "authored-with-focused-tests",
+            "text": "[Beatrice Bonus] You may sacrifice an object named Neos Essence rather than pay this card's reserve cost.\n\nAutomaton Ally Link\n\nLinked ally gets +3POWER and +3LIFE."
+        },
+        {
+            "id": "C6uWRWrnHL",
+            "name": "Protocol/SELFDESTRUCT",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] This card costs 1 less to activate.\n\nAutomaton Ally Link\n\nLinked ally has \"On Death: Deal 4 damage to each champion.\"\n\n(2),  REST: Destroy linked ally."
+        },
+        {
+            "id": "L3BdN3gCiF",
+            "name": "Protocol/UPGRADE",
+            "status": "authored-with-focused-tests",
+            "text": "Automaton Ally Link\n\nAt the beginning of your recollection phase, put a buff counter on linked ally."
+        },
+        {
+            "id": "97tIIqzblM",
+            "name": "Protocol/VIGOR",
+            "status": "authored-with-focused-tests",
+            "text": "Automaton Ally Link\n\nLinked ally has vigor. (At the beginning of your end phase, wake up allies with vigor.) "
+        },
+        {
+            "id": "NUd86JMfmx",
+            "name": "Purging Interference",
+            "status": "authored-with-focused-tests",
+            "text": "Aenean Progression (This card costs (2) more to activate for each time you’ve resolved a card with Aenean progression this game.)\n\nOn Enter: Look at the top four cards of target opponent's deck. If you control an Elysian object, look at all cards in that opponent's deck instead. Banish a card from among them and put the rest back on the bottom in a random order. \n\nCards your opponents activate with the same name as the banished card cost (6) more to activate. "
+        },
+        {
+            "id": "TMbevPuBXY",
+            "name": "Pyroshot Rover",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] Whenever Pyroshot Rover becomes linked to a Program object, deal 2 damage to target unit. \n"
+        },
+        {
+            "id": "IjCUaDr9hF",
+            "name": "RAM Droid",
+            "status": "authored-with-focused-tests",
+            "text": "Active Memory (While paying for a memory cost, you may sacrifice this object to pay for 1 of that cost.)\n\nOn Death: Draw a card into your memory."
+        },
+        {
+            "id": "MIcxwGaBte",
+            "name": "Request Refund",
+            "status": "authored-with-focused-tests",
+            "text": "Return target VelTech item or weapon you control to its owner’s memory. If you do, draw a card into your memory."
+        },
+        {
+            "id": "KSPb0OSqiu",
+            "name": "Re:Spark",
+            "status": "authored-with-focused-tests",
+            "text": "On Premiere: Draw a card, then discard a card.\n\nDeal 2+X damage to target champion, where X is the amount of times you've activated a card named Re:Spark this game. X is capped at 3."
+        },
+        {
+            "id": "OT7Dx6Kp4i",
+            "name": "Rippling Songwarden",
+            "status": "authored-with-focused-tests",
+            "text": "Intercept\n\nWhenever your champion levels up, scavenge 8 for a Harmony or Melody card. Trigger this ability only once. (To scavenge an amount, reveal cards from the top of your deck until you reveal that many cards or until you reveal the specified card. Put the specified card into your hand and the rest on the bottom of your deck in a random order.)"
+        },
+        {
+            "id": "hxC2vIcCKL",
+            "name": "Rising Amplitude",
+            "status": "authored-with-focused-tests",
+            "text": "Activate this card only if you haven't activated an action card this turn.\n\nYour champion gets +4 level until end of turn. Until end of turn, you can't activate action cards."
+        },
+        {
+            "id": "SdmHej1Kah",
+            "name": "Rocketflare Drone",
+            "status": "authored-with-focused-tests",
+            "text": "(2): Deal 1 damage to target unit. Activate this ability only once each turn. This ability costs (1) less to activate for each Program object linked to Rocketflare Drone."
+        },
+        {
+            "id": "oswByX767o",
+            "name": "Salvation in Ruin",
+            "status": "authored-with-focused-tests",
+            "text": "Exalted Resonance (As long as another player has the exalted element enabled, you may play this card ignoring its exalted elemental requirement.)\n\nPrevent the next 4 damage that would be dealt to target unit this turn. Draw a card into your memory."
+        },
+        {
+            "id": "Rmu53G8qja",
+            "name": "Salvation's Dominion",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] Fast Activation\n\nPrevent all damage that would be dealt to other objects. Whenever damage is prevented this way, you empower X, where X is the amount of damage prevented this way.\n\nAt the beginning of your recollection phase, sacrifice Salvation's Dominion."
+        },
+        {
+            "id": "w6vhzerqIU",
+            "name": "Scherzo Con Brio",
+            "status": "authored-with-focused-tests",
+            "text": "Kindle 6 (You may banish up to six fire element cards from your graveyard as you activate this card. Each one pays for (1) of this card’s cost.)\n\nDeal 4 damage to target unit.\n\n[Casella Bonus] Casella sings."
+        },
+        {
+            "id": "tDyrK0RjKr",
+            "name": "Scherzo Prestissimo",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] This card costs 2 less to activate.\n\nChoose one. If an arcane element card was put into your banishment this turn, choose two instead. You may choose the same mode more than once—\n• Deal 6 damage to up to one target ally.\n• Empower 4.\n• Draw a card into your memory."
+        },
+        {
+            "id": "dmODHttWk6",
+            "name": "Servitor",
+            "status": "authored-with-focused-tests",
+            "text": "[Beatrice Bonus] As long as Servitor is linked to another object, Servitor gets +1POWER and +1LIFE."
+        },
+        {
+            "id": "ViDRrVWcVQ",
+            "name": "Shockbreaker Escort",
+            "status": "authored-with-focused-tests",
+            "text": "Intercept, Retort 7, Steadfast\n\nAs long as there are four or more face up cards in your Song deck, Shockbreaker Escort gets +3POWER and has vigor.\n\nOn Death: You may banish a card at random from your memory. If you do, draw a card."
+        },
+        {
+            "id": "sF079QJI40",
+            "name": "Sinister Divulgence",
+            "status": "authored-with-focused-tests",
+            "text": "Choose a non-damage counter on target champion you don't control. Remove X of those counters from that champion, where X is half the amount of those counters on that champion, rounded up. X is capped at 4.\n\n"
+        },
+        {
+            "id": "1mqYgiSXvU",
+            "name": "Songstress' Incantation",
+            "status": "authored-with-focused-tests",
+            "text": "Until the beginning of your next turn, champion cards can't leave your opponents' material decks unless by being materialized. Also until the beginning of your next turn, champion cards your opponents materialize cost 1 more to materialize.  \n\n[Casella Bonus] Casella sings."
+        },
+        {
+            "id": "UeRlRqjjXB",
+            "name": "Sordelle's Optimization",
+            "status": "authored-with-focused-tests",
+            "text": "Powercell objects you control lose all activated abilities.\n\nOn Enter: Summon two Powercell tokens. If you control an ally named Sordelle, Unmoored Exception, draw a card into your memory."
+        },
+        {
+            "id": "LbJw8635LV",
+            "name": "Spellbreaking Clash",
+            "status": "authored-with-focused-tests",
+            "text": "As an additional cost to activate this card, rest a Sword weapon you control.\n\nNegate target Spell activation or trigger that targets a unit you control unless its controller pays (3). If an activation or trigger was negated this way, put three buff counters on the rested Sword weapon. (Weapons get +1POWER for each buff counter on them.)"
+        },
+        {
+            "id": "4yPX2bVqKu",
+            "name": "Spellshield: Double",
+            "status": "authored-with-focused-tests",
+            "text": "(Exalted — This element is enabled for you as long as you have another advanced element enabled.)\n\nThe next two times your champion would be dealt damage this turn, prevent that damage."
+        },
+        {
+            "id": "5PrFgfyg73",
+            "name": "Spellweaver Mentor",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: Empower 2. (The next Spell card you activate this turn activates and resolves as if your champion got +2 level.)"
+        },
+        {
+            "id": "aLsD1Newpr",
+            "name": "Spirit of Dissonant Fire",
+            "status": "authored-with-focused-tests",
+            "text": "Spirit Dissonance (At the beginning of the first main phase of the game, each player puts a card from their hand or memory on the bottom of their deck. Triggers only once per game, even if there are multiple champions with spirit dissonance.)\n\nOn Enter: Draw seven cards."
+        },
+        {
+            "id": "dsQZwRFJpk",
+            "name": "Spirit of Dissonant Water",
+            "status": "authored-with-focused-tests",
+            "text": "Spirit Dissonance (At the beginning of the first main phase of the game, each player puts a card from their hand or memory on the bottom of their deck. Triggers only once per game, even if there are multiple champions with spirit dissonance.)\n\nOn Enter: Draw seven cards."
+        },
+        {
+            "id": "XN2CZkg8X9",
+            "name": "Spirit of Dissonant Wind",
+            "status": "authored-with-focused-tests",
+            "text": "Spirit Dissonance (At the beginning of the first main phase of the game, each player puts a card from their hand or memory on the bottom of their deck. Triggers only once per game, even if there are multiple champions with spirit dissonance.)\n\nOn Enter: Draw seven cards."
+        },
+        {
+            "id": "bYiOYA9lNN",
+            "name": "Spirit of Trials",
+            "status": "authored-with-focused-tests",
+            "text": "If this card is the only Spirit card in your starting material deck, you may reveal it and begin the game with a norm element Trial phantasia card from your deck on the field. \n\nOn Enter: Draw six cards."
+        },
+        {
+            "id": "01YEKMfWSO",
+            "name": "Sting Prowler",
+            "status": "authored-with-focused-tests",
+            "text": "Stealth  (This unit can’t be targeted by attacks unless permitted by true sight.)\n\n[Class Bonus] At the beginning of your recollection phase, you may banish a fire element card from your graveyard. If you do, put a buff counter on Sting Prowler."
+        },
+        {
+            "id": "jQio03WVO4",
+            "name": "Stirred Sentiments",
+            "status": "authored-with-focused-tests",
+            "text": "Active Memory (While paying for a memory cost, you may sacrifice this object to pay for 1 of that cost.)\n\nOn Enter: Recover 2. (To recover, remove that many damage counters from your champion.)"
+        },
+        {
+            "id": "FQmLqW4YpY",
+            "name": "Stoke the Flames",
+            "status": "authored-with-focused-tests",
+            "text": "Discard any amount of fire element cards from your hand and/or memory. Draw a card into your memory for each card discarded from your memory this way. Then draw a card into your hand for each card discarded from your hand this way.\n\nAt the beginning of your next end phase, banish all fire element cards from your graveyard."
+        },
+        {
+            "id": "k4jpIuEvRb",
+            "name": "Stratum, Affluent Heights",
+            "status": "authored-with-focused-tests",
+            "text": "At the beginning of your end phase, you may sacrifice a Powercell item. If you do, put three durability counters on Stratum.\n\nAt the beginning of your recollection phase, if there are nine or more durability counters on Stratum, draw a card into your memory."
+        },
+        {
+            "id": "bF6ZlKj0Hn",
+            "name": "Stratus Deflector",
+            "status": "authored-with-focused-tests",
+            "text": "Banish Stratus Deflector: Until end of turn, if damage would be dealt to target unit, prevent 1 of that damage.\n"
+        },
+        {
+            "id": "PeunLtKX0J",
+            "name": "Sweet Pink Parfait",
+            "status": "authored-with-focused-tests",
+            "text": "On Premiere: Banish up to two target cards from a single graveyard.\n\nUp to one target opponent chooses a Food item you control and gains control of it. If they do, you draw a card into your memory."
+        },
+        {
+            "id": "Z4c8gfEFJV",
+            "name": "System Recovery",
+            "status": "authored-with-focused-tests",
+            "text": "Recover 2+X, where X is the amount of Program objects you control.\n\nFloating Memory (While paying for a memory cost, you may banish this card from your graveyard to pay for 1 of that cost.)"
+        },
+        {
+            "id": "Kd9AmInH9T",
+            "name": "Thunderbolt Oratorio",
+            "status": "authored-with-focused-tests",
+            "text": "Deal 3 damage to target unit X times, where X is the amount of face up Song cards in your Song deck."
+        },
+        {
+            "id": "BweqnSqrVP",
+            "name": "Torchlock Drone",
+            "status": "authored-with-focused-tests",
+            "text": "At the beginning of each opponent's recollection phase, if their champion hasn't leveled up this turn, cascade—\n• 1— Put a buff counter on Torchlock Drone and it gains stealth until end of turn.\n• 2— Put a buff counter on Torchlock Drone and deal 2 damage to each champion.\n(This ability changes each cascade.)"
+        },
+        {
+            "id": "ds9br6ZmO2",
+            "name": "Transient Surgeblade",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus]On Enter: Put D6 static counters on Transient Surgeblade. (Roll a six-sided die to determine each instance of D6 as this effect resolves.)"
+        },
+        {
+            "id": "gzJ0m8vc3v",
+            "name": "Trial Wayfinder",
+            "status": "authored-with-focused-tests",
+            "text": "As long as you control a Trial phantasia, you may pay (3) to activate this card from your material deck.\n\nREST, Discard a Trial card: Put a training counter on a phantasia you control with the same name as the discarded card. If you do, draw a card."
+        },
+        {
+            "id": "WRxi4EPXkd",
+            "name": "Tributary Stifle",
+            "status": "authored-with-focused-tests",
+            "text": "(Exalted — This element is enabled for you as long as you have another advanced element enabled.)\n\nNegate target on enter trigger from a non-champion object unless its controller pays (4)."
+        },
+        {
+            "id": "uPXj1y5aas",
+            "name": "Twinsicle",
+            "status": "authored-with-focused-tests",
+            "text": "Twinsicle can't wake up.\n\n(4), Sacrifice Twinsicle: Draw a card into your memory. Activate this ability only if Twinsicle is rested.\n\nREST, Sacrifice Twinsicle:  You and another target player each summon a token copy of Twinsicle rested."
+        },
+        {
+            "id": "Ttol9EPJyO",
+            "name": "Twirling Performer",
+            "status": "authored-with-focused-tests",
+            "text": "Twirling Performer's attacks can't be retaliated.\n\nOn Enter: Twirling Performer gets +2POWER until end of turn.\n\n(4): Return Twirling Performer to your hand. This ability costs (3) less to activate as long as you've activated a Harmony or Melody card this turn."
+        },
+        {
+            "id": "NU1GXWOCxI",
+            "name": "Unbidden Transfusion",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] [Level 5+] This card costs 2 less to activate.\n\nWhenever you recover an amount for the next time this turn, deal X damage to target unit, where X is that amount. X is capped at 8.\n\n[Class Bonus] Floating Memory"
+        },
+        {
+            "id": "psCHR2CZ82",
+            "name": "Unfettered Optimism",
+            "status": "authored-with-focused-tests",
+            "text": "Recover 1. Then you may activate an Elysian ally card from your hand or memory, ignoring its elemental requirements. (You still pay for its costs.)\n\n[Class Bonus] Floating Memory"
+        },
+        {
+            "id": "ojMv7Ge00r",
+            "name": "Unstable Bot",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: Depending on D6+D6—\n• 2 to 5— Nothing happens.\n• 6 to 8— Put a buff counter on Unstable Bot.\n• 9 to 11— Put two buff counters on Unstable Bot.\n• 12 or more— Put two buff counters on Unstable Bot. Then Unstable Bot's next attack this turn gets +2POWER.\n(Roll a six-sided die to determine each instance of D6 as this effect resolves.)"
+        },
+        {
+            "id": "kjwP9zezbf",
+            "name": "Urgent Evacuation",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] While paying for this card’s reserve cost, you may rest your champion to pay for 2 of that cost.\n\nReturn up to one target ally you control to its owner's memory. If your champion is rested, prevent the next 2 damage that would be dealt to them this turn."
+        },
+        {
+            "id": "EBPHLwrK4c",
+            "name": "Vaporwave Anointer",
+            "status": "authored-with-focused-tests",
+            "text": "Stealth (This unit can’t be targeted by attacks unless permitted by true sight.)\n\nAt the beginning of your end phase and whenever you activate a Harmony or Melody card, you may put the top card of your deck into your graveyard."
+        },
+        {
+            "id": "xk080tvmyU",
+            "name": "VelTech Deadeye",
+            "status": "authored-with-focused-tests",
+            "text": "Ranged 2\n\n[Class Bonus] On Enter: You may put a VelTech Gun item card with reserve cost 3 or less from your memory onto the field. If you do, at the beginning of your next end phase, return that item to your memory."
+        },
+        {
+            "id": "oDqijJDYt1",
+            "name": "VelTech Salesperson",
+            "status": "authored-with-focused-tests",
+            "text": "Taunt (While awake, this ally must be targeted before other objects you control during your opponents’ attack declarations if able.)\n\nOn Death: Reveal any amount of VelTech item cards from your hand and/or memory. Scavenge 2+X for a VelTech item card, where X is twice the amount of cards revealed this way."
+        },
+        {
+            "id": "cE6ObMA56D",
+            "name": "VelTech Technician",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: You may pay (2). If you do, return up to one VelTech item card with reserve cost 2 or less from your graveyard to the field. "
+        },
+        {
+            "id": "hfIIFxwfct",
+            "name": "Vitrifying Ballad",
+            "status": "authored-with-focused-tests",
+            "text": "Draw X cards, then discard X cards, where X is the amount of face up Song cards in your Song deck.\n\nHarmonize — If you've activated a Melody card this turn, deal 2+Y damage to each champion you don't control, where Y is the amount of fire element cards in your graveyard."
+        },
+        {
+            "id": "xWVqUTczMK",
+            "name": "Vocal Warm Up",
+            "status": "authored-with-focused-tests",
+            "text": "On Enter: Deal 2 damage to target champion.\n\n[Class Bonus] (4), Sacrifice Vocal Warm Up: Empower 2 and draw a card into your memory."
+        },
+        {
+            "id": "QVVDzh4NSO",
+            "name": "Voracious Trainee",
+            "status": "authored-with-focused-tests",
+            "text": "Elysian Aura\n\nOn Enter: Any amount of target players each sacrifices a Food item. For each item sacrificed this way, put two buff counters on Voracious Trainee."
+        },
+        {
+            "id": "grm4QwPcu6",
+            "name": "Waveform Barrier",
+            "status": "authored-with-focused-tests",
+            "text": "Prevent the next 2+X damage that would be dealt to your champion this turn, where X is the amount of aria counters on your champion. X is capped at 4. \n\n[Level 2+] Floating Memory"
+        },
+        {
+            "id": "mo8Invdjpe",
+            "name": "Windshield Crawler",
+            "status": "authored-with-focused-tests",
+            "text": "[Class Bonus] If damage would be dealt to Windshield Crawler while it's linked to one or more Program objects, prevent 1 of that damage."
+        },
+        {
+            "id": "ZL2XMQDUER",
+            "name": "Windswept Slash",
+            "status": "authored-with-focused-tests",
+            "text": "Imbue 2 (You may reserve all cards revealed as you activate this card. If at least two of them are wind element, this card becomes imbued.)\n\n[Class Bonus] On Attack: If Windswept Slash is imbued, draw a card into your memory.\n"
+        }
+    ],
+    "remaining": 0
+}

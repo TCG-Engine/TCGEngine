@@ -2,6 +2,7 @@
 
 include_once __DIR__ . '/../GeneratedCode/GeneratedCardDictionaries.php';
 include_once __DIR__ . '/DeckTextParser.php';
+require_once __DIR__ . '/SongDeck.php';
 require_once __DIR__ . '/../Formats.php';
 
 function GrandArchiveValidateDeckForQueue($deckLink, $preconstructedDeck = '', $format = 'standard') {
@@ -46,6 +47,9 @@ function GAValidateResolvedDeck(array $resolved, string $format) {
     $main       = $resolved['mainDeck'] ?? [];
     $material   = $resolved['material'] ?? [];
     $sideboard  = $resolved['sideboard'] ?? [];
+    $song = $resolved['song'] ?? [];
+    $songError = GAValidateSongDeck($resolved);
+    if ($songError !== '') return ['success' => false, 'message' => $songError];
     $unresolved = $resolved['unresolved'] ?? [];
 
     if (!empty($unresolved)) {
@@ -55,7 +59,7 @@ function GAValidateResolvedDeck(array $resolved, string $format) {
 
     // a. Banlist across all zones
     $banned = [];
-    foreach (array_merge($main, $material, $sideboard) as $u) {
+    foreach (array_merge($main, $material, $sideboard, $song) as $u) {
         if (GACardBanned($u, $format)) {
             $nm = $nameData[$u] ?? $u;
             if (!in_array($nm, $banned, true)) $banned[] = $nm;
@@ -105,7 +109,7 @@ function GAValidateResolvedDeck(array $resolved, string $format) {
     }
     $points = 0;
     foreach ($sideboard as $u) {
-        $points += (GAIsChampion($u) || GAIsRegalia($u)) ? $rules['sideboardChampionRegaliaPoints'] : 1;
+        $points += (GAIsChampion($u) || GAIsRegalia($u) || GAIsSongCard($u)) ? $rules['sideboardChampionRegaliaPoints'] : 1;
     }
     if ($points > $rules['sideboardMaxPoints']) {
         return ['success' => false, 'message' => 'Sideboard is ' . $points . ' points; maximum is ' . $rules['sideboardMaxPoints'] . '.'];
@@ -190,6 +194,7 @@ function GrandArchiveResolveDeckInput($deckLink) {
             'material' => $material,
             'mainDeck' => $mainDeck,
             'sideboard' => $parsed['sideboard'] ?? [],
+            'song' => $parsed['song'] ?? [],
             'unresolved' => $parsed['unresolved'] ?? []
         ];
     }
@@ -303,6 +308,7 @@ function GrandArchiveNormalizeShoutLikeDeck($deckData) {
 
     $material = [];
     $mainDeck = [];
+    $song = [];
 
     foreach (($deckData['cards']['material'] ?? []) as $card) {
         $cardID = $card['uuid'] ?? '';
@@ -322,6 +328,12 @@ function GrandArchiveNormalizeShoutLikeDeck($deckData) {
         }
     }
 
+    foreach (($deckData['cards']['song'] ?? []) as $card) {
+        $id = $card['uuid'] ?? '';
+        if ($id === '') continue;
+        for ($i = 0; $i < intval($card['quantity'] ?? 0); ++$i) $song[] = $id;
+    }
+
     if (count($material) + count($mainDeck) <= 0) {
         return [
             'success' => false,
@@ -337,6 +349,7 @@ function GrandArchiveNormalizeShoutLikeDeck($deckData) {
         'message' => '',
         'material' => $material,
         'mainDeck' => $mainDeck,
+        'song' => $song,
         'sideboard' => [],   // ShoutLike source exposes no sideboard section
         'unresolved' => []
     ];
@@ -356,6 +369,7 @@ function GrandArchiveNormalizeTCGArchitectDeck($deckData) {
     $material = [];
     $mainDeck = [];
     $sideboard = [];
+    $song = [];
 
     foreach ($deckData['cards'] as $card) {
         $cardID = $card['id'] ?? '';
@@ -367,6 +381,8 @@ function GrandArchiveNormalizeTCGArchitectDeck($deckData) {
         for ($i = 0; $i < $quantity; ++$i) {
             if ($deckType === 'material') {
                 $material[] = $cardID;
+            } elseif ($deckType === 'song') {
+                $song[] = $cardID;
             } elseif ($deckType === 'sideboard') {
                 $sideboard[] = $cardID;
             } else {
@@ -392,6 +408,7 @@ function GrandArchiveNormalizeTCGArchitectDeck($deckData) {
         'material' => $material,
         'mainDeck' => $mainDeck,
         'sideboard' => $sideboard,
+        'song' => $song,
         'unresolved' => []
     ];
 }
@@ -455,6 +472,7 @@ function GrandArchiveNormalizeSleevedDeck($deckData) {
     $material = [];
     $mainDeck = [];
     $sideboard = [];
+    $song = [];
     $unresolved = [];
 
     foreach ($cards as $card) {
@@ -476,6 +494,9 @@ function GrandArchiveNormalizeSleevedDeck($deckData) {
         for ($i = 0; $i < $quantity; ++$i) {
             if ($zone === 'material') {
                 $material[] = $resolvedCardID;
+            }
+            else if ($zone === 'song') {
+                $song[] = $resolvedCardID;
             }
             else if ($zone === 'sideboard') {
                 $sideboard[] = $resolvedCardID;
@@ -506,6 +527,7 @@ function GrandArchiveNormalizeSleevedDeck($deckData) {
         'material' => $material,
         'mainDeck' => $mainDeck,
         'sideboard' => $sideboard,
+        'song' => $song,
         'unresolved' => $unresolved
     ];
 }

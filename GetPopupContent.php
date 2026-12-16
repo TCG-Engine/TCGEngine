@@ -66,6 +66,13 @@ switch ($popupType) {
       if($i > 0) $popup .= "<|>";
       $obj = $arr[$i];
       ComputeVirtualProperties($obj);
+      if ($folderPath === 'GrandArchiveSim') {
+        [$songOwner, $songZone] = PopupZoneOwner(strval($popupType), intval($viewerPerspective));
+        if ($songZone === 'Song' && !GASongVisibleToViewer($obj, intval($songOwner), !empty($viewerInfo['isSpectator']) ? 0 : intval($viewerInfo['viewerSeat'] ?? 0))) {
+          $popup .= ClientRenderedCard('CardBack');
+          continue;
+        }
+      }
       $popup .= ClientRenderedCard($obj->CardID, cardJSON: json_encode($obj));
     }
     echo($popup);
