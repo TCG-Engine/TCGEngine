@@ -153,6 +153,6 @@ function SWUScenarioPanelHtml(bool $open): string {
     $lis = '';
     foreach (SWUScenarioObjectiveLines($s) as $line) $lis .= '<li>' . $e($line) . '</li>';
     return '<details id="swuScenarioPanel" class="swu-scn"' . ($open ? ' open' : '') . '>'
-         . '<summary class="swu-scn__head"><span class="swu-scn__kind">Scenario</span><span class="swu-scn__title">' . $e($s['title']) . '</span></summary>'
+         . '<summary class="swu-scn__head"><span class="swu-scn__kind">Scenario</span><span class="swu-scn__title">' . $e($s['title']) . '</span>' . SWUScenarioCreditHtml($s, 'swu-scn__credit') . '</summary>'
          . '<ul class="swu-scn__rules">' . $lis . '</ul></details>';
 }

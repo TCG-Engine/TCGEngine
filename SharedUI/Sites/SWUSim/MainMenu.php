@@ -136,12 +136,7 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
               </span>
             </span>
           </a>
-        </li>
-
-        <?php /* Alternate Formats (owner, 2026-11-12): the fun private formats behind one tile — High Ground (the PvP setup
-                 in its High Ground mode, as its own tile used to open) and Dualing Suns (the Twin Suns setup in its Dualing Suns
-                 mode). #setup-highground still deep-links straight to High Ground. The art is a placeholder until the owner
-                 supplies one. */ ?>
+        </li>        
         <li class="slot lift-3">
           <a class="mode ch gl" href="#setup-alternate" style="--tint: var(--tint-hg);">
             <span class="mode__art" aria-hidden="true">
@@ -566,7 +561,7 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
           </div>
         </fieldset>
             </div>
-            <?php /* Dualing Suns mode only (SWU_SET_TS_MODE shows it): the rules in one breath. */ ?>
+            <?php /* Dueling Suns mode only (SWU_SET_TS_MODE shows it): the rules in one breath. */ ?>
             <p class="note ds-blurb" style="display: none;">Two counters each round: Initiative and Plan, and taking one ends your round. Stealing the initiative costs 1 damage to your own base; keeping it is free. Dualing Suns games are not recorded.</p>
             <div class="arow">
               <button data-act="join" class="swu2-btn swu2-btn--primary ch" type="button">Join Queue</button>
@@ -774,10 +769,7 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
           </div>
           </div>
         </div>
-      </dialog>
-
-      <?php /* Alternate Formats (owner, 2026-11-12): pick one, then Continue opens that format's own setup — High Ground the PvP
-               setup in its 'highground' mode, Dualing Suns the Twin Suns setup in its 'dualingsuns' mode (SETUP_OPEN_ID). */ ?>
+      </dialog>      
       <dialog class="setup lift" id="setup-alternate" aria-labelledby="setup-alternate-t" style="--tint: var(--tint-hg);">
         <div class="setup__pane ch gl">
           <a class="setup__x ch" href="#" aria-label="Close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
@@ -795,12 +787,13 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
           <div class="setup__body">
         <fieldset class="fs">
           <legend class="lg">Format</legend>
+          <?php $_altDef = $swuScenarios ? 'setup-scenarios' : 'setup-highground'; /* the preselected format: Scenarios when it is offered, else High Ground */ ?>
           <div class="seg">
 <?php if ($swuScenarios): /* Scenarios — an Arenabot game on fixed decks (SWUSim/Scenarios); shown once a scenario file exists */ ?>
-              <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-5" value="setup-scenarios">
+              <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-5" value="setup-scenarios"<?php echo $_altDef === 'setup-scenarios' ? ' checked' : ''; ?>>
               <label class="seg__opt ch" for="alt-fmt-5">Scenarios</label>
 <?php endif; ?>
-              <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-1" value="setup-highground" checked>
+              <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-1" value="setup-highground"<?php echo $_altDef === 'setup-highground' ? ' checked' : ''; ?>>
               <label class="seg__opt ch" for="alt-fmt-1">High Ground</label>
               <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-2" value="setup-dualingsuns">
               <label class="seg__opt ch" for="alt-fmt-2">Dualing Suns</label>
@@ -814,10 +807,10 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
 <?php endif; ?>
           </div>
         </fieldset>
-        <p class="note" data-alt-note="setup-highground">King of the hill: winner stays on, everyone else waits in line. Up to 16 players, any 1v1 card pool.</p>
+        <p class="note" data-alt-note="setup-highground"<?php echo $_altDef === 'setup-highground' ? '' : ' style="display: none;"'; ?>>King of the hill: winner stays on, everyone else waits in line. Up to 16 players, any 1v1 card pool.</p>
         <p class="note" data-alt-note="setup-alwaystwo" style="display: none;">Doubles, one player per team: you play two decks side by side against a friend. Your team takes one action per turn with either board; the initiative locks both; a base at 0 stays in the game — lose both bases and you lose. Premier or Eternal decks.</p>
         <p class="note" data-alt-note="setup-alwaystwo4p" style="display: none;">Doubles, two players per team: four people, one deck each. Your team takes one action per turn — your partner accepts every action before it happens. A base at 0 stays in the game; lose both bases and your team loses. Premier or Eternal decks.</p>
-        <p class="note" data-alt-note="setup-scenarios" style="display: none;">Play a set-piece matchup against Arenabot: both decks are chosen for you. Some scenarios bend the rules — a starting board, free tokens each regroup, or a different way to win. Never recorded.</p>
+        <p class="note" data-alt-note="setup-scenarios"<?php echo $_altDef === 'setup-scenarios' ? '' : ' style="display: none;"'; ?>>Play a set-piece matchup against Arenabot: both decks are chosen for you. Some scenarios bend the rules — a starting board, free tokens each regroup, or a different way to win. Never recorded.</p>
         <p class="note" data-alt-note="setup-dualingsuns" style="display: none;">1v1 Twin Suns against a friend or a bot. Two leaders and an 80-card singleton deck; each round you take Initiative or Plan, and stealing the initiative costs 1 damage to your own base.</p>
             <div class="arow">
               <button data-act="alternate" class="swu2-btn swu2-btn--primary ch" type="button">Continue</button>
@@ -859,8 +852,8 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
                   <input class="pc__in u-vh" type="radio" name="scn" id="<?php echo $_e($_sid); ?>" value="<?php echo $_e($_sc['id']); ?>">
                   <label class="pc__row pc__row--rich ch" for="<?php echo $_e($_sid); ?>">
                     <?php echo _SWUSetupCards(array_merge($_ours, $_theirs), (string)($_hd['base']['id'] ?? '')); ?>
-                    <span class="pc__text"><span class="pc__name"><?php echo $_e($_sc['title']); ?><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg></span></span>
-                      <span class="pc__meta"><?php echo $_e($_sc['blurb']); ?> &middot; You: <?php echo $_e(implode(' + ', array_map('SWUSetupCardLabel', $_ours))); ?> &middot; Bot: <?php echo $_e(implode(' + ', array_map('SWUSetupCardLabel', $_theirs))); ?></span></span>
+                    <span class="pc__text"><span class="pc__name"><?php echo $_e($_sc['title']); ?><?php echo SWUScenarioCreditHtml($_sc, 'pc__credit'); ?><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg></span></span>
+                      <span class="pc__meta"><?php echo $_e($_sc['blurb']); ?> </span>
                   </label>
                 </li>
 <?php endforeach; ?>
@@ -2444,14 +2437,29 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
     var r = resolveSetup(id);
     if (r.dlg && r.dlg.tagName === 'DIALOG') openResolved(r, from);
   };
-  /* The Alternate Formats dialog shows the note of the picked format only. */
+  /* The Alternate Formats (Fun Formats) dialog shows the note of the picked format only, and REMEMBERS the pick: the
+     last format a player chose is preselected next time (localStorage, like the deck tab). The markup preselects Scenarios
+     (High Ground when there are no scenarios) for a first visit or a script-off page; a saved pick that is no longer
+     offered (a disabled Always Two, a removed scenario file) is ignored and the markup default stands. */
   var altDlg = document.getElementById('setup-alternate');
-  if (altDlg) altDlg.addEventListener('change', function (e) {
-    if (!e.target || e.target.name !== 'alt-fmt') return;
+  var ALT_KEY = 'swu_alt_fmt';
+  function showAltNote(value) {
     [].slice.call(altDlg.querySelectorAll('[data-alt-note]')).forEach(function (n) {
-      n.style.display = n.getAttribute('data-alt-note') === e.target.value ? '' : 'none';
+      n.style.display = n.getAttribute('data-alt-note') === value ? '' : 'none';
     });
-  });
+  }
+  if (altDlg) {
+    var savedAlt = '';
+    try { savedAlt = localStorage.getItem(ALT_KEY) || ''; } catch (e) {}
+    [].slice.call(altDlg.querySelectorAll('input[name="alt-fmt"]')).forEach(function (r) {
+      if (savedAlt && r.value === savedAlt) { r.checked = true; showAltNote(savedAlt); }
+    });
+    altDlg.addEventListener('change', function (e) {
+      if (!e.target || e.target.name !== 'alt-fmt') return;
+      showAltNote(e.target.value);
+      try { localStorage.setItem(ALT_KEY, e.target.value); } catch (er) {}
+    });
+  }
 
   document.querySelectorAll('a.mode[href^="#setup-"]').forEach(function (a) {
     var r = resolveSetup(a.getAttribute('href').slice(1));

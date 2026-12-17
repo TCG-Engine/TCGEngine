@@ -56,17 +56,58 @@ for (const [engineName, engine] of ENGINES) {
       await page.waitForTimeout(400);
       const choices = await page.locator('#setup-alternate .seg__opt').allTextContents();
       ok(`${tag}: Fun Formats offers Scenarios`, choices.includes('Scenarios'), choices.join('|'));
-      ok(`${tag}: no Scenarios note until picked`, !(await shown(page, '#setup-alternate [data-alt-note="setup-scenarios"]')));
+      // A first visit preselects Scenarios (the markup default) and shows ITS note, not High Ground's.
+      ok(`${tag}: a first visit preselects Scenarios`, await page.locator('#setup-alternate input[name="alt-fmt"]:checked').getAttribute('value') === 'setup-scenarios');
+      ok(`${tag}: …and shows the Scenarios note only`, (await shown(page, '#setup-alternate [data-alt-note="setup-scenarios"]'))
+        && !(await shown(page, '#setup-alternate [data-alt-note="setup-highground"]')));
+      // The last pick is remembered: choose Dualing Suns, reload — it is preselected (with its note), not Scenarios.
+      await page.locator('#setup-alternate .seg__opt', { hasText: 'Dualing Suns' }).click();
+      await page.waitForTimeout(200);
+      ok(`${tag}: the pick is saved`, (await page.evaluate(() => localStorage.getItem('swu_alt_fmt'))) === 'setup-dualingsuns');
+      await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(800);
+      await page.locator('a.mode[href="#setup-alternate"]').scrollIntoViewIfNeeded();
+      await page.locator('a.mode[href="#setup-alternate"]').click(); await page.waitForTimeout(400);
+      ok(`${tag}: after a reload the last pick (Dualing Suns) is preselected`, await page.locator('#setup-alternate input[name="alt-fmt"]:checked').getAttribute('value') === 'setup-dualingsuns');
+      ok(`${tag}: …with its note, not Scenarios'`, (await shown(page, '#setup-alternate [data-alt-note="setup-dualingsuns"]'))
+        && !(await shown(page, '#setup-alternate [data-alt-note="setup-scenarios"]')));
+      // A saved pick that is no longer offered is ignored — the markup default (Scenarios) stands.
+      await page.evaluate(() => localStorage.setItem('swu_alt_fmt', 'setup-nonsense'));
+      await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(800);
+      await page.locator('a.mode[href="#setup-alternate"]').scrollIntoViewIfNeeded();
+      await page.locator('a.mode[href="#setup-alternate"]').click(); await page.waitForTimeout(400);
+      ok(`${tag}: a stale saved pick falls back to Scenarios`, await page.locator('#setup-alternate input[name="alt-fmt"]:checked').getAttribute('value') === 'setup-scenarios');
+      await page.locator('#setup-alternate .seg__opt', { hasText: 'High Ground' }).click();
+      await page.waitForTimeout(150);
       await page.locator('#setup-alternate .seg__opt', { hasText: 'Scenarios' }).click();
       await page.waitForTimeout(200);
-      ok(`${tag}: the Scenarios note shows once picked`, await shown(page, '#setup-alternate [data-alt-note="setup-scenarios"]'));
+      ok(`${tag}: switching back to Scenarios saves it`, (await page.evaluate(() => localStorage.getItem('swu_alt_fmt'))) === 'setup-scenarios');
       await page.screenshot({ path: `${OUT}/scenarios-${engineName}-${layout}-funformats.png` });
       await page.locator('dialog.setup[open] button[data-act="alternate"]').click();
       await page.waitForTimeout(400);
       ok(`${tag}: Continue opens the Scenarios setup`, (await openDialog(page)) === 'setup-scenarios', String(await openDialog(page)));
       const rows = await page.locator('#setup-scenarios .pc__name').allTextContents();
       ok(`${tag}: it lists Episode 3: Anakin vs Dooku`, rows.some((r) => r.includes('Episode 3: Anakin vs Dooku')), rows.join('|'));
-      ok(`${tag}: …with its blurb`, /two decks, the normal win/i.test(await page.locator('#setup-scenarios').innerText()));
+      // Designer credit: "Episode 3: Anakin vs Dooku   designed by Mobyus1" — same line as the title, DIMMER than it (colour + weight).
+      const cr = await page.evaluate(() => {
+        const name = document.querySelector('#setup-scenarios .pc__name'); const c = name && name.querySelector('.pc__credit');
+        if (!c) return null;
+        const ns = getComputedStyle(name), cs = getComputedStyle(c);
+        // computed colours may be oklch()/color-mix — let a canvas turn any of them into RGB
+        const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true });
+        const lum = (col) => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = col; g.fillRect(0, 0, 1, 1); const [r, gg, b] = g.getImageData(0, 0, 1, 1).data; return 0.2126 * r + 0.7152 * gg + 0.0722 * b; };
+        const nr = document.createRange(); nr.setStart(name.firstChild, 0); nr.setEnd(name.firstChild, name.firstChild.length);
+        const tb = nr.getBoundingClientRect(), cb = c.getBoundingClientRect();
+        // the title may wrap on a narrow row — judge the credit against the title's LAST line box
+        const rects = nr.getClientRects(); const last = rects[rects.length - 1];
+        const sameLine = cb.left >= last.right + 6 && cb.top < last.bottom && cb.bottom > last.top;
+        return { text: c.textContent.trim(), titleColor: ns.color, creditColor: cs.color, titleLum: Math.round(lum(ns.color)), creditLum: Math.round(lum(cs.color)),
+                 titleW: ns.fontWeight, creditW: cs.fontWeight, sameLine, gap: Math.round(cb.left - last.right), below: cb.top >= last.bottom - 2 };
+      });
+      ok(`${tag}: the row credits the designer`, cr && cr.text === 'designed by Mobyus1', JSON.stringify(cr));
+      ok(`${tag}: …dimmed (darker ink than the title)`, cr && cr.creditLum < cr.titleLum - 40 && Number(cr.creditW) < Number(cr.titleW), JSON.stringify(cr));
+      ok(`${tag}: …right after the title's last line, with a gap (or under it on a narrow row)`, cr && (cr.sameLine || (layout === 'phone' && cr.below)), JSON.stringify(cr));
+      await page.locator('#setup-scenarios .pc').first().screenshot({ path: `${OUT}/scenario-credit-${engineName}-${layout}.png` }).catch(() => {});
+      ok(`${tag}: …with its blurb`, /Anakin takes on Count Dooku/i.test(await page.locator('#setup-scenarios').innerText()));
       ok(`${tag}: …and leader art for both sides`, (await page.locator('#setup-scenarios .pc img').count()) >= 2);
       await page.screenshot({ path: `${OUT}/scenarios-${engineName}-${layout}-picker.png` });
 

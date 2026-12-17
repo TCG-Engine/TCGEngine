@@ -1,7 +1,8 @@
 {
   "id": "ep3-anakin-vs-dooku",
   "title": "Episode 3: Anakin vs Dooku",
-  "blurb": "Anakin takes on Count Dooku. A straight duel: two decks, the normal win.",
+  "designer": "Mobyus1",
+  "blurb": "Anakin takes on Count Dooku. Do it.",
   "botStyle": "midrange",
   "human": {
     "deck": {

@@ -6361,3 +6361,14 @@ body:has(.ld-row) #ldPreview {
   white-space: nowrap;
   padding-inline: var(--s-5, 20px);
 }
+
+/* Scenario designer credit ("Episode 3: Anakin vs Dooku   designed by Mobyus1"): the same line as the title, but dimmed — the muted ink the
+   row's own blurb uses, at body weight and size — so it reads as a credit and not as more of the title. A plain class (0-1-0) beats the
+   dialog's :where() colour reset; 400 weight/normal tracking are stated because .pc__name is 600. */
+.pc__credit {
+  margin-inline-start: var(--s-3);
+  font-size: var(--t-11);
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--ink-3);
+}

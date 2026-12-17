@@ -85,6 +85,10 @@ for (const [engineName, engine] of ENGINES) {
       if (!startOpen) { await page.evaluate(() => document.querySelector('#swuScenarioPanel > summary').click()); await page.waitForTimeout(250); }
       const text = await page.locator('#swuScenarioPanel').innerText({ timeout: 2000 }).catch(() => '');
       ok(`${tag}: it names the scenario`, text.includes(TITLE), text);
+      const pcr = await page.evaluate(() => { const t = document.querySelector('#swuScenarioPanel .swu-scn__title'), c = document.querySelector('#swuScenarioPanel .swu-scn__credit');
+        if (!c) return null; const lum = (col) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillStyle = col; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return (0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2]) * (d[3] / 255); };   // alpha counts: an rgba() ink is dimmer over the dark panel
+        return { text: c.textContent.trim(), titleLum: Math.round(lum(getComputedStyle(t).color)), creditLum: Math.round(lum(getComputedStyle(c).color)), titleW: getComputedStyle(t).fontWeight, creditW: getComputedStyle(c).fontWeight }; });
+      ok(`${tag}: the panel credits the designer, dimmer than the title`, !!pcr && pcr.text === 'designed by Mobyus1' && pcr.creditLum < pcr.titleLum - 40 && Number(pcr.creditW) < Number(pcr.titleW), JSON.stringify(pcr));
       ok(`${tag}: it states the objective`, text.includes("Defeat your opponent's base."), text);
       ok(`${tag}: the rule line is visible when open`, await rule.isVisible().catch(() => false));
       const open = await box(page, '#swuScenarioPanel');

@@ -63,6 +63,15 @@ function SWUScenarioLoad(string $id): ?array {
     return $verdict[$key] ? $s : null;
 }
 
+// The dimmed credit beside a scenario's title ("designed by Mobyus1"): a <span class=$class> or '' when the file names no
+// designer. ONE helper for the menu picker and the in-game panel so the wording and the escaping cannot drift.
+function SWUScenarioCreditHtml(array $s, string $class): string {
+    $d = $s['designer'] ?? null;
+    if (!is_string($d) || trim($d) === '') return '';
+    return '<span class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '">designed by '
+         . htmlspecialchars(trim($d), ENT_QUOTES, 'UTF-8') . '</span>';
+}
+
 // [id => scenario] for every VALID file, sorted by title.
 function SWUScenarioList(): array {
     $out = [];
@@ -102,6 +111,7 @@ function SWUScenarioValidate(array $s): array {
     $errs = [];
     if (!preg_match('/^[a-z0-9-]+$/', strval($s['id'] ?? ''))) $errs[] = 'id must be lowercase letters, digits and dashes';
     if (trim(strval($s['title'] ?? '')) === '') $errs[] = 'title is required';
+    if (array_key_exists('designer', $s) && (!is_string($s['designer']) || trim($s['designer']) === '')) $errs[] = 'designer must be a non-empty string';
     if (!in_array(strval($s['botStyle'] ?? ''), SWU_SCENARIO_BOT_STYLES, true)) $errs[] = 'botStyle must be one of ' . implode('|', SWU_SCENARIO_BOT_STYLES);
     if (array_key_exists('firstPlayer', $s) && !in_array($s['firstPlayer'], [1, 2, 'random'], true)) $errs[] = 'firstPlayer must be 1, 2 or "random"';
 

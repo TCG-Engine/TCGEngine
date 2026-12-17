@@ -1721,6 +1721,7 @@ body.swu-home .swu-mb-dmg { font-size: 10px; }
 .swu-scn:not([open]) > .swu-scn__head::after { transform: rotate(-90deg); }
 .swu-scn__kind { font: 700 9px/1.2 'Barlow', sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(226, 232, 240, 0.52); }
 .swu-scn__title { font: 600 13px/1.3 'Barlow', sans-serif; color: #eef2f6; overflow-wrap: anywhere; padding-right: 16px; }
+.swu-scn__credit { font: 400 11px/1.3 'Barlow', sans-serif; color: rgba(226, 232, 240, 0.52); overflow-wrap: anywhere; padding-right: 16px; }
 .swu-scn__rules { margin: 0; padding: 0 10px 8px 26px; font: 500 12px/1.4 'Barlow', sans-serif; color: rgba(226, 232, 240, 0.82); }
 .swu-scn__rules li { margin: 2px 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .swu-scn__head::after { transition: none; } }
