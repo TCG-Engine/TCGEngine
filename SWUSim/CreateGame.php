@@ -115,6 +115,10 @@ function SWUSetupGame($lobby, $opts = []) {
         AddGlobalEffects(1, 'SWU_MODE_ALWAYSTWO');
         AddGlobalEffects(1, $a2Mode === '1v1' ? 'SWU_ALWAYSTWO_SHARED_SEAT' : 'SWU_ALWAYSTWO_VOTE');
     }
+    // Scenarios (SWUSim/Scenarios): recorded beside the card pool. Written ONLY for a scenario game, so every other game's
+    // gamestate is byte-identical. Every scenario hook asks SWUScenarioActive(), which reads this.
+    $scenarioId = ($mode === 'botpractice' && !empty($lobby->scenarioId)) ? strval($lobby->scenarioId) : '';
+    if ($scenarioId !== '') DecisionQueueController::StoreVariable('SWUScenario', $scenarioId);
     // Every game records its card pool (docs/superpowers/specs/2026-09-16-swusim-format-menu-design.md §2): an Arenabot game
     // its chosen pool, Goldfish and Hotseat 'open', everything else its own format. Read through SWUGameCardPool().
     DecisionQueueController::StoreVariable('SWUCardPool', SWUCardPoolFor(strval($lobby->format ?? ''),
@@ -131,8 +135,10 @@ function SWUSetupGame($lobby, $opts = []) {
             $links[] = method_exists($p, 'getDeckLink') ? strval($p->getDeckLink()) : '';
         }
         SWUBotDataWriteRematch(__DIR__ . '/Games/' . $gameName, [
-            'deckLink'  => strval($links[0] ?? ''),
-            'deckLink2' => strval($links[1] ?? ''),
+            // A scenario's decks are the server's to supply: store a placeholder (the reader needs both non-empty) + the id.
+            'deckLink'  => $scenarioId !== '' ? "scenario:$scenarioId" : strval($links[0] ?? ''),
+            'deckLink2' => $scenarioId !== '' ? "scenario:$scenarioId" : strval($links[1] ?? ''),
+            'scenarioId' => $scenarioId,
             'botStyle'  => strval($botStyle ?? ''),
             'cardPool'  => SWUCardPoolFor(strval($lobby->format ?? ''),
                                isset($lobby->cardPool) ? strval($lobby->cardPool) : null),
@@ -199,6 +205,11 @@ function SWUSetupGame($lobby, $opts = []) {
         unset($p2Base);
     }
 
+    // ─── Scenarios: the scenario's starting board ────────────────────────────────────────────────────────────────
+    // After the decks load (the steps take cards FROM them) and before the opening hands are drawn (so a placed or
+    // resourced card can never also be drawn). Seat order is set above; the steps put things into play, they do not play them.
+    if ($deckLoadOk && SWUScenarioActive()) SWURunScenarioSetup();
+
     // ─── Step 3: Determine first player ───────────────────────────────────────────
     // Forced (Bo3 / loser's choice) or random pick among seats; first player holds initiative.
     // CR 5.2.1c: in a 1v1 game the random pick only wins the ROLL — that player then chooses who starts with the
@@ -206,6 +217,9 @@ function SWUSetupGame($lobby, $opts = []) {
     // A Bo3 game 2/3 or a rematch forces the prior game's LOSER, who likewise chooses rather than simply opening.
     $forced = $opts['forcedFirstPlayer'] ?? null;
     if ($mode === 'goldfish') $forced = 1;   // solo: the human seat always opens
+    // A scenario may fix who opens (firstPlayer 1|2); 'random' (the default) leaves the normal coin flip. $forced is only
+    // consulted when set, so this changes nothing for any other game.
+    if ($scenarioId !== '' && in_array($lobby->scenarioFirstPlayer ?? 'random', [1, 2], true)) $forced = intval($lobby->scenarioFirstPlayer);
     $firstPlayer = &GetFirstPlayer();
     $seatArr = GetSeatOrderArray();
     $initiativeChoiceReason = '';   // '' = no choice; 'roll' = coin-flip winner; 'loser' = prior game's loser

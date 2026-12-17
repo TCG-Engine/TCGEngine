@@ -674,6 +674,9 @@ function SWUFormatLegalSets($formatId) {
         if ($allSetKeys === null) {
             $all = require __DIR__ . '/AllSets.php';
             $allSetKeys = is_array($all) ? array_keys($all) : [];
+            // Scenario-only sets are never part of a wildcard pool (they are not in AllSets.php; this keeps it true if one is ever added).
+            require_once __DIR__ . '/ScenarioOnlySets.php';
+            $allSetKeys = array_values(array_diff($allSetKeys, SWUScenarioOnlySets()));
         }
         return $allSetKeys;
     }

@@ -987,6 +987,7 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
                 <button id="swuGearBtn" class="swu-gear-btn" title="Settings" aria-label="Settings" onclick="swuOpenSettings()">&#9881;</button>
             </div>
         </div>
+        <?php echo SWUScenarioPanelHtml(false); /* Scenarios: title + objective (collapsed on a phone); '' for every other game */ ?>
         <div id="swuLastPlayedSection">
             <div class="swu-sidebar-section-label">Last Played</div>
             <div id="swuLastPlayedCard">—</div>

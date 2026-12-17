@@ -1,0 +1,96 @@
+{
+  "id": "setup-game",
+  "title": "Fixture: setup in a real game",
+  "blurb": "test fixture",
+  "botStyle": "midrange",
+  "firstPlayer": 1,
+  "human": {
+    "deck": {
+      "leader": {
+        "id": "SOR_010",
+        "count": 1
+      },
+      "base": {
+        "id": "SOR_025",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "SOR_095",
+          "count": 4
+        },
+        {
+          "id": "SOR_240",
+          "count": 4
+        },
+        {
+          "id": "SOR_098",
+          "count": 4
+        },
+        {
+          "id": "SOR_093",
+          "count": 4
+        },
+        {
+          "id": "SOR_094",
+          "count": 4
+        }
+      ],
+      "sideboard": []
+    }
+  },
+  "bot": {
+    "deck": {
+      "leader": {
+        "id": "SOR_009",
+        "count": 1
+      },
+      "base": {
+        "id": "SOR_022",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "SOR_225",
+          "count": 4
+        },
+        {
+          "id": "SOR_098",
+          "count": 4
+        },
+        {
+          "id": "SOR_228",
+          "count": 4
+        },
+        {
+          "id": "SOR_229",
+          "count": 4
+        },
+        {
+          "id": "SOR_232",
+          "count": 4
+        }
+      ],
+      "sideboard": []
+    }
+  },
+  "setupScenario": [
+    {
+      "step": "placeUnit",
+      "seat": 1,
+      "card": "SOR_095",
+      "arena": "ground"
+    },
+    {
+      "step": "placeUnit",
+      "seat": 1,
+      "card": "SOR_095",
+      "arena": "ground"
+    },
+    {
+      "step": "addResources",
+      "seat": 1,
+      "count": 2
+    }
+  ]
+}

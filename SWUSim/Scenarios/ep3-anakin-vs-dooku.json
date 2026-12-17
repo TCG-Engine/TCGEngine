@@ -1,0 +1,296 @@
+{
+  "id": "ep3-anakin-vs-dooku",
+  "title": "Episode 3: Anakin vs Dooku",
+  "blurb": "Anakin takes on Count Dooku. A straight duel: two decks, the normal win.",
+  "botStyle": "midrange",
+  "human": {
+    "deck": {
+      "leader": {
+        "id": "TWI_012",
+        "count": 1
+      },
+      "base": {
+        "id": "TWI_021",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "SEC_048",
+          "count": 1
+        },
+        {
+          "id": "LOF_167",
+          "count": 1
+        },
+        {
+          "id": "TWI_243",
+          "count": 2
+        },
+        {
+          "id": "LOF_045",
+          "count": 1
+        },
+        {
+          "id": "SKY_165",
+          "count": 1
+        },
+        {
+          "id": "TWI_165",
+          "count": 1
+        },
+        {
+          "id": "SEC_254",
+          "count": 2
+        },
+        {
+          "id": "TWI_245",
+          "count": 2
+        },
+        {
+          "id": "TS26_20",
+          "count": 3
+        },
+        {
+          "id": "TS26_40",
+          "count": 1
+        },
+        {
+          "id": "TWI_164",
+          "count": 1
+        },
+        {
+          "id": "TWI_142",
+          "count": 1
+        },
+        {
+          "id": "TWI_064",
+          "count": 1
+        },
+        {
+          "id": "TWI_247",
+          "count": 2
+        },
+        {
+          "id": "TWI_141",
+          "count": 3
+        },
+        {
+          "id": "TWI_250",
+          "count": 2
+        },
+        {
+          "id": "IC27_034",
+          "count": 1
+        },
+        {
+          "id": "IC27_035",
+          "count": 1
+        },
+        {
+          "id": "JTL_068",
+          "count": 2
+        },
+        {
+          "id": "TWI_244",
+          "count": 2
+        },
+        {
+          "id": "IC27_039",
+          "count": 1
+        },
+        {
+          "id": "TWI_241",
+          "count": 3
+        },
+        {
+          "id": "TWI_050",
+          "count": 1
+        },
+        {
+          "id": "TS26_19",
+          "count": 1
+        },
+        {
+          "id": "TWI_144",
+          "count": 3
+        },
+        {
+          "id": "TWI_242",
+          "count": 3
+        },
+        {
+          "id": "SEC_173",
+          "count": 2
+        },
+        {
+          "id": "LOF_142",
+          "count": 1
+        },
+        {
+          "id": "JTL_160",
+          "count": 2
+        },
+        {
+          "id": "TWI_149",
+          "count": 2
+        }
+      ],
+      "sideboard": []
+    }
+  },
+  "bot": {
+    "deck": {
+      "leader": {
+        "id": "TWI_005",
+        "count": 1
+      },
+      "base": {
+        "id": "TWI_021",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "TWI_233",
+          "count": 2
+        },
+        {
+          "id": "TWI_117",
+          "count": 2
+        },
+        {
+          "id": "TWI_084",
+          "count": 1
+        },
+        {
+          "id": "TWI_063",
+          "count": 2
+        },
+        {
+          "id": "TWI_033",
+          "count": 3
+        },
+        {
+          "id": "TWI_234",
+          "count": 1
+        },
+        {
+          "id": "TWI_113",
+          "count": 2
+        },
+        {
+          "id": "HMW_103",
+          "count": 3
+        },
+        {
+          "id": "TWI_237",
+          "count": 3
+        },
+        {
+          "id": "TWI_080",
+          "count": 1
+        },
+        {
+          "id": "JTL_089",
+          "count": 1
+        },
+        {
+          "id": "TWI_081",
+          "count": 3
+        },
+        {
+          "id": "TWI_036",
+          "count": 2
+        },
+        {
+          "id": "HMW_109",
+          "count": 2
+        },
+        {
+          "id": "TWI_066",
+          "count": 2
+        },
+        {
+          "id": "TWI_232",
+          "count": 2
+        },
+        {
+          "id": "IC27_019",
+          "count": 1
+        },
+        {
+          "id": "TWI_118",
+          "count": 1
+        },
+        {
+          "id": "HMW_111",
+          "count": 2
+        },
+        {
+          "id": "TWI_079",
+          "count": 3
+        },
+        {
+          "id": "TWI_086",
+          "count": 1
+        },
+        {
+          "id": "TS26_50",
+          "count": 1
+        },
+        {
+          "id": "TWI_229",
+          "count": 2
+        },
+        {
+          "id": "IC27_026",
+          "count": 1
+        },
+        {
+          "id": "TS26_17",
+          "count": 1
+        },
+        {
+          "id": "TWI_083",
+          "count": 2
+        },
+        {
+          "id": "TWI_085",
+          "count": 1
+        },
+        {
+          "id": "TWI_037",
+          "count": 2
+        },
+        {
+          "id": "IC27_013",
+          "count": 1
+        },
+        {
+          "id": "TWI_231",
+          "count": 2
+        },
+        {
+          "id": "HMW_251",
+          "count": 1
+        },
+        {
+          "id": "TWI_235",
+          "count": 2
+        },
+        {
+          "id": "TWI_031",
+          "count": 1
+        },
+        {
+          "id": "TWI_087",
+          "count": 1
+        },
+        {
+          "id": "LOF_110",
+          "count": 2
+        }
+      ],
+      "sideboard": []
+    }
+  }
+}

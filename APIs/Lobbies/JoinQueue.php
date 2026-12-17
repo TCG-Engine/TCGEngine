@@ -63,6 +63,8 @@
       include_once $swuDeckImportPath;
     }
     require_once __DIR__ . '/../../SWUSim/GameSetupRules.php';   // Arenabot card pool: SWUArenabotResolvePool / SWUArenabotDeckRefusal
+    require_once __DIR__ . '/../../SWUSim/Scenarios/Scenario.php';   // SWUScenarioJoinRefusal / SWUScenarioJoinInputs (Scenarios fun format)
+    require_once __DIR__ . '/../../AppCore/SWU/ScenarioOnlySets.php';   // SWUScenarioOnlyTrust — scenario decks may hold MOB1 cards
     $swuMatchFlowPath = __DIR__ . '/../../SWUSim/MatchFlow.php';
     if(is_file($swuMatchFlowPath)) {
       include_once $swuMatchFlowPath;
@@ -79,6 +81,9 @@
 
   $deckLink = isset($_POST['deckLink']) ? $_POST['deckLink'] : '';
   $deckLink2 = isset($_POST['deckLink2']) ? $_POST['deckLink2'] : '';
+  // SWUSim Scenarios (optional, additive): the id of a scenario in SWUSim/Scenarios/. Absent = every request behaves exactly as before.
+  // It rides Arenabot ('botpractice'); the SERVER then supplies both decks, the bot's style and the open pool — see the SWUSim guard below.
+  $scenarioId = (($_POST['rootName'] ?? '') === 'SWUSim') ? strtolower(trim(strval($_POST['scenarioId'] ?? ''))) : '';
   $preconstructedDeck = isset($_POST['preconstructedDeck']) ? $_POST['preconstructedDeck'] : '';
   $createPrivate = isset($_POST['createPrivate']) && ($_POST['createPrivate'] === '1' || strtolower($_POST['createPrivate']) === 'true');
   // SWUSim High Ground (king of the hill) room — an additive flag on createPrivate; absent = today's private room.
@@ -220,8 +225,29 @@
     // Arenabot's card pool (docs/superpowers/specs/2026-09-16-swusim-format-menu-design.md §2). Absent → Open, so an older
     // client behaves exactly as before; an unknown pool is refused rather than widened to Open. Both decks are checked HERE,
     // on the server: the menu's own check is a convenience, and it never looked at the bot's deck at all.
+    // Scenarios: refuse a bad id BEFORE anything else looks at the decks, then replace every client-supplied deck/style/pool field with
+    // the scenario's own. A hand-built request cannot bring its own list to a scenario.
+    $scenarioFirstPlayer = 'random';
+    if ($scenarioId !== '') {
+      if (($scRefusal = SWUScenarioJoinRefusal($scenarioId, $format)) !== null) {
+        $response->success = false;
+        $response->message = $scRefusal;
+        header('Content-Type: application/json');
+        echo json_encode($response);
+        exit;
+      }
+      $scIn = SWUScenarioJoinInputs($scenarioId);
+      $deckLink = $scIn['deckLink'];
+      $deckLink2 = $scIn['deckLink2'];
+      $botStyle = $scIn['botStyle'];
+      $scenarioFirstPlayer = $scIn['firstPlayer'];
+      $preconstructedDeck = '';
+      // A scenario's decks come from a validated server-side file, so they may hold scenario-only (MOB1) cards. ONLY here: every
+      // user-supplied deck is validated with trust off (AppCore/SWU/ScenarioOnlySets.php).
+      SWUScenarioOnlyTrust(true);
+    }
     if ($format === 'botpractice') {
-      $arenabotPool = SWUArenabotResolvePool(isset($_POST['cardPool']) ? strval($_POST['cardPool']) : null);
+      $arenabotPool = $scenarioId !== '' ? 'open' : SWUArenabotResolvePool(isset($_POST['cardPool']) ? strval($_POST['cardPool']) : null);
       $arenabotRefusal = ($arenabotPool === null)
         ? 'Unknown card pool for Arenabot.'
         : SWUArenabotDeckRefusal($arenabotPool, strval($deckLink), strval($deckLink2));
@@ -379,6 +405,8 @@
       : ($isBotPractice ? (empty($requestedBotPlayers) ? [2] : $requestedBotPlayers) : []);
     $lobby->botStyle = $isBotPractice ? $botStyle : '';
     $lobby->cardPool = $isBotPractice ? $arenabotPool : '';   // SWUSim/CreateGame.php records it as SWUCardPool
+    $lobby->scenarioId = ($isBotPractice && $scenarioId !== '') ? $scenarioId : '';   // SWUSim/CreateGame.php records it as SWUScenario
+    $lobby->scenarioFirstPlayer = ($isBotPractice && $scenarioId !== '') ? $scenarioFirstPlayer : 'random';
     $lobby->azukiRlBotPlayers = $isAzukiRlBot ? [2] : [];
     $lobby->azukiRlBotProfile = $isAzukiRlBot ? $azukiRlBotProfile : '';
     $lobby->players = [$hostPlayer, $secondPlayer];

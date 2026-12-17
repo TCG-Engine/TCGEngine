@@ -346,7 +346,7 @@ class SchemaTestRunner {
             'WithSeatOrder', 'WithLiveSeats', 'WithEliminatedSeats', 'WithDefeatedPlayer',
             'WithPrivateGame', 'WithRound',
             'InitChoice', 'InitRng', 'DeckSeed', 'WithTeams', 'WithAlwaysTwo',
-            'WithGameLog', 'WithChat', 'WithHouseRules', 'WithCardPool',
+            'WithGameLog', 'WithChat', 'WithHouseRules', 'WithCardPool', 'WithScenario', 'WithScenarioDir', 'WithScenarioSetup',
         ];
         static $perSeat = [
             'Deck', 'Hand', 'Discard', 'Purged', 'Resources', 'Credits', 'Force', 'Base', 'Leader', 'Leader2',
@@ -1534,6 +1534,15 @@ class SchemaTestRunner {
         // Absent = nothing written, so every other section's gamestate is byte-identical (RNG-material slot, as above).
         if (isset($given['WithCardPool']) && trim((string)$given['WithCardPool']) !== '') {
             DecisionQueueController::StoreVariable('SWUCardPool', trim((string)$given['WithCardPool']));
+        }
+        // WithScenario: <id> — the game's SWUScenario variable, as SWUSetupGame stores it. Absent = nothing written (byte-identical).
+        // WithScenarioDir: <dir under Tests/Cases> points the scenario loader at a fixtures directory (RESET to the real one when
+        // absent, so a fixture never leaks into the next section). WithScenarioSetup: true runs the scenario's setupScenario steps
+        // once — what SWUSetupGame does after the decks load; absent = the section starts exactly as GIVEN says.
+        $GLOBALS['gSWUScenarioDir'] = isset($given['WithScenarioDir']) ? realpath(__DIR__ . '/../Cases/' . trim((string)$given['WithScenarioDir'])) : '';
+        if (isset($given['WithScenario']) && trim((string)$given['WithScenario']) !== '') {
+            DecisionQueueController::StoreVariable('SWUScenario', trim((string)$given['WithScenario']));
+            if (strtolower(trim((string)($given['WithScenarioSetup'] ?? ''))) === 'true' && function_exists('SWURunScenarioSetup')) SWURunScenarioSetup();
         }
         for ($oaSeat = 1; $oaSeat <= 4; ++$oaSeat) {
             if (strtolower($given["P{$oaSeat}OnlyActions"] ?? '') !== 'true') continue;

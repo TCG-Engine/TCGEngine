@@ -207,3 +207,9 @@ FaBSim/WebpImages/*
 !FaBSim/WebpImages/rogue0[0-3][0-9].webp
 !FaBSim/WebpImages/rogue04[0-8].webp
 !FaBSim/WebpImages/rogue[678][01][0-9].webp
+
+# Mock builder: the ORIGINAL uploads (full-res, re-framable). The framed/normalised art (mock_*.webp) is what is tracked.
+AppCore/SWU/Images/MockUploads/
+
+# mock-reader: cached Vision output for score.py
+DevTools/mock-reader/.ocr-cache/

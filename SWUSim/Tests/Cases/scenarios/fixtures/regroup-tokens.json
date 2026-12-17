@@ -1,0 +1,58 @@
+{
+  "id": "regroup-tokens",
+  "title": "Fixture: regroup tokens",
+  "blurb": "test fixture",
+  "botStyle": "midrange",
+  "human": {
+    "deck": {
+      "leader": {
+        "id": "SOR_010",
+        "count": 1
+      },
+      "base": {
+        "id": "SOR_025",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "SOR_095",
+          "count": 4
+        }
+      ],
+      "sideboard": []
+    }
+  },
+  "bot": {
+    "deck": {
+      "leader": {
+        "id": "SOR_009",
+        "count": 1
+      },
+      "base": {
+        "id": "SOR_022",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "SOR_225",
+          "count": 4
+        }
+      ],
+      "sideboard": []
+    }
+  },
+  "regroupScenario": [
+    {
+      "step": "addToken",
+      "seat": 1,
+      "token": "TWI_T02",
+      "count": 1
+    },
+    {
+      "step": "addToken",
+      "seat": 2,
+      "token": "TWI_T01",
+      "count": 2
+    }
+  ]
+}

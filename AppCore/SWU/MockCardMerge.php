@@ -6,6 +6,8 @@
 // Lives in AppCore/SWU/ (not inside one app) because BOTH SWUSim and SWUDeck need the same preview
 // cards: SWUDeck's dictionary has to carry them for preview decks to be searchable and buildable.
 
+require_once __DIR__ . '/ScenarioOnlySets.php';
+
 function SWUMockCardsPath(): string {
     return __DIR__ . '/CardMocks.php';
 }
@@ -136,7 +138,7 @@ function SWUMockIsSuperseded(string $cardID): bool {
 // $asObjects: true for zzCardCodeGenerator (objects), false for ProcessKeywordsSWU (arrays).
 // $preferMocks: the MOCK replaces an existing official row instead (reported as added). Only the
 // generator's snapshot mode (mocks=prefer) uses it — flip-audit needs the mock's own values.
-function SWUMergeMockCards(array &$cardArray, bool $asObjects, string $path = '', bool $preferMocks = false): array {
+function SWUMergeMockCards(array &$cardArray, bool $asObjects, string $path = '', bool $preferMocks = false, bool $skipScenarioOnly = false): array {
     $mocks = SWULoadMockCards($path);
     if (empty($mocks)) return ['added' => [], 'superseded' => []];
 
@@ -150,6 +152,8 @@ function SWUMergeMockCards(array &$cardArray, bool $asObjects, string $path = ''
     $superseded = [];
     foreach ($mocks as $cardID => $mock) {
         if (!is_array($mock)) continue;
+        // SWUDeck passes $skipScenarioOnly: MOB1 customs must never reach its dictionary (search, card browser, deck builder).
+        if ($skipScenarioOnly && SWUIsScenarioOnlyCard((string)$cardID)) continue;
         if (isset($seen[$cardID]) && !$preferMocks) { $superseded[] = $cardID; continue; }
         $row = SWUMockToImportRow($cardID, $mock);
         $row = $asObjects ? json_decode(json_encode($row)) : $row;

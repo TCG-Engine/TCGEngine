@@ -575,6 +575,10 @@ function SWUDealDamageToBase($damage, $targetPlayer, $damager = null, $isIndirec
                 // Twin Suns: eliminate the seat (heals $damager 5, defers most-HP scoring) — do NOT
                 // declare an instant winner. $damager was resolved above when $damage > 0.
                 SWUEliminateSeat(intval($targetPlayer), ($damage > 0 ? intval($damager) : null));
+            } elseif (SWUScenarioActive()) {
+                // Scenarios: the scenario's win conditions and its base-defeat suppression decide (SWUCheckBaseDefeatState evaluates
+                // them, then applies the ordinary rule through SWUBaseIsLethal). Never reached for a game without a scenario.
+                SWUCheckBaseDefeatState();
             } else {
                 $winner = $targetPlayer === 1 ? 2 : 1;
                 SWUDeclareGameWinner($winner, "GAMEOVER:Player {$targetPlayer}'s base has been defeated! Player {$winner} wins!", "P{$targetPlayer}'s base was defeated");

@@ -640,7 +640,8 @@ if($rootName == "SWUSim" || $rootName == "SWUDeck") {
   require_once __DIR__ . '/AppCore/SWU/MockCardMerge.php';
 }
 if(($rootName == "SWUSim" || $rootName == "SWUDeck") && $mocksMode !== "0") {
-  $mockResult = SWUMergeMockCards($cardArray, true, '', $mocksMode === "prefer");
+  // SWUDeck never gets scenario-only (MOB1) cards: its search / card browser / deck builder must not see them.
+  $mockResult = SWUMergeMockCards($cardArray, true, '', $mocksMode === "prefer", $rootName == "SWUDeck");
   $mockAddedIDs = $mockResult['added'];
   $count = count($cardArray);
   foreach($mockResult['superseded'] as $supersededID) {
@@ -1221,7 +1222,10 @@ if($rootName == "SWUSim" || $rootName == "SWUDeck") {
   // client resolves ID -> image filename through this map (resolveCardImageID in jsInclude.js).
   // Both SWU apps: SWUDeck renders preview cards in its browse panes and deck lists too.
   $mockImageIDs = [];
-  foreach(array_keys(SWULoadMockCards()) as $mockID) { $mockImageIDs[$mockID] = true; }
+  foreach(array_keys(SWULoadMockCards()) as $mockID) {
+    if($rootName == "SWUDeck" && SWUIsScenarioOnlyCard((string)$mockID)) continue;   // scenario-only (MOB1) ids must not appear anywhere in SWUDeck's output
+    $mockImageIDs[$mockID] = true;
+  }
   fwrite($handler, "var MockCardImageIDs = " . json_encode($mockImageIDs, JSON_FORCE_OBJECT) . ";\r\n");
   fwrite($handler, "if(typeof window !== 'undefined') window.MockCardImageIDs = MockCardImageIDs;\r\n");
 }

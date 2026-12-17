@@ -14,6 +14,7 @@
 
 include_once __DIR__ . '/Overrides.php'; // CardIDOverride — reprint → earliest printing
 include_once __DIR__ . '/Formats.php';             // SWUGetFormat / SWUFormatLegalSets / config
+include_once __DIR__ . '/ScenarioOnlySets.php';   // MOB1 containment (pure data: SWUScenarioOnlyCards / SWUScenarioOnlyTrust)
 
 // Short set prefix of a SET_NNN card ID.
 function SWUCardSet($cardID) {
@@ -164,6 +165,18 @@ function SWUCheckFormat($formatId, $leader, $base, array $mainDeck, array $sideb
     $fmt = SWUGetFormat($formatId);
     if ($fmt === null) {
         return ["Unknown format: $formatId"];
+    }
+
+    // Scenario-only cards (MOB1, Mobyus1's customs) are refused for EVERY user-supplied deck — placed BEFORE the unrestricted short-circuit
+    // below, because Open / Goldfish / Hotseat / Arenabot accept any list. A scenario game's server-injected decks turn trust on.
+    // Never edit this guard away: SWUDeck and the pools hide these cards, this is the only thing that stops a pasted deck.
+    if (!SWUScenarioOnlyTrust()) {
+        $soLeaders = is_array($leader) ? $leader : [$leader];
+        $soAll = array_merge($soLeaders, [$base], $mainDeck, $sideboard);
+        $soBad = array_values(array_unique(SWUScenarioOnlyCards(array_filter($soAll, fn($c) => $c !== '' && $c !== null))));
+        if (!empty($soBad)) {
+            return array_map(fn($id) => "$id is only available in Scenarios.", array_slice($soBad, 0, 3));
+        }
     }
 
     // An UNRESTRICTED format (Open, Goldfish, Hotseat) enforces nothing — USER RULING 2026-09-08:

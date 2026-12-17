@@ -2244,6 +2244,7 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
             aria-haspopup="true" aria-expanded="false" onclick="event.stopPropagation(); window.swuToggleHouseRules();">House Rules</button>
             <span id="swuHouseRulesPop" class="swu-hr-pop" role="tooltip" hidden></span></span>
     </div>
+    <?php echo SWUScenarioPanelHtml(true); /* Scenarios: title + objective; '' for every other game */ ?>
     <div id="swuLastPlayedSection">
         <div class="swu-sidebar-section-label">Last Played</div>
         <div id="swuLastPlayedCard">—</div>

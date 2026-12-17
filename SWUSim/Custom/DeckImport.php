@@ -56,6 +56,16 @@ function SWUValidateDeckForQueue($deckLink, $preconstructedDeck = '', $formatId 
         return ['success' => false, 'message' => 'Deck is missing a base.'];
     }
 
+    // Scenario-only cards (MOB1) are refused for every pasted/linked deck — BEFORE the deck-size and format rules, because Open / Goldfish /
+    // Hotseat / Arenabot enforce nothing else. A scenario game's server-injected decks arrive with trust switched on (APIs/Lobbies/JoinQueue.php).
+    if (!SWUScenarioOnlyTrust()) {
+        $soAll = array_merge((array)$resolved['leader'], [$resolved['base']], (array)($resolved['mainDeck'] ?? []), (array)($resolved['sideboard'] ?? []));
+        $soBad = array_values(array_unique(SWUScenarioOnlyCards($soAll)));
+        if (!empty($soBad)) {
+            return ['success' => false, 'message' => implode(', ', array_slice($soBad, 0, 3)) . ' ' . (count($soBad) === 1 ? 'is' : 'are') . ' only available in Scenarios.'];
+        }
+    }
+
     // Deck-size floor comes from the FORMAT (base may modify it). This used to be a hardcoded 50,
     // which refused every short list in Open / Goldfish / Hotseat / Arenabot — formats that enforce
     // no deck size at all — and under-checked Twin Suns (80). An unrestricted format has minDeck 0

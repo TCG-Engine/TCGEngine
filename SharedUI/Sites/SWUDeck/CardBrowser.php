@@ -88,6 +88,8 @@ function SWUDeckRenderCardBrowser(): void
         ? '/TCGEngine/SWUDeck/GeneratedCode/' . basename($bundle[0]) . '?v=' . @filemtime($bundle[0])
         : '';
     $mocks  = SWULoadMockCards();
+    // Scenario-only (MOB1) customs are not browsable in SWUDeck, whatever the dictionary holds.
+    foreach (array_keys($mocks) as $mockId) { if (SWUIsScenarioOnlyCard((string)$mockId)) unset($mocks[$mockId]); }
     $facets = _SWUCardBrowserFacets($ids);
     $e      = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     ?>

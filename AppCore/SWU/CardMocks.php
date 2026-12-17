@@ -93,6 +93,102 @@ On Attack: You may inherit Jedi. This unit uses the "On Attack" abilities of the
     'leaderUnitArena' => '',
     'leaderUnitType' => '',
   ),
+  'SKY_021' => 
+  array (
+    'title' => 'Tomb of Bane',
+    'subtitle' => '',
+    'type' => 'Base',
+    'arena' => '',
+    'rarity' => 'Rare',
+    'set' => 'SKY',
+    'hp' => 28,
+    'aspect' => 
+    array (
+      0 => 'Vigilance',
+    ),
+    'trait' => 
+    array (
+      0 => 'Moraband',
+    ),
+    'text' => 'When the first action phase starts: You may search the top 8 cards of your deck for a card and discard it. (Put the other cards on the bottom of your deck in a random order.)',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => false,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/021.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_022' => 
+  array (
+    'title' => 'Coven Enclave',
+    'subtitle' => '',
+    'type' => 'Base',
+    'arena' => '',
+    'rarity' => 'Rare',
+    'set' => 'SKY',
+    'hp' => 27,
+    'aspect' => 
+    array (
+      0 => 'Command',
+    ),
+    'trait' => 
+    array (
+      0 => 'Brendok',
+    ),
+    'text' => 'Ignore the aspect penalties on units you play that share a name with a friendly leader.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => false,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/022.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_027' => 
+  array (
+    'title' => 'The Imperial Palace',
+    'subtitle' => '',
+    'type' => 'Base',
+    'arena' => '',
+    'rarity' => 'Rare',
+    'set' => 'SKY',
+    'hp' => 29,
+    'aspect' => 
+    array (
+      0 => 'Aggression',
+    ),
+    'trait' => 
+    array (
+      0 => 'Coruscant',
+    ),
+    'text' => 'When the first action phase starts: Each player draws a card.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => false,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/027.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_028' => 
+  array (
+    'title' => 'Caretaker Village',
+    'subtitle' => '',
+    'type' => 'Base',
+    'arena' => '',
+    'rarity' => 'Rare',
+    'set' => 'SKY',
+    'hp' => 27,
+    'aspect' => 
+    array (
+      0 => 'Cunning',
+    ),
+    'trait' => 
+    array (
+      0 => 'Ahch-To',
+    ),
+    'text' => 'When the first action phase starts: Draw 2 cards, then discard 2 cards from your hand.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => false,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/028.png',
+    'imageUrlBack' => '',
+  ),
   'SKY_044' => 
   array (
     'title' => 'Thrawn\'s Legionnaire',

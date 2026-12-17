@@ -19,7 +19,10 @@ function SWUBotDataWriteRematch(string $gameDir, array $inputs): void {
             'deckLink'  => strval($inputs['deckLink'] ?? ''),
             'deckLink2' => strval($inputs['deckLink2'] ?? ''),
             'botStyle'  => strval($inputs['botStyle'] ?? ''),
-            'cardPool'  => strval($inputs['cardPool'] ?? '')];
+            'cardPool'  => strval($inputs['cardPool'] ?? ''),
+            // A Scenarios game (SWUSim/Scenarios): the rematch re-POSTs the id and the SERVER re-supplies the decks, so the
+            // deck links above are only placeholders there. '' for every ordinary Arenabot game.
+            'scenarioId' => strval($inputs['scenarioId'] ?? '')];
     @file_put_contents(rtrim($gameDir, '/') . '/Rematch.json', json_encode($row, JSON_UNESCAPED_SLASHES), LOCK_EX);
 }
 

@@ -12,6 +12,8 @@ include_once __DIR__ . '/../../../AppCore/SWU/Formats.php';
 include_once __DIR__ . '/../../../SWUSim/Mod/DevGate.php';   // SWUBotPracticeAllowed() — the Arenabot access gate; SWUHighGroundCreateAllowed()
 require_once __DIR__ . '/../../Render/DeckLibrary.php';
 require_once __DIR__ . '/../../../SWUSim/Custom/SetupPanels.php';   // the setup modals' REAL data
+require_once __DIR__ . '/../../../SWUSim/Scenarios/Scenario.php';   // Scenarios (Fun Formats): SWUScenarioList
+$swuScenarios = SWUScenarioList();   // [] hides the Scenarios choice
 require_once __DIR__ . '/../../../SWUSim/Custom/MenuLobbyStats.php'; // the mode cards' REAL counts
 require_once __DIR__ . '/../../../SWUSim/SWUStatsLink.php';         // SWUStatsIsLinked — the deck-source toggle gate
 
@@ -806,11 +808,16 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
               <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-4" value="setup-alwaystwo4p">
               <label class="seg__opt ch" for="alt-fmt-4">4P Always Two</label>
 <?php endif; ?>
+<?php if ($swuScenarios): /* Scenarios — an Arenabot game on fixed decks (SWUSim/Scenarios); shown once a scenario file exists */ ?>
+              <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-5" value="setup-scenarios">
+              <label class="seg__opt ch" for="alt-fmt-5">Scenarios</label>
+<?php endif; ?>
           </div>
         </fieldset>
         <p class="note" data-alt-note="setup-highground">King of the hill: winner stays on, everyone else waits in line. Up to 16 players, any 1v1 card pool.</p>
         <p class="note" data-alt-note="setup-alwaystwo" style="display: none;">Doubles, one player per team: you play two decks side by side against a friend. Your team takes one action per turn with either board; the initiative locks both; a base at 0 stays in the game — lose both bases and you lose. Premier or Eternal decks.</p>
         <p class="note" data-alt-note="setup-alwaystwo4p" style="display: none;">Doubles, two players per team: four people, one deck each. Your team takes one action per turn — your partner accepts every action before it happens. A base at 0 stays in the game; lose both bases and your team loses. Premier or Eternal decks.</p>
+        <p class="note" data-alt-note="setup-scenarios" style="display: none;">Play a set-piece matchup against Arenabot: both decks are chosen for you. Some scenarios bend the rules — a starting board, free tokens each regroup, or a different way to win. Never recorded.</p>
         <p class="note" data-alt-note="setup-dualingsuns" style="display: none;">1v1 Twin Suns against a friend or a bot. Two leaders and an 80-card singleton deck; each round you take Initiative or Plan, and stealing the initiative costs 1 damage to your own base.</p>
             <div class="arow">
               <button data-act="alternate" class="swu2-btn swu2-btn--primary ch" type="button">Continue</button>
@@ -820,6 +827,56 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
           </div>
         </div>
       </dialog>
+
+<?php if ($swuScenarios): /* Scenarios: pick a matchup; the SERVER supplies both decks (APIs/Lobbies/JoinQueue.php scenarioId) */ ?>
+      <dialog class="setup lift" id="setup-scenarios" aria-labelledby="setup-scenarios-t" style="--tint: var(--tint-bot);">
+        <div class="setup__pane ch gl">
+          <a class="setup__x ch" href="#" aria-label="Close" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+          <div class="setup__scroll" tabindex="-1">
+      <div class="setup__head">
+        <span class="setup__tile ch" aria-hidden="true">
+          <img src="/TCGEngine/SharedUI/Sites/SWUSim/assets/ic27-arenabot.webp" alt="" width="1200" height="1600" decoding="async">
+        </span>
+        <div class="setup__id">
+          <p class="setup__kind">Against Arenabot</p>
+          <h3 class="setup__title" id="setup-scenarios-t">Scenarios</h3>
+          <p class="setup__desc">Pick a matchup. Both decks are chosen for you.</p>
+        </div>
+      </div>
+          <div class="setup__body">
+        <fieldset class="fs">
+          <legend class="lg">Scenario</legend>
+          <div class="pool ch">
+            <div class="pool__scroll" tabindex="-1">
+              <ul class="pcs">
+<?php foreach ($swuScenarios as $_sc):
+        $_hd = $_sc['human']['deck']; $_bd = $_sc['bot']['deck'];
+        $_ours = array_values(array_filter([(string)($_hd['leader']['id'] ?? ''), (string)($_hd['secondleader']['id'] ?? '')]));
+        $_theirs = array_values(array_filter([(string)($_bd['leader']['id'] ?? ''), (string)($_bd['secondleader']['id'] ?? '')]));
+        $_sid = 'scn-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', $_sc['id']);
+        $_e = fn($x) => htmlspecialchars((string)$x, ENT_QUOTES, 'UTF-8'); ?>
+                <li class="pc">
+                  <input class="pc__in u-vh" type="radio" name="scn" id="<?php echo $_e($_sid); ?>" value="<?php echo $_e($_sc['id']); ?>">
+                  <label class="pc__row pc__row--rich ch" for="<?php echo $_e($_sid); ?>">
+                    <?php echo _SWUSetupCards(array_merge($_ours, $_theirs), (string)($_hd['base']['id'] ?? '')); ?>
+                    <span class="pc__text"><span class="pc__name"><?php echo $_e($_sc['title']); ?><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg></span></span>
+                      <span class="pc__meta"><?php echo $_e($_sc['blurb']); ?> &middot; You: <?php echo $_e(implode(' + ', array_map('SWUSetupCardLabel', $_ours))); ?> &middot; Bot: <?php echo $_e(implode(' + ', array_map('SWUSetupCardLabel', $_theirs))); ?></span></span>
+                  </label>
+                </li>
+<?php endforeach; ?>
+              </ul>
+            </div>
+          </div>
+        </fieldset>
+            <div class="arow">
+              <button data-act="scenario" class="swu2-btn swu2-btn--primary ch" type="button">Start Scenario</button>
+              <button data-act="cancel" class="swu2-btn swu2-btn--quiet ch" type="button" data-close>Cancel</button>
+            </div>
+          </div>
+          </div>
+        </div>
+      </dialog>
+<?php endif; ?>
 
       <?php /* Limited (docs/superpowers/specs/2026-11-04-swusim-limited-sealed-draft-design.md): a private room created with
                NO deck — the host picks the packs in the room, everyone builds from what they open. Its own menu item (owner,
@@ -1106,6 +1163,15 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
 
       // Goldfish / Hotseat: same submission path, but the server creates the game immediately
       // (no matchmaking), so this never actually waits — the response comes back ready.
+      // Scenarios (Fun Formats): an Arenabot game on a scenario's fixed decks. No deck is read or validated here — JoinQueue.php
+      // resolves the scenario id server-side and supplies both decks, the bot's style and the open pool.
+      function startScenarioGame(scenarioId) {
+        clearQueueInlineError();
+        doJoinQueue({ waitingMessage: 'Starting scenario... (Esc to cancel)' },
+                    { deckLink: '', preconstructedDeck: '', gameType: 'casual', format: 'botpractice', queueType: 'bo1',
+                      deckLink2: '', botStyle: '', cardPool: 'open', scenarioId: scenarioId });
+      }
+
       function startSoloGame() {
         submitQueueJoin({
           waitingMessage: 'Starting game... (Esc to cancel)'
@@ -1542,6 +1608,7 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
         if (submission.deckLink2)       params += '&deckLink2=' + encodeURIComponent(submission.deckLink2);
         if (submission.botStyle)        params += '&botStyle=' + encodeURIComponent(submission.botStyle);
         if (submission.cardPool)        params += '&cardPool=' + encodeURIComponent(submission.cardPool);
+        if (submission.scenarioId)      params += '&scenarioId=' + encodeURIComponent(submission.scenarioId);   // Scenarios: the server supplies the decks
         if (options.createPrivate)      params += '&createPrivate=1';
         if (options.highGround)         params += '&highGround=1';
         if (options.privateInviteCode)  params += '&privateInviteCode=' + encodeURIComponent(options.privateInviteCode);
@@ -3902,6 +3969,15 @@ document.addEventListener('click', function (ev) {
     var pick = alt && alt.querySelector('input[name="alt-fmt"]:checked');
     if (alt && alt.close) alt.close();
     if (pick && window.SETUP_OPEN_ID) window.SETUP_OPEN_ID(pick.value, null);
+    return;
+  }
+  // Scenarios → Start: not a deck submission (the server supplies the decks), so it never runs SYNC_ACTIVE_SETUP.
+  if (act === 'scenario') {
+    var sdlg = btn.closest('dialog');
+    var spick = sdlg && sdlg.querySelector('input[name="scn"]:checked');
+    if (!spick) { StyledAlert('Pick a scenario first.'); return; }
+    if (sdlg.close) sdlg.close();
+    if (typeof startScenarioGame === 'function') startScenarioGame(spick.value);
     return;
   }
   if (act === 'save') {

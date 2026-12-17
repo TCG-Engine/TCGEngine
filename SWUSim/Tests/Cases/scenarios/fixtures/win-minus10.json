@@ -1,0 +1,58 @@
+{
+  "id": "win-minus10",
+  "title": "Fixture: win-minus10",
+  "blurb": "test fixture",
+  "botStyle": "midrange",
+  "human": {
+    "deck": {
+      "leader": {
+        "id": "SOR_010",
+        "count": 1
+      },
+      "base": {
+        "id": "SOR_024",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "SOR_095",
+          "count": 4
+        }
+      ],
+      "sideboard": []
+    }
+  },
+  "bot": {
+    "deck": {
+      "leader": {
+        "id": "SOR_009",
+        "count": 1
+      },
+      "base": {
+        "id": "SOR_024",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "SOR_225",
+          "count": 4
+        }
+      ],
+      "sideboard": []
+    }
+  },
+  "winScenario": [
+    {
+      "win": 1,
+      "when": {
+        "baseDamageAtLeast": {
+          "seat": 2,
+          "overHp": 10
+        }
+      },
+      "suppressBaseDefeat": [
+        2
+      ]
+    }
+  ]
+}

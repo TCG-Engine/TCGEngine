@@ -1,0 +1,88 @@
+{
+  "id": "setup-steps",
+  "title": "Fixture: setup steps",
+  "blurb": "test fixture",
+  "botStyle": "midrange",
+  "human": {
+    "deck": {
+      "leader": {
+        "id": "SOR_010",
+        "count": 1
+      },
+      "base": {
+        "id": "SOR_025",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "SOR_095",
+          "count": 3
+        },
+        {
+          "id": "SOR_240",
+          "count": 2
+        },
+        {
+          "id": "SOR_098",
+          "count": 2
+        }
+      ],
+      "sideboard": []
+    }
+  },
+  "bot": {
+    "deck": {
+      "leader": {
+        "id": "SOR_009",
+        "count": 1
+      },
+      "base": {
+        "id": "SOR_022",
+        "count": 1
+      },
+      "deck": [
+        {
+          "id": "SOR_225",
+          "count": 3
+        },
+        {
+          "id": "SOR_098",
+          "count": 2
+        }
+      ],
+      "sideboard": []
+    }
+  },
+  "setupScenario": [
+    {
+      "step": "placeUnit",
+      "seat": 1,
+      "card": "SOR_095",
+      "arena": "ground",
+      "exhausted": true,
+      "damage": 2
+    },
+    {
+      "step": "placeUnit",
+      "seat": 2,
+      "card": "SOR_225",
+      "arena": "space"
+    },
+    {
+      "step": "addResources",
+      "seat": 1,
+      "count": 2
+    },
+    {
+      "step": "damageBase",
+      "seat": 2,
+      "amount": 5
+    },
+    {
+      "step": "addToken",
+      "seat": 1,
+      "token": "TWI_T01",
+      "count": 2
+    }
+  ]
+}

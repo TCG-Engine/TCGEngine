@@ -1709,6 +1709,25 @@ body.swu-home .swu-mb-dmg { font-size: 10px; }
     pointer-events: none;
 }
 .swu-pile-count[hidden] { display: none; }
+/* Scenario objective panel (SWUScenarioPanelHtml) — one definition for both layouts. A native <details>: the summary is the title row,
+   the list is the objective. Sits in the sidebar column above Last Played; never taller than its text. */
+.swu-scn { margin: 6px 10px 6px 10px; padding: 0; background: rgba(14, 17, 22, 0.34); border: 1px solid rgba(196, 208, 220, 0.14);
+    border-radius: 4px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); min-width: 0; }
+.swu-scn__head { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; cursor: pointer; list-style: none; min-width: 0; }
+.swu-scn__head::-webkit-details-marker { display: none; }
+.swu-scn__head::after { content: '▾'; position: absolute; }
+.swu-scn { position: relative; }
+.swu-scn__head::after { right: 10px; top: 8px; font-size: 10px; color: rgba(226, 232, 240, 0.52); transition: transform 0.15s; }
+.swu-scn:not([open]) > .swu-scn__head::after { transform: rotate(-90deg); }
+.swu-scn__kind { font: 700 9px/1.2 'Barlow', sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(226, 232, 240, 0.52); }
+.swu-scn__title { font: 600 13px/1.3 'Barlow', sans-serif; color: #eef2f6; overflow-wrap: anywhere; padding-right: 16px; }
+.swu-scn__rules { margin: 0; padding: 0 10px 8px 26px; font: 500 12px/1.4 'Barlow', sans-serif; color: rgba(226, 232, 240, 0.82); }
+.swu-scn__rules li { margin: 2px 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .swu-scn__head::after { transition: none; } }
+/* Phone: the bottom strip has no spare height, so an OPEN panel floats its rules above the title row instead of pushing the chat composer
+   off the bottom of the screen (measured: +6px at 390x844). The title row keeps its place either way. */
+#swuMobileRoot .swu-scn[open] > .swu-scn__rules { position: absolute; left: -1px; right: -1px; bottom: 100%; margin: 0 0 4px; padding: 8px 12px 8px 28px;
+    background: rgba(14, 17, 22, 0.97); border: 1px solid rgba(196, 208, 220, 0.22); border-radius: 4px; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.55); z-index: 30; }
 .swu-m-pile .swu-pile-count { font-size: 11px; bottom: 2px; padding: 0 5px; min-width: 18px; }
 </style>
 <script src="./SWUSim/SwuPgnViewerClient.js?v=<?= filemtime(__DIR__ . '/../SwuPgnViewerClient.js') ?>"></script><?php /* SWU-PGN replay viewer controls; inert unless ?swupgnViewer=1 */ ?>
@@ -6623,6 +6642,7 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                     f.append('deckLink2', info.rematch.deckLink2);
                     f.append('botStyle',  info.rematch.botStyle);
                     f.append('cardPool',  info.rematch.cardPool);
+                    if (info.rematch.scenarioId) f.append('scenarioId', info.rematch.scenarioId);   // Scenarios: the server re-supplies the decks
                     fetch('./APIs/Lobbies/JoinQueue.php', {method:'POST', body:f})
                       .then(function(r){ return r.json(); })
                       .then(function(j){

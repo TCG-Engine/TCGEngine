@@ -33,6 +33,7 @@ include_once __DIR__ . '/BaseAbilities.php';
 include_once __DIR__ . '/ActionAbilities.php'; // named Action abilities: ids, labels, limits, per-surface entry lists
 include_once __DIR__ . '/cards/_loader.php'; // per-card ability files (cards/<set>/*.php); coexists with the monoliths during rollout
 include_once __DIR__ . '/SmuggleCost.php';
+include_once __DIR__ . '/ScenarioRules.php';   // Scenarios (SWUSim/Scenarios): every hook is gated on SWUScenarioActive()
 
 // Bot Practice (format 'botpractice'). Mirrors GrandArchiveSim/Custom/GameLogic.php, which loads
 // its three bot files here for the same reason: Core/EngineActionRunner.php's mode-10017 transport
@@ -8382,6 +8383,10 @@ function _SWURegroupStartContinue(): void {
 }
 
 function _SWURegroupStartRest(): void {
+    if (SWUScenarioActive()) {   // Scenarios (winScenario): e.g. "control a unit costing N or more"
+        SWUScenarioCheckWin();
+        if (SWUGetGameWinner() !== 0) return;
+    }
     _SWUCheckConfidenceWin();              // SEC_145 Confidence in Victory — arena-control win check
     _SWUCheckFinalShowdownLose();          // SHD_208 Final Showdown — caster loses the game (before the draw step)
     // ── DELAYED effects first (CR 4.b) — "At the start of the regroup phase, …". They resolve automatically,
@@ -8558,6 +8563,9 @@ function _SWURegroupStartRest(): void {
     // ── TRIGGERED "When the regroup phase starts" abilities — collected and ordered with anything held above.
     $GLOBALS['gSWURegroupStartWindow'] = false;
     _SWURegroupStartTriggerWindow();
+    // Scenarios (regroupScenario): the per-regroup steps. AFTER the trigger window on purpose — token creation flushes the entry-trigger
+    // bag, and flushing before the window would resolve a delayed effect's held When Defeated triggers out of the player's order.
+    if (SWUScenarioActive()) SWURunScenarioRegroup();
 
     // Expire "for this phase" effects. Registry-known tokens (keyword grants, value keywords,
     // stats, lose-abilities / suppress markers) are dropped by SWUExpireTurnEffects via their
@@ -10912,6 +10920,9 @@ function _SWURecordDamageSource(int $player, ?string $mzID): void {
 }
 
 function SWUAfterAction($player) {
+    // Scenarios (winScenario): a unit that just entered play may complete a "control a unit costing N or more" objective. Idempotent
+    // (a decided game is a no-op), so the re-queued closes below may repeat it harmlessly.
+    if (SWUScenarioActive()) SWUScenarioCheckWin();
     // The action is not over while the ACTING player still owes a pick on their own queue (2026-10-04): a bounty's
     // "Collect bounty?", DJ's resource pick, a follow-up pick queued by a continuation BEHIND an already-queued close
     // (LAW_002 Tobias). Closing now passed the turn mid-ability — the next seat saw its turn and its clicks bounced
@@ -26283,6 +26294,9 @@ function SWUDeclareGameDraw(?string $flashMessage = null, string $logReason = ''
 // than one seat, and the others still have no attributable eliminator.
 function SWUCheckBaseDefeatState(array $killerBySeat = []) {
     if (SWUGetGameWinner() !== 0) return; // already decided
+    // Scenarios (winScenario): the scenario's own win conditions come BEFORE the ordinary base-defeat rule ("kill your own base" wins for
+    // its owner). No-op for every game without a scenario.
+    if (SWUScenarioActive()) { SWUScenarioCheckWin(); if (SWUGetGameWinner() !== 0) return; }
     if (SWUIsAlwaysTwo()) { SWUAlwaysTwoCheckTeamDefeat(); return; }   // nobody is eliminated; a team falls with both bases
     $twin = SWUTwinSunsRulesActive();   // Always Two returned above
     if (!$twin) {
@@ -26327,6 +26341,7 @@ function SWUCheckBaseDefeatState(array $killerBySeat = []) {
 // damage sponge whose counter is meant to climb past 30 (P1's base is still checked normally).
 function SWUBaseIsLethal(int $p): bool {
     if ($p === 2 && function_exists('SWUGameMode') && SWUGameMode() === 'goldfish') return false;
+    if (SWUScenarioActive() && SWUScenarioBaseDefeatSuppressed($p)) return false;   // Scenarios: this seat's base survives 0 HP
     $b = GetBase($p);
     if (empty($b) || !empty($b[0]->removed)) return false;
     $hp = SWUBaseMaxHp($b[0]->CardID);
