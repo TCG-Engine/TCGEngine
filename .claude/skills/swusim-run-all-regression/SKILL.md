@@ -19,11 +19,42 @@ One command for every automated test in the repo, not just the schema suite.
 | `--only-integration` | just the 157 PHP tests |
 | `--only-render` | just `SharedUI/Render/Tests` |
 | `--list` | counts only, runs nothing |
-| `--quiet` | summary + failures only |
+| `--quiet` | no per-section chatter; **the totals lines and every red/unknown/skip are still printed** |
 | `--baseline <file>` | override `scripts/known-red.txt` |
 
-Exit code **0 = green** (no new failures), **1 = red**. Per-test output is kept in a temp dir named
-in the final line — read it before diagnosing anything.
+Exit code **0 = green** (no failures, no UNKNOWN), **1 = red**. Per-test output is kept in a temp dir named
+in the final line — read it before diagnosing anything. Per test: `<name>.cli.txt` (CLI output, never overwritten),
+`<name>.http.txt` (HTTP output, when HTTP ran), `<name>.txt` (the output that decided the verdict).
+
+### Verdicts (2026-12-19 reporting rework)
+
+| verdict | meaning | counts as |
+|---|---|---|
+| `PASS` | last line recognised as a pass (`PASS…`, `OK…`, `ALL PASS`, `ALL PASSED`, `ALL GREEN`, `GREEN (n checks)`, `[PASS]`, `n checks, 0 failures`, `all n checks passed`, `n passed  0 failed`, `SUMMARY pass=N fail=0`) | pass |
+| `FAIL` | last line `FAIL…`/`FAILED`/`RED`/`N FAILED`/`FAIL=N`/`SUMMARY … fail=N`, or (last line unrecognised) any line starting `FAIL` | red |
+| `ERROR` | fatal / parse error / uncaught, **HTTP status ≠ 200, or an empty HTTP body** (a 404 with no body used to read as PASS) | red |
+| `UNKNOWN` | the last line is none of the above | **red** unless the test is listed in `scripts/unknown-ok.txt` — it is never a pass |
+| `SKIP` | a `REGRESSION-REQUIRES` requirement is absent | neither (listed, with its reason) |
+
+The final output is `integration: P pass · R red · U unknown · S skipped · K known-red`, then a `✗`/`?`/`~ SKIP` line per test. A red line names
+the route that decided it (`CLI`, `HTTP:3400; marker | declared-url | cli→http (CLI env artefact …)`) and, when cheap, a class hint
+(`STDERR under the web SAPI → mis-routed`, `generated code absent`, `needs an API key`).
+
+### Header markers (first 10 lines of a test file)
+
+| marker | effect |
+|---|---|
+| `REGRESSION-SKIP: <reason>` | (first 5 lines) the file is not a regression test — left out of every run |
+| `REGRESSION-ROUTE: cli` / `http` | which transport judges the file. Overrides the localhost-URL heuristic. A `cli` test is **never** re-run over HTTP; an `http` test never runs on CLI. Use `cli` for anything that uses `STDERR`/`STDOUT` (undefined under the web SAPI) |
+| `REGRESSION-REQUIRES: NAME` or `path` | `NAME` (UPPER_SNAKE) = an environment variable that must be set in the runner's shell; anything else = a path relative to the repo that must exist (e.g. `HellbreakSim/ZoneClasses.php` for generated code). Unmet → `SKIP: <reason>`, not red, not pass |
+
+No heuristic changes for unmarked files: a declared `localhost:PORT` URL still means HTTP-native; everything else runs on CLI first.
+The HTTP re-run after a CLI failure now happens **only when the CLI output carries an environment signature** (`Unable to store game authentication`, APCu,
+`Unknown column`, `mysqli_connect`, `Access denied`, `Connection refused`, `SQLSTATE[`). A real assertion/exception on the CLI is the verdict;
+the HTTP output used to overwrite it, which hid the CLI diagnostics of nine `STDERR`-using tests behind a web-SAPI crash.
+When a CLI failure has **no** such signature the CLI verdict stands, but the runner probes HTTP once (output in `<name>.http.txt`) and appends the result to
+the red line — `HTTP probe: PASS → likely mis-routed: add REGRESSION-ROUTE: http` means the test only works under the web SAPI and needs the marker.
+`TESTS=name1,name2` (env) restricts the integration pass to those files, for re-verifying a fix or a runner change without a full run.
 
 ## What actually exists
 

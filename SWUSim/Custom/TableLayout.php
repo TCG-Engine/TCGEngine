@@ -89,7 +89,9 @@ function SWUTableSeating(int $viewerSeat, array $seatOrder, bool $teams): array 
 // nearly touching the screen's right edge (owner, 2026-11-22) — the boards get the rest. ONE number: the table CSS
 // (GameLayoutShared.php) and the card-size formula (NextTurn.php) both read it from window.SWUTableLayout.sidebarW.
 // Measured 2026-11-22: the row is 196px in Chromium, Firefox and WebKit; + 12px left / 6px right padding + 4px slack = 218.
-function SWUTableSidebarWidth(): int { return 218; }
+// Gameboard redesign (Stage 3): the column is GONE — the log/chat are the #swuTray pop-out and the HUD is a top bar — so the boards get the whole width: 0.
+// (The readers use `typeof === 'number'`, not `|| 280`, because 0 is a real value now.)
+function SWUTableSidebarWidth(): int { return 0; }
 
 // What the page needs: echoed by the layout as window.SWUTableLayout.
 function SWUTableClientConfig(int $viewerSeat): array {

@@ -8,6 +8,7 @@
 // damage from the page's own data, so no literal here can go stale.
 import { chromium, firefox, webkit } from 'playwright';
 import { execFileSync } from 'node:child_process';
+import { finish } from './lib/result.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3400/TCGEngine/';
 const CONTAINER = 'otmtcge-swusim-web-server-1';
@@ -463,4 +464,4 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
   await b.close();
 }
 console.log(fails === 0 ? `PASS (${checks} checks, 3 engines)` : `${fails} FAILED of ${checks}`);
-process.exit(fails === 0 ? 0 : 1);
+process.exit(finish(checks - fails, fails));

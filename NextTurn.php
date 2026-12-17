@@ -423,7 +423,7 @@ if (($_GET['folderPath'] ?? '') === 'SWUSim' && !isset($_GET['swuEmbed'])) {
         // SWUTableLayout.sidebarW — TableLayout.php); card size from ONE column's width, the same in both (as the 1v1 Always Two
         // table). A narrow window stacks the columns: the window's own width.
         if (window.SWUTableLayout && window.SWUTableLayout.kind) {
-          var tblSb = window.SWUTableLayout.sidebarW || 280;
+          var tblSb = typeof window.SWUTableLayout.sidebarW === 'number' ? window.SWUTableLayout.sidebarW : 280;
           var tblW = window.innerWidth > 900 ? (window.innerWidth - tblSb) / 2 : window.innerWidth;
           return Math.max(36, Math.min(80, Math.floor((tblW - 24 - 7 * 4) / 7)));
         }
@@ -526,12 +526,65 @@ if (($_GET['folderPath'] ?? '') === 'SWUSim' && !isset($_GET['swuEmbed'])) {
         // value, so no viewport can ever come out SMALLER than it is today — the boost can only add.
         // That is what keeps short/narrow boards (1366x768, 1024x640) and the <=1000px mobile grid
         // byte-identical instead of being dragged down by the height budget.
-        size = Math.max(size, Math.min(size * (4 / 3), (window.innerHeight - 250) / 6.0));
+        // The 2P desktop TOP BAR (44px, see GameLayout.php #swuHudBarCss) takes height off both halves: budget it, or short windows
+        // (900x600) draw cards 8% too big and the units run into the midline. The bar is permanent now (the old ?swuHud=panel / localStorage swuHudBar switch is gone); only a DOCKED tray (localStorage swuTrayDocked) has no bar.
+        // Band re-derivation (owner 2026-12-18): the merged name/resources line now sits beside the piles instead of above the hand body, so each half's band reserves
+        // max(hand, piles + 7 + 30) instead of hand + 30: 30px per half, 60px of the height-independent term, is returned to the board (measured: the arena columns grew
+        // 30px at both ends at every size). bandFreed is added back into BOTH fixed terms below (250 -> 190 and 193 -> 133) — the 6.0 / 4.95 slopes are untouched.
+        // 3-line left cluster (owner 2026-12-18, later): the band block is now TWO 25px lines (50px) above the piles, so a half reserves max(hand, pile + 7 + 50) (+ the bottom gap). With
+        // hand-h = max(min(118, 1.475cs), 1.10cs) and pile = clamp(52, .7cs, 64) the hand is the taller term from cs ~ 88 up (1366x768 -> 118 vs 119: +1px; 1728x932 -> 127.9 vs 121),
+        // i.e. at every size where THIS height budget is the binding term, so bandFreed stays 60. Below cs ~ 88 the block is taller than the hand (900x600: 109 vs 80; 1024x640: 109 vs 94),
+        // but those windows are WIDTH-bound (the fit-4 / width size wins the min() above), so the budget is not what sets their card size; the arenas simply get that much less height.
+        var bandFreed = 60;
+        var hudBarH = 44;
+        try {
+          if (localStorage.getItem('swuTrayDocked') === '1') hudBarH = 0;
+        } catch (e) {}
+        size = Math.max(size, Math.min(size * (4 / 3), (window.innerHeight - 250 + bandFreed - hudBarH) / 6.0));
+
+        // ── FOUR CARDS PER ARENA ROW (owner 2026-12-18: "a calculated width that allows 4 cards per row based on the screensize") ──
+        // The width-derived size above lets 2-3 cards fit across one arena column on a small window (900x600: 2), which reads cramped. Solve cs so that
+        // four unit slots fit one column's content box, and take the SMALLER of that and the height-budgeted size just computed (the budget stays
+        // authoritative: tall/wide windows are unchanged, short/narrow ones shrink to 4 per row).
+        //   content box  = colW - 2*(bleed + pad)      colW = col-w - 2*margin + 2*bleed      col-w = (board - resBadge(0) - center - 20) / 2
+        //   => inner(cs) = (board - center(cs) - 20) / 2 - 2*margin - 2*pad(cs)       margin 24, pad(cs) = min(14, 0.16 cs)
+        //   a unit slot is cs + 6 (card box cs + 4 incl. border, + the renderer's 2 x 1px margins; measured pitch = box + margins + gap), units are 10px apart:   need(cs) = 4 (cs + 6) + 3 * 10 + 8 (scrollbar gutter safety)
+        //   center(cs) mirrors GameLayout.php: raw = 1.35 cs + 18; <= 680px tall the lane is two cards wide (2 raw + 6); otherwise capped 160 (<= 1100px) / 140 (<= 800px).
+        //   The taller-window height cap on the lane (min-height: 681px block) only ever makes the real centre NARROWER, i.e. the column wider, so ignoring it is
+        //   conservative: it can leave up to ~half the centre's saving as slack, never enough for a fifth card.
+        //   inner - need falls monotonically with cs, so bisect for the root. The board is the window minus the docked log column (0 when it floats).
+        if (!/[?&]swuEmbed=/.test(location.search)) {
+          var fitVW = window.innerWidth, fitVH = window.innerHeight, fitSide = 0;
+          try { if (localStorage.getItem('swuTrayDocked') === '1') fitSide = fitVW <= 800 ? 0 : (fitVW <= 1100 ? 220 : Math.min(200, Math.max(160, fitVW * 0.14))); } catch (e) {}
+          var fitCenter = function (cs) {
+            var raw = cs * 1.35 + 18;
+            if (fitVH <= 680) return 2 * raw + 6;
+            return fitVW <= 800 ? Math.min(140, raw) : (fitVW <= 1100 ? Math.min(160, raw) : raw);
+          };
+          var fitSlack = function (cs) {
+            return ((fitVW - fitSide) - fitCenter(cs) - 20) / 2 - 48 - 2 * Math.min(14, cs * 0.16) - (4 * (cs + 6) + 30 + 8);
+          };
+          var fitLo = 20, fitHi = 400;
+          for (var fi = 0; fi < 40; fi++) { var fitMid = (fitLo + fitHi) / 2; if (fitSlack(fitMid) >= 0) fitLo = fitMid; else fitHi = fitMid; }
+          size = Math.min(size, Math.floor(fitLo * 10) / 10);
+        }
 
         // Absolute safety clamp (pre-existing, 157 -> 193 for the new --swu-hand-bottom-gap: the
         // bottom band now reserves a few px so the hand is not flush against the viewport edge).
         // It bounds the mobile-grid branch and very short viewports, which the boost above does not.
-        size = Math.max(38, Math.min(size, (window.innerHeight - 193) / 4.95));
+        size = Math.max(38, Math.min(size, (window.innerHeight - 193 + bandFreed - hudBarH) / 4.95));
+<?php   } elseif (SWUSimIsMobileRequest() && (function_exists('GetSeatOrderArray') ? count(GetSeatOrderArray()) : 2) <= 2) { ?>
+        // ── PHONE, 2-player board: THREE CARDS PER ARENA ROW (owner 2026-12-18). Space | Ground sit side by side inside one mat, so a column's row is
+        // narrow; the old rule (W-52)/7 left room for only two. Solve cs from the real geometry (measured at 320-600px, GameLayoutMobile.php swu-m2):
+        //   arena row width aW = (W - 84) / 2     (W - 74 at <= 380px, where the mat's side margin/padding is 13/6 instead of 16/8)
+        //   a unit slot is cs + 6 (card box cs + 4, + 2 x 1px renderer margins); the units are 8px apart (GameLayoutMobile.php sets column-gap 8 on the 2P phone arenas)
+        //   3 (cs + 6) + 2 * 8 + 4 (scrollbar safety) <= aW     =>    cs = (aW - 38) / 3
+        // The old 36px floor and 80px ceiling stay. Not applied to the 3P/4P phone boards (their seat rows have other geometry) or the Always Two embeds.
+        if (!/[?&]swuEmbed=/.test(location.search)) {
+          var phoneVW = (window.visualViewport && window.visualViewport.width) ? window.visualViewport.width : window.innerWidth;
+          var phoneAW = phoneVW <= 380 ? (phoneVW - 74) / 2 : (phoneVW - 84) / 2;
+          size = Math.max(36, Math.min(80, Math.floor(((phoneAW - 38) / 3) * 10) / 10));
+        }
 <?php   }
       } ?>
         return size;

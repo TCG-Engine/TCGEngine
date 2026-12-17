@@ -280,7 +280,8 @@ for (const name of ENGINES) {
   // 11. THE OTHER FIVE MOCKS (v12): switch to each, then the checks every mock must pass, plus
   // the multiplayer ones (Home tiles on / off, Zoom in / Home) and the phone ones (frame, sheets).
   const MOCKS = [['desk-3p', 'desk', ['them', 'p3']], ['desk-4p', 'desk', ['them', 'p3', 'p4']],
-    ['mob-2p', 'phone', ['them']], ['mob-3p', 'phone', ['them', 'p3']], ['mob-4p', 'phone', ['them', 'p3', 'p4']]];
+    ['mob-2p', 'phone', ['them']], ['mob-3p', 'phone', ['them', 'p3']], ['mob-4p', 'phone', ['them', 'p3', 'p4']],
+    ['desk-2v2', 'desk', ['them', 'p3', 'p4']], ['mob-2v2', 'phone', ['them', 'p3', 'p4']]];
   for (const [key, dev, opps] of MOCKS) {
     const W = `#${key}`, BD = `${W} .board--tray`;
     const multi = opps.length > 1, phone = dev === 'phone';
@@ -309,8 +310,13 @@ for (const name of ENGINES) {
         });
         const clipped = [...b.querySelectorAll('.tbl .arenas > .field')].filter(vis).filter((f) => f.scrollHeight > f.clientHeight + 1).length;
         const me = [...b.querySelectorAll('.band--me, .band--pme, .handrow4')].find(vis);
-        const acts = me ? [...me.querySelectorAll('.swu2-btn')].map((x) => x.textContent.trim()) : [];
-        return { hOverflow, handsClear: bands.every(Boolean), clipped, acts };
+        const acts = me ? [...me.querySelectorAll('.swu2-btn')].filter((x) => getComputedStyle(x).visibility !== 'hidden').map((x) => x.textContent.trim()) : [];
+        // rulings 2026-12-17: only the HOLDER shows an initiative chip; a 4P opponent's hand is ONE back + badge
+        const chips = [...b.querySelectorAll('.tbl .init, .tbl .init--ghost')].filter(vis).filter((x) => getComputedStyle(x).display !== 'none');
+        const oneBack = [...b.querySelectorAll('.tbl .band--compact .rhand')].filter(vis).map((r) => [...r.querySelectorAll('.h')].filter(vis).length === 1 && !!r.querySelector('.pile__n'));
+        const matUnderHandrow = (() => { const hr = b.querySelector('.handrow4'); if (!hr || !vis(hr)) return null; const q = hr.getBoundingClientRect();
+          return [...b.querySelectorAll('.tbl .mat')].filter(vis).some((m) => { const r = m.getBoundingClientRect(); return r.bottom > q.top + 2 && r.top < q.bottom - 2; }); })();
+        return { hOverflow, handsClear: bands.every(Boolean), clipped, acts, chips: chips.length, oneBack, matUnderHandrow };
       }, BD);
       check(`${key} ${tag}: no sideways overflow`, geo.hOverflow <= 1, `${geo.hOverflow}px`);
       for (const seat of ['me', ...opps]) {
@@ -323,8 +329,24 @@ for (const name of ENGINES) {
       check(`${key} ${tag}: every card, pile and control sits inside its seat's playmat`, outside.length === 0, outside.slice(0, 4).join(' | '));
       check(`${key} ${tag}: every hand clears its piles`, geo.handsClear);
       if (!phone && !home) check(`${key} table: no unit cut off in any arena`, geo.clipped === 0, `${geo.clipped} clipped`);
-      const wantActs = multi ? ['Initiative', 'Pass', 'Plan', 'Blast'] : ['Initiative', 'Pass'];
-      check(`${key} ${tag}: actions are ${wantActs.join(' / ')}`, JSON.stringify(geo.acts) === JSON.stringify(wantActs), geo.acts.join(','));
+      check(`${key} ${tag}: actions are Initiative / Pass, Plan / Blast hidden until available`, JSON.stringify(geo.acts) === JSON.stringify(['Initiative', 'Pass']), geo.acts.join(','));
+      if (multi && !phone && !home) {
+        const slot = async () => page.evaluate((s) => { const b = [...document.querySelectorAll(`${s} .band--me .plan-btn, ${s} .handrow4 .plan-btn`)].filter((x) => x.getClientRects().length).map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }); return JSON.stringify(b); }, BD);
+        const before = await slot();
+        await page.locator(`${W} label[for="plan-${key}-on"]`).click();
+        const shown = await page.evaluate((s) => [...document.querySelectorAll(`${s} .plan-btn`)].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility === 'visible').map((x) => x.textContent.trim()), BD);
+        check(`${key}: Plan / Blast switch lights Plan + Blast, in the slot reserved for them (nothing shifts)`, shown.join() === 'Plan,Blast' && before === (await slot()) && before !== '[]', `${shown} ${before}`);
+        await page.locator(`${W} label[for="plan-${key}-off"]`).click();
+      }
+      if (multi && !home) {
+        check(`${key} ${tag}: only the initiative holder shows the chip`, geo.chips === 1, `${geo.chips} chips`);
+        if (opps.length === 3) check(`${key} ${tag}: every 4P opponent hand is ONE back with a count badge`, geo.oneBack.length === 3 && geo.oneBack.every(Boolean), JSON.stringify(geo.oneBack));
+        if (opps.length === 3 && !phone) check(`${key} table: your hand has its own row — no mat runs under it`, geo.matUnderHandrow === false, String(geo.matUnderHandrow));
+      }
+      if (key === 'desk-2v2' && !home) {
+        const labels = await page.evaluate((s) => [...document.querySelectorAll(`${s} .band--compact .band__ind`)].filter((x) => x.getClientRects().length).map((x) => x.textContent.trim()).join(','), BD);
+        check(`${key}: bands read You / Teammate / Opponent×2 (teammate beside you)`, ['Teammate'].every((t) => labels.includes(t)) && (labels.match(/Opponent/g) || []).length === 2, labels);
+      }
       // every opponent's discard opens, from THIS view, and says whose it is
       for (const o of opps) {
         const pileSel = `${BD} [data-pop="discard"][data-seat="${o}"]`;

@@ -12,7 +12,7 @@ const OUT = process.argv[2] || '/tmp/gbdepth';
 const ENGINES = (process.argv[3] || 'chromium,firefox,webkit').split(',');
 const URL = 'http://localhost:3400/TCGEngine/DevTools/ui-harness/mockups/gameboard-depth/index.html?still';
 const LAUNCHERS = { chromium, firefox, webkit };
-const KEYS = ['desk-2p', 'desk-3p', 'desk-4p', 'mob-2p', 'mob-3p', 'mob-4p'];
+const KEYS = ['desk-2p', 'desk-3p', 'desk-4p', 'mob-2p', 'mob-3p', 'mob-4p', 'desk-2v2', 'mob-2v2'];
 
 mkdirSync(OUT, { recursive: true });
 

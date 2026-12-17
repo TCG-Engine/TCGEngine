@@ -265,6 +265,18 @@ body {
 /* PURGE IS OUT OF PLAY (owner, v14): a solid white line between it and the Discard, centred in the
    gap, the full height of the pile — on every board, band, tile and phone. */
 .pile--purge { position: relative; }
+/* No card stack on the Deck: the piles are single cards (the live board drops the offset layers). */
+.pile--deck .pile__img { box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.26); }
+/* Exile / Purge glow: a cool white aura matching its white line, outer only so art and badge stay crisp. */
+.pile--purge .pile__img { box-shadow: inset 0 0 0 1px rgba(196, 208, 220, 0.26), 0 0 8px 1px rgba(220, 235, 255, 0.30), 0 0 20px 4px rgba(170, 205, 255, 0.16); }
+.pile--purge .pile__img--empty { box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.06), 0 0 6px 1px rgba(255, 255, 255, 0.14); }
+/* The purged card is dimmed and sits behind the Hidden-status mist (smoke-overlay.webp), under the count badge. */
+.pile--purge .pile__img img { filter: brightness(0.55) saturate(0.7); }
+.pile--purge .pile__img:not(.pile__img--empty)::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: url('../../../../Assets/Overlays/smoke-overlay.webp') center / cover no-repeat; filter: brightness(1.2);
+}
+.pile--purge .pile__n { z-index: 2; }
 .pile--purge::after {
   content: ""; position: absolute; inset-block: 0; inline-size: 2px; background: #fff; pointer-events: none;
   inset-inline-end: calc(var(--s-4) / -2 - 1px);
@@ -1153,3 +1165,20 @@ body {
 .simbar__turn { display: inline-flex; align-items: center; gap: var(--s-2); margin-inline-start: var(--s-4); }
 .simbar__turn .seg { min-inline-size: 0; max-inline-size: none; }
 .simbar__turn .seg__opt { padding-inline: var(--s-3); }
+
+
+/* ── §20  RULINGS 2026-12-17 ─────────────────────────────────────────────────────────────────── */
+/* Plan / Blast are CONTEXTUAL: hidden unless the action is available, but the slot is RESERVED
+   (visibility, never display) so the band does not shift. The demo's "Plan / Blast available"
+   switch adds .plan-on to the board. */
+.plan-btn { visibility: hidden; }
+.board.plan-on .plan-btn { visibility: visible; }
+/* An opponent's hand in 4P is ONE card back with its count as a badge on it, like the piles. */
+.rhand--one { justify-content: center; }
+.rhand--one .h { margin-inline-start: 0; }
+.rhand--one .pile__n { min-inline-size: 22px; padding: 0 4px; font-size: var(--t-11); inset-block-end: 4px; }
+.board--phone .rhand--one .pile__n { min-inline-size: 18px; font-size: var(--t-10); }
+/* 2v2: a team rim on each mat (you + your teammate / the other pair). */
+.board--team { --team-a: #5aa9e6; --team-b: #d9737a; }
+.board--team [data-area="me"] > .mat, .board--team [data-area="p4"] > .mat { box-shadow: inset 0 0 0 2px var(--team-a); }
+.board--team [data-area="them"] > .mat, .board--team [data-area="p3"] > .mat { box-shadow: inset 0 0 0 2px var(--team-b); }

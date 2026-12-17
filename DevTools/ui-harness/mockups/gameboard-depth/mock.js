@@ -431,6 +431,9 @@
     // The Turn switch above the board (demo).
     wrap.querySelectorAll('[data-turn]').forEach((r) => r.addEventListener('change', () => setTurn(r.dataset.turn)));
 
+    // The Plan / Blast availability switch (demo): they are contextual, their slot always reserved.
+    wrap.querySelectorAll('[data-plan]').forEach((r) => r.addEventListener('change', () => board.classList.toggle('plan-on', r.dataset.plan === 'on')));
+
     // The Home tiles toggle above the board.
     wrap.querySelectorAll('[data-home]').forEach((r) => r.addEventListener('change', () => setHome(r.dataset.home === 'on')));
 

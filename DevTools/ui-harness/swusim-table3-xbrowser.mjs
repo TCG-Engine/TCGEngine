@@ -4,6 +4,7 @@
 //   node DevTools/ui-harness/swusim-table3-xbrowser.mjs     (ENGINES=chromium to narrow; SECTIONS=…; SHOTS=<dir> for screenshots)
 import fs from 'fs';
 import { chromium, firefox, webkit } from 'playwright';
+import { finish } from './lib/result.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3400/TCGEngine/';
 const SHOTS = process.env.SHOTS || '';
@@ -48,7 +49,7 @@ function measure3(p) {
     const grounds = [...document.querySelectorAll('[id$="GroundArenaSlot"]')].filter(vis).map(s => ({ id: s.id, ...r(s), art: art(s) }));
     const $ = (id) => document.getElementById(id);
     const sb = $('swuSidebar'); const foot = document.querySelector('#swuTableLeft > [data-trow="footer"]');
-    return { cfg, W: document.documentElement.clientWidth, H: window.innerHeight, sbW: sb ? sb.getBoundingClientRect().width : 0,
+    return { cfg, W: document.documentElement.clientWidth, H: window.innerHeight, sbW: (cfg && typeof cfg.sidebarW === 'number') ? cfg.sidebarW : (sb ? sb.getBoundingClientRect().width : 0),   // the log/chat column's published width (0 since the tray replaced it; the sidebar element is now the HUD BAR)
       hscroll: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, cardSize: window.cardSize, grounds,
       myArenas: r(document.querySelector('#swuTableLeft > [data-trow="arena-bot"]')), mySpace: r($('mySpaceArenaSlot')), myGround: r($('myGroundArenaSlot')),
       t1Space: r($('theirSpaceArenaSlot')), t1Ground: r($('theirGroundArenaSlot')), t2Space: r($('p' + rt + 'SpaceArenaSlot')), t2Ground: r($('p' + rt + 'GroundArenaSlot')),
@@ -307,4 +308,4 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
   await b.close();
 }
 console.log(fails === 0 ? `PASS (${checks} checks)` : `${fails} FAILED of ${checks}`);
-process.exit(fails === 0 ? 0 : 1);
+process.exit(finish(checks - fails, fails));

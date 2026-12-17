@@ -22,6 +22,7 @@
 //
 // Usage: node swusim-discard-pile-pick-xbrowser.mjs [BASE] [SHOTS_DIR]  ENGINES=chromium,firefox,webkit
 import { chromium, firefox, webkit } from 'playwright';
+import { finish } from './lib/result.mjs';
 
 const BASE  = process.argv[2] || 'http://localhost:3400/TCGEngine/';
 const SHOTS = process.argv[3] || '/tmp';
@@ -174,4 +175,4 @@ for (const [engineName, engine] of ENGINES) {
 
 for (const [name, pass, extra] of results) console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${extra ? '  — ' + extra : ''}`);
 console.log(allOk ? '\nALL PASS' : '\nFAILURES');
-process.exit(allOk ? 0 : 1);
+process.exit(finish(results.filter((r) => r[1]).length, results.filter((r) => !r[1]).length));

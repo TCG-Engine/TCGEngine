@@ -22,6 +22,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { finish } from './lib/result.mjs';
 
 const BASE  = process.argv[2] || 'http://localhost:3400/TCGEngine/';
 const SHOTS = process.argv[3] || '';
@@ -69,7 +70,7 @@ async function login(page) {
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), page.click('button[type="submit"]')]);
 }
 
-let failures = 0;
+let failures = 0, total = 0;
 for (const [ename, engine] of Object.entries({ chromium, firefox, webkit })) {
   const browser = await engine.launch();
   for (const [bname, schema] of Object.entries(boards)) for (const s of sizes) {
@@ -108,6 +109,7 @@ for (const [ename, engine] of Object.entries({ chromium, firefox, webkit })) {
     let verdict = 'OK';
     if (gap < 0) verdict = atFloor ? 'FLOOR' : 'FAIL';
     if (m.clipped || m.overflow || isNaN(gap)) verdict = 'FAIL';
+    total++;
     if (verdict === 'FAIL') failures++;
     console.log(`${verdict.padEnd(5)} ${ename} ${bname} ${s.name}: lane=${Math.round(m.lane)} gap=${gap}`
       + `${m.clipped ? ` CLIPPED-TABS=${m.clipped}` : ''}${m.overflow ? ' H-OVERFLOW' : ''}`);
@@ -117,4 +119,4 @@ for (const [ename, engine] of Object.entries({ chromium, firefox, webkit })) {
   await browser.close();
 }
 console.log(failures ? `${failures} FAILED` : 'ALL PASSED');
-process.exit(failures ? 1 : 0);
+process.exit(finish(total - failures, failures));

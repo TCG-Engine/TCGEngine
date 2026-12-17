@@ -8,6 +8,7 @@
 //   node DevTools/ui-harness/swusim-table-bases-arenas-xbrowser.mjs     (ENGINES=chromium to narrow; SHOTS=<dir> for screenshots)
 import fs from 'fs';
 import { chromium, firefox, webkit } from 'playwright';
+import { finish } from './lib/result.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3400/TCGEngine/';
 const SHOTS = process.env.SHOTS || '';
@@ -110,4 +111,4 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
   await b.close();
 }
 console.log(fails === 0 ? `PASS (${checks} checks)` : `${fails} FAILED of ${checks}`);
-process.exit(fails === 0 ? 0 : 1);
+process.exit(finish(checks - fails, fails));

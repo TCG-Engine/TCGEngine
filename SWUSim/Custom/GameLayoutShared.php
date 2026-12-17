@@ -79,6 +79,7 @@
     border-radius: 4px;
     /* Theme-driven arena wash: faint accent tint over near-black (was hardcoded cyan-HUD blue). */
     background: linear-gradient(180deg, rgba(var(--accent-rgb),0.12), rgba(0,0,0,0.33));
+    display: none;   /* Gameboard redesign (owner 2026-12-18): the arena wash is OFF — playmat shows through. */
 }
 /* Action-available glows for the Leader / Base / Resource / Discard slots + per-card Smuggle /
    discard highlights. Applied by refreshActionGlows / refreshResourceCardGlows /
@@ -1587,7 +1588,7 @@ body.swu-home .swu-mb-dmg { font-size: 10px; }
    the BOARD (which is inset by the right sidebar) — see GameLayout.php's base-slot rule. Fallback 0px
    keeps it viewport-centered on mobile (no sidebar). */
 #turn-miasma-message {
-    top: 50% !important;
+    top: var(--swu-midline, 50%) !important;   /* the board centre line (moves down with the 2P top bar), not the viewport centre */
     bottom: auto !important;
     transform: translate(calc(-50% - var(--swu-sidebar-w, 0px) / 2), -50%) !important;
 }
@@ -1844,7 +1845,7 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
             });
             var W = 'html.swu-table-wide ';
             var N = 'html:not(.swu-table-wide) ', T3 = '#swuMobileRoot.swu-table.swu-table3';   // the 3-player table (Phase 2)
-            var SB = (window.SWUTableLayout.sidebarW || 280) + 'px';   // the log/chat column's width (TableLayout.php SWUTableSidebarWidth)
+            var SB = (typeof window.SWUTableLayout.sidebarW === 'number' ? window.SWUTableLayout.sidebarW : 280) + 'px';   // the log/chat column's width (TableLayout.php SWUTableSidebarWidth)
             // Inside corners: left column bases on its RIGHT edge, right column bases on its LEFT edge. Centre cells in DOM order (both
             // columns): bottom leader, bottom base, top base, top leader — the top pair is the first line.
             var ord = function (col, o) {
@@ -1874,7 +1875,7 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                     // seat name takes — which there is squeezed to a lone "P" anyway. Your own name in your own bar says nothing the
                     // bar doesn't, so it steps aside while counters are on offer (swusim-pass-cluster-fit-xbrowser.mjs).
                     + 'html:not(.swu-table-wide) #swuMyControlBand:has(.swu-take-counter:not([hidden])) .swu-tbl-name{display:none}'
-                    + '#swuMyControlBand.is-turn,#swuTheirControlBand.is-turn,#swuTableRight .swu-tbar.is-turn{box-shadow:inset 0 0 0 2px rgba(240,192,64,.75),inset 0 0 14px rgba(240,192,64,.25)}'
+                    + '#swuMyControlBand.is-turn,#swuTheirControlBand.is-turn,#swuTableRight .swu-tbar.is-turn{box-shadow:none}'   // the turn pointer says whose turn it is (owner 2026-12-18)
                     + '#swuTableRight .swu-tbl-defeated{filter:grayscale(1) brightness(.6)}'
                     // Base tabs (Fortified / Arrested) as compact chips just RIGHT of the base card, on every board (owner, 2026-11-22:
                     // "move the 'Fortified' and 'Arrested' chips to be on the right of each base card. and make them smaller to fit the
@@ -1978,6 +1979,18 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                     var hc = document.getElementById('swuTblHand' + n), hs = document.getElementById('p' + n + 'HandSlot');
                     var cnt = hs ? String(hs.querySelectorAll('[id^="p' + n + 'Hand-"]').length) : '';
                     if (hc && hc.textContent !== cnt) hc.textContent = cnt;
+                    // The hand is ONE card back with its count on it (gameboard redesign): the back is the same cosmetic-resolved path the engine's
+                    // own hand cards carry (data-cos-back, as the 2P opponent pile reads it). Written only on change (this runs from the observer).
+                    var hi = document.getElementById('swuTblHandImg' + n);
+                    if (hi) {
+                        var first = hs ? hs.querySelector('[id^="p' + n + 'Hand-"]') : null;
+                        var him = first ? (first.tagName === 'IMG' ? first : first.querySelector('img')) : null;
+                        if (him) {
+                            var back = him.getAttribute('data-cos-back') || him.getAttribute('src') || him.src;
+                            if (back && hi.getAttribute('src') !== back) hi.setAttribute('src', back);
+                            if (hi.hidden) hi.hidden = false;
+                        } else if (!hi.hidden) hi.hidden = true;
+                    }
                 });
                 tblSeatState();
             };
@@ -2003,11 +2016,22 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                 document.querySelectorAll('#swuMyControlBand, #swuTheirControlBand, #swuTableRight .swu-tbar').forEach(function (bar) {
                     bar.classList.toggle('is-turn', +bar.getAttribute('data-seat') === turn);
                 });
+                // The TURN POINTER, one per seat's base (gameboard redesign; the gold band outline is gone): on only for the seat whose turn it
+                // is, tinted with that base's own aspect colour (its health bar's --hb-c, so the two can never disagree). Change-only writes.
+                document.querySelectorAll('.swu-tcol .swu-turn-ptr[data-seat]').forEach(function (ptr) {
+                    var bar = ptr.parentNode && ptr.parentNode.querySelector('.swu-hb');
+                    var c = bar && bar.style.getPropertyValue('--hb-c'); c = c ? c.trim() : '';
+                    if (c && ptr.style.getPropertyValue('--ptr-c') !== c) ptr.style.setProperty('--ptr-c', c);
+                    var on = +ptr.getAttribute('data-seat') === turn && !!bar;
+                    if (ptr.classList.contains('is-on') !== on) ptr.classList.toggle('is-on', on);
+                });
                 var live = String(window.LiveSeatsData || window.SeatOrderData || '').trim();
                 document.querySelectorAll('#swuTableRight [data-seat]').forEach(function (el) {
                     el.classList.toggle('swu-tbl-defeated', live !== '' && live.indexOf(el.getAttribute('data-seat')) === -1);
                 });
             };
+            // The TurnPlayerData setter (below) calls this on the turn's move, so the pointer follows at once rather than on the 250ms tick.
+            window.swuUpdateTurnPointer = function () { tblSeatState(); };
             // Called by the generated render right after it draws the right column (SWURenderSeatPair). That column is DISPLAY-ONLY:
             // the shared card renderer marks a card playable from the server's metadata — in 4P Always Two your partner's hand comes
             // face-up AND glowing, because the team may act through either board — but you only ever act for your own board. So its
@@ -2280,6 +2304,7 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
     // counter. InitiativeCounterData encodes that as P<n>_UNCLAIMED (the holder
     // still has it "available" this round) or P<n>_CLAIMED (that player took it
     // this round — it has moved to its "taken" side). CR 2.2.2 / 4.7.
+    window.swuRefreshInitiative = function () { updateInitiative(); };
     function updateInitiative() {
         var ctrl = document.getElementById('swuInitControl');
         var txt  = document.getElementById('swuInitHexText');
@@ -2303,7 +2328,14 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
 
         // The word is static ("Initiative", in the markup); state is shown by the fill
         // (claimed = cyan, rising bottom→top) and a fade when initiative changes sides.
-        var targetBand = document.getElementById(sideIsMe ? 'swuMyControlBand' : 'swuTheirControlBand');
+        // The desktop seat bands (GameLayout.php, >800px) hold the token as a chip beside the player's NAME (#swuMyWho / #swuTheirWho);
+        // every other layout keeps it in the hand-band control cluster.
+        // The phone's 2P seat bands (GameLayoutMobile.php, .swu-m2) are the same idea at any width: they set SWU_PHONE_BANDS.
+        var bandUI = !!window.SWU_BAND_LAYOUT && (!!window.SWU_PHONE_BANDS || (window.matchMedia && window.matchMedia('(min-width: 801px)').matches));
+        // Stage 3 (phone, 3+ seats): THEIR band is whichever opponent the matchup view shows, so a holder who is a THIRD seat (or any seat, on the
+        // Home view) has no band to sit on — the chip parks in the hidden default home and that seat's tile names the holder instead.
+        var holderOffBoard = !!window.SWU_M3 && !sideIsMe && hasSide && !(window.swuView && window.swuView.mode === 'matchup' && window.swuView.oppSeat === pn);
+        var targetBand = document.getElementById(bandUI ? (sideIsMe ? 'swuMyWho' : (holderOffBoard ? 'swuMyControlBand' : 'swuTheirWho')) : (sideIsMe ? 'swuMyControlBand' : 'swuTheirControlBand'));
         // The multiplayer table: the token sits on the HOLDER's own board — a right-column seat's bar when it is one of those.
         if (!sideIsMe && hasSide && window.SWUTableLayout && window.SWUTableLayout.kind) {
             var tblBar = document.querySelector('#swuTableRight .swu-tbar[data-seat="' + pn + '"]');
@@ -2319,6 +2351,7 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
         }
 
         var inBand    = ctrl.parentNode && (ctrl.parentNode.id === 'swuMyControlBand' || ctrl.parentNode.id === 'swuTheirControlBand'
+                        || ctrl.parentNode.id === 'swuMyWho' || ctrl.parentNode.id === 'swuTheirWho'
                         || (ctrl.parentNode.classList && ctrl.parentNode.classList.contains('swu-tbar')));
         var sideMoved = !firstRun && inBand && ctrl.parentNode !== targetBand;
 
@@ -2367,7 +2400,8 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
             el.hidden = !(canAct || claimed);
             el.classList.toggle('is-taken', claimed);
             var lbl = el.querySelector('span');
-            if (lbl) lbl.textContent = claimed ? 'Initiative Claimed' : (verb + ' Initiative');
+            // The seat-band layout says "Initiative" (owner ruling 2026-12-14: never Keep / Take); the claimed state is greyed + the chip fills.
+            if (lbl) lbl.textContent = (bandUI || window.SWU_TABLE_BANDS) ? 'Initiative' : (claimed ? 'Initiative Claimed' : (verb + ' Initiative'));
         });
 
         // Token is a status badge now — hover tooltip explains who holds it / what taking does.
@@ -2984,6 +3018,48 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
         // 80 is the reference card size those schema sizes were chosen against.
         document.documentElement.style.setProperty('--swu-cardsize-n', String(cs));
         syncPassReserveVar();
+        syncArenaZoomVar(cs);
+    }
+
+    // ── ARENA UNIT ZOOM (2P desktop, owner 2026-12-18: "if it's capped at 4, i still want them to take up the space — bigger on bigger screens") ──
+    // GameLayout.php caps each arena's unit flow at 4 per row (max-width = 4 * (cs + 6) + 31). The global card size is HEIGHT-budgeted (hand band, leader/base
+    // stack), so on a big window 4 such cards are narrower than the arena column and the rest of the column sat empty. Scale ONLY the units up instead:
+    // GameLayout.php gives the four arenas `zoom: var(--swu-arena-zoom, 1)`. `zoom` (not transform) so layout, wrapping and hit-testing follow the scaled box, and
+    // the cap above is in the arena's own (zoomed) units, so 4 still fit exactly and the 5th wraps. Hands, leaders, bases and piles keep the budgeted size.
+    //   k = (slot content width - 8px scrollbar gutter) / (4 (cs + 6) + 31)       measured live off #mySpaceArenaSlot, so it follows every CSS width rule in force
+    //   k >= 1 (never shrinks: where the column is the binding constraint - 900x600 - k is 1 and nothing changes)
+    //   k <= the VERTICAL bound: SWU_ARENA_MIN_ROWS full rows of units (slot (cs + 6) tall + ~0.3 cs of upgrade strip, 10px apart) must fit the slot's content height.
+    //   Rows beyond that scroll in the slot, as they always have. 1 = bigger units, the 2nd row scrolls; 2 = the 2nd row always fits (k hovers at 1 on most windows).
+    var SWU_ARENA_MIN_ROWS = 1;
+    var SWU_ARENA_MAX_UNIT_W = 248;   // max unit card width in CSS px (owner 2026-12-19); tune here
+    function syncArenaZoomVar(cs) {
+        var root = document.documentElement;
+        var slot = document.getElementById('mySpaceArenaSlot');
+        // Desktop 2P board only: the phone / table layouts have no .swu-arena-col, and an Always Two embed keeps its own sizing.
+        if (!slot || !slot.classList.contains('swu-arena-col') || document.getElementById('swuMobileRoot') || /[?&]swuEmbed=/.test(location.search)) {
+            root.style.removeProperty('--swu-arena-zoom'); root.style.removeProperty('--swu-arena-n'); return;
+        }
+        var st = getComputedStyle(slot);
+        var w = slot.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 8;
+        var h = slot.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
+        if (!(w > 0) || !(h > 0)) return;                       // not laid out yet; the CSS fallback (1) stands
+        var k = w / (4 * (cs + 6) + 31);
+        var rowH = (cs + 6) + 0.3 * cs;                          // unit slot + the upgrade strip that hangs below it
+        var kMaxV = (h - (SWU_ARENA_MIN_ROWS - 1) * 10) / (SWU_ARENA_MIN_ROWS * rowH);
+        k = Math.max(1, Math.min(k, kMaxV));
+        // MAX UNIT WIDTH (owner 2026-12-19: "256 may be good", then "try 248"): on a very big window 4 per row makes the units huge (388px at 3840x2160, 20% above the hand cards). Cap the unit
+        // card at SWU_ARENA_MAX_UNIT_W: past it the zoom stops growing and MORE units fit per row instead. n = as many units as fit once the unit is exactly the cap (never fewer than 4; any leftover is blank arena)
+        //   unit width = cs * k,  k(n) = w / (n (cs + 16) - 9)   (the same slot arithmetic as the 4-per-row cap: n (cs + 6) + (n - 1) 10 + 1),   n >= 4.
+        // The CSS cap (max-width in GameLayout.php) reads --swu-arena-n, so n units fit per row and the (n+1)th wraps. Below the cap (everything up to ~2560 wide) n stays 4: unchanged.
+        var n = 4;
+        if (cs * k > SWU_ARENA_MAX_UNIT_W) {
+            k = Math.min(SWU_ARENA_MAX_UNIT_W / cs, kMaxV);                      // the unit is EXACTLY the max (owner: aim for 4 per row, then the max)
+            n = Math.max(4, Math.floor((w / k + 9) / (cs + 16)));                // as many as then fit; the leftover (< one unit) is blank arena
+        }
+        k = Math.floor(k * 1000) / 1000;
+        if (root.style.getPropertyValue('--swu-arena-zoom') !== String(k)) root.style.setProperty('--swu-arena-zoom', String(k));
+        if (root.style.getPropertyValue('--swu-arena-n') !== String(n)) root.style.setProperty('--swu-arena-n', String(n));
+        window.SWU_ARENA_ZOOM = k;
     }
 
     // Publish how much vertical room the initiative/pass cluster needs, so the centre lane can
@@ -3077,6 +3153,12 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
         setInterval(swuEnsureEndGameToggle, 700);
         window.addEventListener('resize', syncCardSizeVar);
         window.addEventListener('resize', function () { swuRenderBaseHealth('my'); swuRenderBaseHealth('their'); });
+        // pollGlobals runs on DATA change, so crossing the 800px line (the desktop seat bands switch on/off there) would leave the
+        // initiative token in the wrong home until the next initiative move: re-home it as the line is crossed.
+        if (window.matchMedia) {
+            var _bandMq = window.matchMedia('(min-width: 801px)');
+            if (_bandMq.addEventListener) _bandMq.addEventListener('change', updateInitiative); else if (_bandMq.addListener) _bandMq.addListener(updateInitiative);
+        }
         var g=document.getElementById('globalStuff'); if(!g) return;
         new MutationObserver(pollGlobals).observe(g,{childList:true,subtree:true});
     }
@@ -4815,8 +4897,17 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
             // CardBack and reports every opponent as holding 0 cards — verified on the wire before
             // writing this (a 3-card hand arrives as three <|>-joined CardBack entries).
             handCount: handRaw
-                ? handRaw.split('<|>').filter(function (x) { return x.trim().length; }).length : 0
+                ? handRaw.split('<|>').filter(function (x) { return x.trim().length; }).length : 0,
+            // The top cards of the two PUBLIC piles, for the phone's seat-row piles (Stage 3). Both zones are Single(Latest), so the
+            // card on show is the LAST entry (the schema's own rule, not the first).
+            discardTop: swuLastCardId(discardRaw),
+            purgedTop: swuLastCardId(purgedRaw)
         };
+    }
+    function swuLastCardId(raw) {
+        if (!raw) return '';
+        var parts = raw.split('<|>').filter(function (x) { return x.trim().length; });
+        return parts.length ? String(parts[parts.length - 1]).trim().split(' ')[0] : '';
     }
 
     // One opponent's miniature board: row 1 = [Leader1] [Leader2] … [Base]; row 2 = [Space | Ground]
@@ -5220,6 +5311,8 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                   "<span class='swu-mb-statval'>" + b.res.ready + "/" + b.res.total +
                   (b.res.credits > 0 ? "<span class='swu-mb-statcred'>+" + b.res.credits + "</span>" : "") +
                   "</span></span>";
+        // Gameboard redesign, Stage 3 (phone, 3+ seats): the opponent's tile gets the redesigned compact band instead of the labelled chips.
+        if (window.SWU_M3 === true) return swuRenderSeatRowM3(seat, viewIndex, defeated, b, lead, base);
         // TWO lines per tile (revised from the spec's single line — there is vertical room on a phone):
         //   A: seat · leaders · base · other info (fortify / arrest) · zoom
         //   B: the counts, as LABELLED chips — res · deck · discard · ground · space
@@ -5229,6 +5322,7 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
         // the same contract the desktop tile carries. A row without it renders fine and its Zoom
         // button silently does nothing.
         return "<div class='swu-seat-row" + (defeated ? ' is-defeated' : '') + "' data-seat='" + seat + "' data-view='" + (parseInt(viewIndex, 10) || 0) + "'>" +
+                 "<i class='swu-turn-ptr swu-sr-ptr' data-seat='" + seat + "' aria-hidden='true'></i>" +
                  "<div class='swu-sr-a'>" +
                    swuSeatLabelHtml(seat, 'swu-sr-seat') + lead + base +
                    // Same host address as the desktop tile: the mobile row's fortify/arrest bubbles
@@ -5262,6 +5356,60 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                      " data-zone='p" + seat + "Discard'><span class='swu-sr-lbl'>Discard</span>" + b.discardCount + "</span>" +
                    "<span class='swu-sr-stat swu-mb-stat-btn' role='button' tabindex='0'" +
                      " data-zone='p" + seat + "Purged'><span class='swu-sr-lbl'>Purged</span>" + b.purgedCount + "</span>" +
+                 "</div>" +
+               "</div>";
+    }
+
+    // Stage 3 seat row (phone, 3+ seats): line A is the seat's board summary (name · chip · leaders · base · arena counts · Zoom); line B is the
+    // seat's COMPACT BAND — hand │ Purge ‖ Discard · Deck │ resources / credits. The piles are their cards (top of the Discard and the Purge, the
+    // seat's own card back for the Deck) with the count ON the card; Discard and Purge open the zone popup like the chips they replace. The
+    // initiative chip shows on the HOLDER only. A 4-seat table shows the opponent's hand as ONE back + count; three seats keep the small fan.
+    function swuRenderSeatRowM3(seat, viewIndex, defeated, b, lead, base) {
+        function cardSrc(cid) {
+            if (!cid) return '';
+            var rid = (typeof resolveCardImageID === 'function') ? resolveCardImageID(cid) : cid;
+            return '/TCGEngine/AppCore/SWU/Images/concat/' + rid + '.webp';
+        }
+        var back = (typeof SwuCosmeticCardBackForSeat === 'function' && SwuCosmeticCardBackForSeat(seat))
+            || (document.querySelector("#theirHandSlot img[src*='CardBack'], #myHandSlot img[src*='CardBack']") || {}).src || './Assets/CardBacks/SWUSim/default.webp';
+        var seated = String(window.SeatOrderData || '').trim().length;
+        var many = seated >= 4;
+        var initState = String(window.InitiativeCounterData || '').trim();
+        var holds = !defeated && parseInt(initState.charAt(1), 10) === seat;
+        function pile(kind, zone, topId, n, extra) {
+            var img = kind === 'deck' ? back : cardSrc(topId);
+            return "<span class='swu-sr-pile swu-sr-pile--" + kind + (n > 0 ? '' : ' is-empty') + (zone ? ' swu-mb-stat-btn' : '') + "'" +
+                   (zone ? " role='button' tabindex='0' data-zone='p" + seat + zone + "'" : '') + " title='" + kind.charAt(0).toUpperCase() + kind.slice(1) + "'>" +
+                   (n > 0 && img ? "<img src='" + img + "' alt='' draggable='false'>" : '') + "<span class='swu-sr-pn'>" + n + "</span></span>";
+        }
+        var hc = b.handCount || 0, hand;
+        if (hc <= 0) hand = "<span class='swu-sr-hand is-empty'><span class='swu-sr-hn'>0</span></span>";
+        else if (many) hand = "<span class='swu-sr-hand is-one'><img src='" + back + "' alt='' draggable='false'><span class='swu-sr-hn'>" + hc + "</span></span>";
+        else {
+            var backs = '', fan = Math.min(hc, 4);
+            for (var i = 0; i < fan; i++) backs += "<img src='" + back + "' alt='' draggable='false'>";
+            hand = "<span class='swu-sr-hand is-fan'><span class='swu-sr-fan'>" + backs + "</span><span class='swu-sr-hl'>Hand <b>" + hc + "</b></span></span>";
+        }
+        var meters = "<span class='swu-band-meters swu-sr-meters'><span class='swu-band-pips'><span class='swu-band-pipsn'><b>" + b.res.ready + "</b>/" + b.res.total + " Resources</span></span>" +
+            (b.res.credits > 0 ? "<span class='swu-band-pips swu-band-pips--credit'><span class='swu-band-pipsn'><b>" + b.res.credits + "</b> " + (b.res.credits === 1 ? 'Credit' : 'Credits') + "</span></span>" : '') + "</span>";
+        var team = window.SWUIsTeamGame ? (typeof swuIsTeammate === 'function' && swuIsTeammate(seat) ? ' is-mate' : ' is-foe') : '';
+        return "<div class='swu-seat-row" + (defeated ? ' is-defeated' : '') + team + "' data-seat='" + seat + "' data-view='" + (parseInt(viewIndex, 10) || 0) + "'>" +
+                 "<i class='swu-turn-ptr swu-sr-ptr' data-seat='" + seat + "' aria-hidden='true'></i>" +
+                 "<div class='swu-sr-head'>" +
+                   swuSeatLabelHtml(seat, 'swu-sr-seat') + (holds ? "<span class='swu-sr-init'>Initiative</span>" : '') +
+                   "<button type='button' class='swu-sr-zoom' title='Open your board vs " + swuEscName(swuSeatName(seat)) + "'>&#128269;</button>" +
+                 "</div>" +
+                 "<div class='swu-sr-a'>" + lead + base +
+                   swuMbFxColumn(b.baseObj, 'p' + seat + 'Base-0') +
+                   "<span class='swu-sr-arenas'>" +
+                     "<span class='swu-sr-stat'><span class='swu-sr-lbl'>Ground</span>" + b.groundCount + "</span>" +
+                     "<span class='swu-sr-stat'><span class='swu-sr-lbl'>Space</span>" + b.spaceCount + "</span>" +
+                   "</span>" +
+                   "<span class='swu-sr-pills'></span>" +
+                 "</div>" +
+                 "<div class='swu-sr-band'>" + hand +
+                   "<span class='swu-sr-piles'>" + pile('purge', 'Purged', b.purgedTop, b.purgedCount) + pile('discard', 'Discard', b.discardTop, b.discardCount) + pile('deck', '', b.deckCount > 0 ? 'x' : '', b.deckCount) + "</span>" +
+                   meters +
                  "</div>" +
                "</div>";
     }
@@ -5338,6 +5486,17 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
         var initState = String(window.InitiativeCounterData || '').trim();
         var initSeat  = parseInt(initState.charAt(1), 10);
         var initClaimed = /_CLAIMED$/.test(initState);
+        // PHONE HOME ROWS (gameboard redesign, owner 2026-12-19): the TURN POINTER on the seat row whose turn it is, tinted with that seat's base aspect colour (the
+        // health bar's --hb-c in the same row, as the table does). One per row, change-only writes. Rows are rebuilt on every poll, and this runs after each rebuild.
+        var ptrs = document.querySelectorAll('#swuHomeStrips .swu-seat-row .swu-sr-ptr');
+        for (var pi = 0; pi < ptrs.length; pi++) {
+            var ptr = ptrs[pi], row = ptr.parentNode;
+            var hb = row && row.querySelector('.swu-hb');
+            var pc = hb && hb.style.getPropertyValue('--hb-c'); pc = pc ? pc.trim() : '';
+            if (pc && ptr.style.getPropertyValue('--ptr-c') !== pc) ptr.style.setProperty('--ptr-c', pc);
+            var pon = parseInt(ptr.getAttribute('data-seat'), 10) === turn && !!hb;
+            if (ptr.classList.contains('is-on') !== pon) ptr.classList.toggle('is-on', pon);
+        }
         var strips = document.querySelectorAll('#swuHomeStrips .swu-home-strip');
         for (var i = 0; i < strips.length; i++) {
             var strip  = strips[i];
@@ -6021,6 +6180,8 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
                 // The turn can move without any opponent mini-board changing, so the strips are not
                 // necessarily re-rendered — repaint the active-seat marker from here too.
                 if (typeof swuTwHighlightActiveSeat === 'function') swuTwHighlightActiveSeat();
+                // Desktop 1v1 board's turn pointer (GameLayout.php defines it; absent on every other layout).
+                if (typeof window.swuUpdateTurnPointer === 'function') window.swuUpdateTurnPointer();
                 // ...and the tab indicators, for the same reason. swuOnTurnMaybeChanged is edge-
                 // triggered on the was/is pair: the board polls continuously and re-assigns this
                 // property with an UNCHANGED value on most ticks, so a level check would re-fire the

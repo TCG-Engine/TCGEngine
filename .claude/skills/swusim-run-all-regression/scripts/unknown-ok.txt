@@ -1,0 +1,4 @@
+# Integration tests whose LAST output line the runner cannot classify (verdict UNKNOWN) but which are known-good.
+# One test name per line, `#` starts the reason. UNKNOWN is NOT a pass: an unlisted UNKNOWN makes the run RED.
+# Prefer fixing the test's final line (print `PASS`, `ALL GREEN`, `SUMMARY pass=N fail=0`, ...) over listing it here.
+# Seeded empty on 2026-12-19.

@@ -5,6 +5,7 @@
 //   node DevTools/ui-harness/swusim-pass-cluster-fit-xbrowser.mjs     (ENGINES=chromium to narrow; SHOTS=<dir> for screenshots)
 import fs from 'fs';
 import { chromium, firefox, webkit } from 'playwright';
+import { finish } from './lib/result.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3400/TCGEngine/';
 const SHOTS = process.env.SHOTS || '';
@@ -54,7 +55,8 @@ const measure = (p) => p.evaluate(() => {
   // Siblings in the bar the cluster must not overlap (piles, resources, the table's seat name).
   const others = [...band.children].filter(c => c !== ctrl && c.getBoundingClientRect().width > 0 && getComputedStyle(c).display !== 'none')
     .map(c => ({ id: c.id || c.className, ...r(c) }));
-  return { band: r(band), btns, others };
+  const hand = document.querySelector('#swuTableLeft > [data-trow="hand"]');
+  return { band: r(band), btns, others, hand: hand ? r(hand) : null, handFixed: hand ? getComputedStyle(hand).position === 'fixed' : false };
 });
 
 for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], ['webkit', webkit]].filter(([e]) => ENGINES.includes(e))) {
@@ -76,10 +78,14 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
       if (!m) { check(false, name, 'footer bar + pass control present'); await ctx.close(); continue; }
       check(m.btns.length >= minBtns, name, `at least ${minBtns} action button(s) visible: ${JSON.stringify(m.btns.map(x => x.text))}`);
       check(m.btns.some(x => x.counter) === counters, name, `counter buttons ${counters ? 'offered' : 'absent'}: ${JSON.stringify(m.btns.map(x => x.text))}`);
-      // Every button inside the bar (1px tolerance for subpixel rounding).
+      // The WIDE 4-seat table (owner ruling 2026-12-17): the cluster is not in the footer bar any more — it sits at the right end of YOUR full-width hand row (a 2 x 2).
+      const lifted = label === '4p-table' && !phone && !narrow;
+      // Every button inside the bar (1px tolerance for subpixel rounding) — or, on the wide table, inside the hand row.
+      const box = lifted && m.hand ? m.hand : m.band;
+      if (lifted) check(!!m.hand && m.handFixed && m.hand.x <= 1 && m.hand.w >= vp.width - 2, name, `the hand row is a full-width fixed strip: ${JSON.stringify(m.hand)}`);
       for (const x of m.btns) {
-        check(x.y >= m.band.y - 1 && x.b <= m.band.b + 1 && x.x >= m.band.x - 1 && x.r <= m.band.r + 1, name,
-          `"${x.text}" sits inside the footer bar: btn ${JSON.stringify([x.x, x.y, x.r, x.b])} bar ${JSON.stringify([m.band.x, m.band.y, m.band.r, m.band.b])}`);
+        check(x.y >= box.y - 1 && x.b <= box.b + 1 && x.x >= box.x - 1 && x.r <= box.r + 1, name,
+          `"${x.text}" sits inside the ${lifted ? 'hand row' : 'footer bar'}: btn ${JSON.stringify([x.x, x.y, x.r, x.b])} box ${JSON.stringify([box.x, box.y, box.r, box.b])}`);
       }
       // No button overlaps anything else in the bar.
       for (const x of m.btns) for (const o of m.others) {
@@ -87,9 +93,13 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
         check(!hit, name, `"${x.text}" does not overlap ${o.id}`);
       }
       const tops = [...new Set(m.btns.map(x => x.y))];
-      if (counters && !phone && !narrow) {
+      if (counters && !phone && !narrow && !lifted) {
         // A wide footer has the room: ONE row.
         check(m.btns.every(x => Math.abs(x.y - m.btns[0].y) <= 1), name, `one row on a wide footer: tops ${JSON.stringify(m.btns.map(x => [x.text, x.y]))}`);
+      }
+      if (counters && lifted) {
+        // The hand row's cluster is a 2 x 2 (Initiative | Pass over Blast | Plan): two rows, never three.
+        check(tops.length <= 2, name, `the hand-row cluster is at most two rows: tops ${JSON.stringify(m.btns.map(x => [x.text, x.y]))}`);
       }
       if (counters) check(tops.length <= 2 || m.btns.every(x => Math.abs(x.y - m.btns[0].y) <= 1), name, `at most two rows: ${JSON.stringify(m.btns.map(x => [x.text, x.y]))}`);
       if (!counters && m.btns.length === 2) {
@@ -105,4 +115,4 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
   await b.close();
 }
 console.log(fails === 0 ? `PASS (${checks} checks)` : `${fails} FAILED of ${checks}`);
-process.exit(fails === 0 ? 0 : 1);
+process.exit(finish(checks - fails, fails));

@@ -12,15 +12,15 @@ $rb = intval($swuTbl['seating']['right']['bottom']);
 $viewerSeat = intval($swuTbl['seating']['left']['bottom']);
 $mate = $rb > 0 && SWUIsTeamGame() && SWUTeamOf($rb) === SWUTeamOf($viewerSeat);   // your teammate sits bottom-right in team games
 $side = function (int $seat) use ($viewerSeat) { return (SWUIsTeamGame() && SWUTeamOf($seat) === SWUTeamOf($viewerSeat)) ? 'is-mine' : 'is-theirs'; };
-$bar = function (int $seat, string $row) {
+$bar = function (int $seat, string $row) use ($swuTblRole) {
     return '<div class="swu-m-band swu-tbar" data-seat="' . $seat . '"' . ($row !== '' ? ' data-trow="' . $row . '"' : '') . '>'
         . '<div class="swu-init-placeholder" aria-hidden="true"></div>'
-        . '<span class="swu-tbl-name" data-seat="' . $seat . '"></span>'
+        . '<span class="swu-tbl-name" data-seat="' . $seat . '" data-role="' . $swuTblRole($seat) . '"></span>'
         . '<div class="swu-res-badge"><div class="swu-res-badge-btn" title="Resources">'
         . '<img class="swu-res-img" src="./Assets/Icons/swusim-resource-badge.webp" alt="Resources"><span id="swuTblRes' . $seat . '">0/0</span></div></div>'
         . '<div class="swu-m-pile swu-m-hand-pile" title="Hand size"><div class="swu-m-pile-label">Hand</div>'
-        . '<div class="swu-m-hand-pile-slot"><span id="swuTblHand' . $seat . '" class="swu-m-hand-count">0</span></div></div>'
-        . '<div class="swu-m-piles-right">'
+        . '<div class="swu-m-hand-pile-slot"><img id="swuTblHandImg' . $seat . '" alt="" draggable="false" hidden><span id="swuTblHand' . $seat . '" class="swu-m-hand-count">0</span></div></div>'
+        . '<div class="swu-m-piles-right swu-t2-piles">'
         . '<div class="swu-m-pile"><div class="swu-m-pile-label">Deck</div><div id="p' . $seat . 'DeckSlot"></div></div>'
         . '<div class="swu-m-pile"><div class="swu-m-pile-label">Discard</div><div id="p' . $seat . 'DiscardSlot"></div></div>'
         . '<div class="swu-m-pile"><div class="swu-m-pile-label">Purged</div><div id="p' . $seat . 'PurgedSlot"></div></div>'
@@ -43,9 +43,9 @@ $arenas = function (int $seat, string $row, string $cls) {
     <div class="swu-m-centers swu-m-centers-row" data-trow="centers">
 <?php if ($rb > 0) { ?>
         <div class="swu-m-center <?php echo $side($rb); ?>" data-seat="<?php echo $rb; ?>"><div id="p<?php echo $rb; ?>LeaderSlot"></div></div>
-        <div class="swu-m-center <?php echo $side($rb); ?>" data-seat="<?php echo $rb; ?>"><div id="p<?php echo $rb; ?>BaseHealth" class="swu-base-health"></div><div id="p<?php echo $rb; ?>BaseSlot"></div><div id="p<?php echo $rb; ?>BaseTabs" class="swu-base-tabs"></div></div>
+        <div class="swu-m-center <?php echo $side($rb); ?>" data-seat="<?php echo $rb; ?>"><div id="p<?php echo $rb; ?>BaseHealth" class="swu-base-health"></div><div id="p<?php echo $rb; ?>BaseSlot"></div><div id="p<?php echo $rb; ?>BaseTabs" class="swu-base-tabs"></div><i class="swu-turn-ptr swu-turn-ptr-bot" data-seat="<?php echo $rb; ?>" aria-hidden="true"></i></div>
 <?php } ?>
-        <div class="swu-m-center <?php echo $side($rt); ?>" data-seat="<?php echo $rt; ?>"><div id="p<?php echo $rt; ?>BaseHealth" class="swu-base-health"></div><div id="p<?php echo $rt; ?>BaseSlot"></div><div id="p<?php echo $rt; ?>BaseTabs" class="swu-base-tabs"></div></div>
+        <div class="swu-m-center <?php echo $side($rt); ?>" data-seat="<?php echo $rt; ?>"><div id="p<?php echo $rt; ?>BaseHealth" class="swu-base-health"></div><div id="p<?php echo $rt; ?>BaseSlot"></div><div id="p<?php echo $rt; ?>BaseTabs" class="swu-base-tabs"></div><i class="swu-turn-ptr swu-turn-ptr-top" data-seat="<?php echo $rt; ?>" aria-hidden="true"></i></div>
         <div class="swu-m-center <?php echo $side($rt); ?>" data-seat="<?php echo $rt; ?>"><div id="p<?php echo $rt; ?>LeaderSlot"></div></div>
     </div>
 <?php if ($rb > 0) { ?>

@@ -4,6 +4,7 @@
 //   node DevTools/ui-harness/swusim-hand-no-collapse-xbrowser.mjs          (seeds its own board; claudebot1 must be a mod)
 import fs from 'fs';
 import { chromium, firefox, webkit } from 'playwright';
+import { finish } from './lib/result.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3400/TCGEngine/';
 const SHOTS = process.env.SHOTS || '';
@@ -52,4 +53,4 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
   await b.close();
 }
 console.log(fails ? `${fails} FAILED of ${checks}` : `PASS (${checks} checks)`);
-process.exit(fails ? 1 : 0);
+process.exit(finish(checks - fails, fails));

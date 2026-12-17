@@ -46,9 +46,8 @@
     }
 
     /* ── Section wrapper + label ─────────────────────────────────────────────── */
-    .swu-m-section { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-    .swu-m-section.is-mine   { background: rgba(var(--turn-mine-rgb),0.06); }
-    .swu-m-section.is-theirs { background: rgba(var(--turn-theirs-rgb),0.05); }
+    .swu-m-section { padding: 4px 6px; border-bottom: 1px solid transparent; }
+    .swu-m-section.is-mine, .swu-m-section.is-theirs { background: transparent; }   /* owner 2026-12-18: no green / red tint */
     /* Hand/arena labels removed to reclaim vertical space (zones are self-evident). */
     .swu-m-label { display: none; }
 
@@ -91,6 +90,10 @@
         align-content: flex-start !important; align-items: flex-start !important;
         gap: 20px; width: 100%;   /* 2× the desktop arena gap (10px) */
     }
+    /* 2-player phone: 3 cards per arena row (NextTurn.php CalculateCardSize solves the card size from this 8px column gap; keep the two in sync).
+       Row gap stays 20px. */
+    #swuMobileRoot.swu-m2:not(.swu-m3) #theirSpaceArena, #swuMobileRoot.swu-m2:not(.swu-m3) #mySpaceArena,
+    #swuMobileRoot.swu-m2:not(.swu-m3) #theirGroundArena, #swuMobileRoot.swu-m2:not(.swu-m3) #myGroundArena { column-gap: 8px !important; }
     /* Hands stay a single horizontally-scrolling row. */
     #swuMobileRoot #myHand, #swuMobileRoot #theirHand {
         display: flex !important; flex-wrap: nowrap !important;
@@ -140,15 +143,15 @@
     .swu-m-arena-row {
         position: relative;
         display: flex; gap: 6px; padding: 5px 30px;
-        border-bottom: 1px solid rgba(255,255,255,0.05);
+        border-bottom: 1px solid transparent;
         /* Playmat (mobile): ApplyCosmeticPlaymats() sets the per-side mat image on
            this element; `cover` + top-anchor shows the top slice — matching the
            top-anchored desktop mats and the profile preview. */
         background-position: center top; background-size: cover; background-repeat: no-repeat;
     }
     /* Faint side tint — the base look when no playmat is set. */
-    .swu-m-arena-row.is-mine   { background-color: rgba(var(--turn-mine-rgb),0.06); }
-    .swu-m-arena-row.is-theirs { background-color: rgba(var(--turn-theirs-rgb),0.05); }
+    /* Owner 2026-12-18: the green / red side tints are OFF (no colour overlay on the rows; playmats off = plain table). */
+    .swu-m-arena-row.is-mine, .swu-m-arena-row.is-theirs { background-color: transparent; }
     /* Twin Suns home "replace" mode (mobile) — hide the opponent's stacked sections; the preview windows
        (a fixed top band) stand in for the opponent board. Only on the home view (body.swu-home). */
     body.swu-home .swu-m-band.is-theirs,
@@ -251,8 +254,9 @@
         /* STATIC at the pulse's dimmest values; the pulse is the .swu-arena-glow child (see the
            desktop .swu-arena-glow note in GameLayout.php — the old border/box-shadow/filter pulse
            repainted every column on every display refresh). */
-        border: 1px solid rgba(var(--accent-rgb),0.18); border-radius: 4px;
-        box-shadow: 0 0 5px rgba(var(--accent-rgb),0.08), inset 0 0 12px rgba(var(--accent-rgb),0.05);
+        /* Gameboard redesign: the glowing HUD frame is GONE (owner 2026-12-18) — no border, no glow; only the corner brackets remain. The border stays as a
+           transparent 1px so the column keeps its size. */
+        border: 1px solid transparent; border-radius: 4px; box-shadow: none;
     }
     /* Pre-drawn PEAK layer that animates opacity only. z-index 0 + first child: under the cards
        (z-index 1) and under the shared ::after wash, exactly where the old element's own shadow sat.
@@ -262,7 +266,7 @@
         border: 1px solid rgba(var(--accent-rgb),0.29); border-radius: 4px;
         box-shadow: 0 0 13px rgba(var(--accent-rgb),0.22), inset 0 0 18px rgba(var(--accent-rgb),0.09);
         opacity: 0; will-change: opacity;
-        animation: swuMArenaGlow 3.2s ease-in-out infinite;
+        animation: none; display: none;   /* redesign: the pulsing glow layer is off */
     }
     @keyframes swuMArenaGlow {
         0%, 100% { opacity: 0; }
@@ -278,7 +282,7 @@
         --c: var(--accent-strong);   /* bracket color (theme accent) */
         --len: 18px;                   /* arm length    */
         --th: 3px;                     /* arm thickness */
-        filter: drop-shadow(0 0 3px rgba(var(--accent-rgb),0.45));   /* light glow on the brackets (pulse trough) */
+        filter: none;   /* redesign: no glow on the brackets */
         background:
             linear-gradient(var(--c),var(--c)) left  top    / var(--len) var(--th) no-repeat,
             linear-gradient(var(--c),var(--c)) left  top    / var(--th)  var(--len) no-repeat,
@@ -291,14 +295,21 @@
     }
     /* The glow's bracket copy carries the PEAK glow; it fades in with its parent. */
     .swu-m-arena-col > .swu-arena-glow::before { filter: drop-shadow(0 0 8px rgba(var(--accent-rgb),0.95)); }
+    /* Owner 2026-12-18: the corner brackets are OFF too — no HUD arena border at all (phone, table). The scrim stays. */
+    .swu-m-arena-col::before { display: none; }
+    /* Owner 2026-12-18: a thin grey line splits Space | Ground, like the player divider. It reuses the second column's (now free) ::before, 2px wide, centred in the
+       6px gap between the columns (left: -4px = gap/2 + half the line), faded at the ends. Out of flow, behind the cards. */
+    .swu-m-arena-col + .swu-m-arena-col::before {
+        display: block; content: ''; position: absolute; top: 0; bottom: 0; left: -4px; right: auto; width: 2px; z-index: 0; pointer-events: none; filter: none;
+        background: linear-gradient(180deg, transparent, rgba(170,178,190,0.20) 10%, rgba(170,178,190,0.20) 90%, transparent);
+    }
 
     /* ── Leader / Base row ───────────────────────────────────────────────────── */
     .swu-m-centers {
         display: flex; gap: var(--swu-m-gap); justify-content: center;
-        padding: 6px; border-bottom: 1px solid rgba(255,255,255,0.05);
+        padding: 6px; border-bottom: 1px solid transparent;
     }
-    .swu-m-centers.is-mine   { background: rgba(var(--turn-mine-rgb),0.06); }
-    .swu-m-centers.is-theirs { background: rgba(var(--turn-theirs-rgb),0.05); }
+    .swu-m-centers.is-mine, .swu-m-centers.is-theirs { background: transparent; }   /* owner 2026-12-18 */
     .swu-m-center { flex: 1 1 0; max-width: 48%; display: flex; justify-content: center; }
     .swu-m-center > div { width: 100%; display: flex; justify-content: center; }
     /* Consolidated single row: 4 zones, mine (left half) | theirs (right half).
@@ -306,8 +317,7 @@
        screen edges have room. */
     .swu-m-centers-row {
         gap: 4px; padding: 6px 30px;
-        background: linear-gradient(90deg,
-            rgba(var(--turn-mine-rgb),0.06) 0 50%, rgba(var(--turn-theirs-rgb),0.05) 50% 100%);
+        background: transparent;   /* owner 2026-12-18: no green / red tint */
     }
     .swu-m-centers-row .swu-m-center { max-width: none; }
     /* Phone base health bars: ABOVE both bases (they sit side by side in the middle band). Absolutely
@@ -806,6 +816,270 @@
 
     #EffectStackSlot { position: fixed; top: 8px; right: 8px; z-index: 55; pointer-events: auto; }
 </style>
+<style id="swuM2Css">
+/* ═══════════ GAMEBOARD REDESIGN — STAGE 2: the two-player PHONE board ═══════════════════════════════════════════════
+   Scoped to #swuMobileRoot.swu-m2, which only a two-player game gets (a multi-seat table keeps today's markup: Stage 3).
+   GameLayoutMobile does NOT inherit GameLayout.php's CSS, so the tray, bands, chip, pips and turn pointer written for the
+   desktop board are re-stated here, phone-sized. Every rule carries `#swuMobileRoot.swu-m2` (id + class) so it outranks the
+   legacy phone rules above without !important, except where the Core renderer writes inline styles.
+   LAYOUT, top to bottom:
+     HUD strip (sticky):  Round · Phase ····· [Undo ▾] [⚙] [chat + steel unread badge]
+     THEIR mat:           [hand · Purge ‖ Discard · Deck]  /  [name · chip ····· resources]  → arenas → [leader │ base]
+     the edge (their / my turn pointer lives on it)
+     MY mat:              [base │ leader] → arenas → [You ····· resources] → [name · chip] → hand → [piles ····· Initiative Pass]
+   Their band is YOURS MIRRORED top to bottom. The log + chat live in #swuTray, a sheet over the board (no Dock on a phone). */
+#swuMobileRoot.swu-m2 {
+    --swu-m-arena-h: 156px;                 /* two card rows still fit; the slot scrolls beyond (as before) */
+    --m2-pile: 40px;                        /* a pile IS its card: square art. 40 = the mock's phone pile (~0.8x a hand card; was 44 = 0.92x) */
+    --m2-pile-gap: 10px;
+    --m2-mat-r: 18px;
+}
+
+/* ── HUD strip ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+#swuMobileRoot.swu-m2 > #swuSidebar {
+    order: -2; position: sticky; top: 0; z-index: 50; margin: 0; padding: 0; flex: none;   /* above every pile badge / the Purge line (z 30-31) that scrolls under it */
+    background: linear-gradient(180deg, rgba(16,21,29,0.97), rgba(8,12,18,0.95));
+    border-top: 0; border-bottom: 1px solid rgba(196,208,220,0.20); box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+}
+#swuMobileRoot.swu-m2 #swuSidebarHeader { padding: 6px 10px; gap: 8px; }
+#swuMobileRoot.swu-m2 .swu-header-right { display: flex; align-items: center; gap: 6px; }
+#swuMobileRoot.swu-m2 .swu-gear-btn { font-size: 30px; line-height: 1; padding: 0 2px; }
+#swuMobileRoot.swu-m2 #swuChatBtn {
+    display: inline-flex; align-items: center; justify-content: center; position: relative;
+    width: 36px; height: 32px; padding: 0; cursor: pointer; margin: 0;
+    color: var(--swu-log-default, #cfd6df);
+    background: linear-gradient(180deg, rgba(60,70,84,0.85), rgba(34,41,51,0.92));
+    border: 1px solid rgba(196,208,220,0.25); border-radius: 4px;
+}
+#swuMobileRoot.swu-m2 #swuChatBtn[aria-expanded="true"] { color: #f2d98f; border-color: rgba(200,151,30,0.7); }
+#swuMobileRoot.swu-m2 #swuChatBtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+/* Unread badge: STEEL (not gold/red), and it counts CHAT only — log lines never bump it. */
+#swuMobileRoot.swu-m2 #swuChatBadge {
+    position: absolute; top: -7px; right: -7px; min-width: 17px; height: 17px; padding: 0 4px;
+    box-sizing: border-box; border-radius: 9px; font: 700 10px/17px var(--swu-font-label);
+    text-align: center; color: #0b0f14; background: #aebccd; box-shadow: 0 0 0 2px rgba(11,15,20,0.9);
+}
+#swuMobileRoot.swu-m2 #swuChatBadge[hidden] { display: none; }
+
+/* ── The log & chat SHEET ──────────────────────────────────────────────────────────────────────────────────────── */
+#swuMobileRoot.swu-m2 #swuTray {
+    position: fixed; z-index: 9000; left: 8px; right: 8px; top: calc(var(--swu-m-hud-h, 48px) + 6px); bottom: 8px;   /* above every card badge */
+    display: none; flex-direction: column; min-height: 0; overflow: hidden;
+    background: linear-gradient(165deg, rgb(26,32,41), rgb(8,12,18));
+    border: 1px solid rgba(196,208,220,0.25); border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+    animation: swuM2SheetIn 180ms ease-out;
+}
+#swuMobileRoot.swu-m2 #swuTray.is-open { display: flex; }
+/* The turn-edge glow is a body-level overlay (z 4999) that would draw OVER the sheet: hide it while the sheet is open. */
+html.swu-m-sheet #turn-miasma-overlay { visibility: hidden !important; }
+@keyframes swuM2SheetIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #swuMobileRoot.swu-m2 #swuTray { animation: none; } }
+#swuMobileRoot.swu-m2 #swuTray > * { flex: none; }
+#swuMobileRoot.swu-m2 #swuTrayHead { display: flex; align-items: center; gap: 6px; padding: 10px 12px 8px; border-bottom: 1px solid rgba(196,208,220,0.18); }
+#swuMobileRoot.swu-m2 .swu-tray-title { margin-right: auto; font: 700 13px/1 var(--swu-font-label); letter-spacing: 0.14em; text-transform: uppercase; color: #dde4ec; }
+#swuMobileRoot.swu-m2 .swu-tray-btn, #swuMobileRoot.swu-m2 .swu-tray-tab {
+    font: 700 10px/1 var(--swu-font-label); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
+    padding: 7px 10px; color: #b9c4d1; border-radius: 4px; margin: 0;
+    background: linear-gradient(180deg, rgba(60,70,84,0.7), rgba(34,41,51,0.85)); border: 1px solid rgba(196,208,220,0.25);
+}
+#swuMobileRoot.swu-m2 .swu-tray-tab[aria-selected="true"] { color: #f2d98f; border-color: rgba(200,151,30,0.75); background: linear-gradient(180deg, rgba(86,74,40,0.55), rgba(44,40,28,0.8)); }
+#swuMobileRoot.swu-m2 #swuTrayTabs { display: flex; gap: 6px; padding: 8px 12px 4px; }
+#swuMobileRoot.swu-m2 #swuTray #swuLastPlayedSection { display: block; margin: 6px 12px 0; padding: 7px 10px; border: 1px solid rgba(196,208,220,0.16); border-radius: 6px; background: rgba(255,255,255,0.03); }
+#swuMobileRoot.swu-m2 #swuTray .swu-sidebar-section-label { font: 700 9px/1 var(--swu-font-label); letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255,255,255,0.45); }
+#swuMobileRoot.swu-m2 #swuTray #swuLogLabel { margin: 10px 12px 4px; }
+#swuMobileRoot.swu-m2 #swuTray #swuLogPanel { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; padding: 0 12px; font-size: 13px; }
+/* margin, not padding: the composer must span the chat COLUMN exactly (swusim-chat-sidebar-fit-xbrowser.mjs), so the column IS the inset box */
+#swuMobileRoot.swu-m2 #swuTray #swuChatMount { margin: 0 12px 10px; padding: 8px 0 0; border-top: 1px solid rgba(196,208,220,0.18); }
+#swuMobileRoot.swu-m2 #swuLogPanel[data-filter="chat"] > .swu-log-entry:not(.swu-log-CHAT) { display: none; }
+#swuMobileRoot.swu-m2 #swuLogPanel[data-filter="log"]  > .swu-log-CHAT { display: none; }
+
+/* ── The mats: ROUNDED, and every seat's content sits INSIDE its own. ─────────────────────────────────────────── */
+#swuMobileRoot.swu-m2 .swu-m-mat {
+    display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; flex: none;
+    margin: 0 16px; padding: 8px 8px 6px; border: 1px solid transparent;   /* owner 2026-12-18: no hairline border on the mat (transparent, so the box size is unchanged) */
+    border-radius: var(--m2-mat-r); background-position: center; background-size: cover; background-repeat: no-repeat;
+}
+#swuMobileRoot.swu-m2 .swu-m-mat.is-mine, #swuMobileRoot.swu-m2 .swu-m-mat.is-theirs { background-color: transparent; }   /* owner 2026-12-18: no green / red tint */
+#swuMobileRoot.swu-m2 .swu-m-mat.is-theirs { margin-top: 6px; padding-bottom: 4px; }
+#swuMobileRoot.swu-m2 .swu-m-mat.is-mine   { margin-bottom: 8px; padding-top: 4px; flex: 1 0 auto; }
+#swuMobileRoot.swu-m2 .swu-m-edge { flex: none; height: 22px; }       /* the turn pointers hang into this gap */
+#swuMobileRoot.swu-m2 .swu-m-arenas { display: flex; gap: 6px; }
+#swuMobileRoot.swu-m2 .swu-m-arenas > .swu-m-arena-col { flex: 1 1 0; min-width: 0; }
+#swuMobileRoot.swu-m2 .swu-m-lb { padding: 2px 0; border-bottom: 0; background: none; gap: 8px; }
+#swuMobileRoot.swu-m2 .swu-m-lb .swu-m-center { max-width: none; flex: 1 1 0; min-width: 0; }
+#swuMobileRoot.swu-m2 .swu-m-section { padding: 0; border-bottom: 0; background: none; }
+#swuMobileRoot.swu-m2 .swu-m-center .swu-base-health { bottom: calc(100% + 3px); }
+
+/* ── Turn pointer: a glowing triangle in the ACTIVE player's base colour, on the centre-line side of their base, pointing at it.
+      The colour is read off the base's own health bar (--hb-c), so the two can never disagree. Pure presentation. ───── */
+#swuMobileRoot.swu-m2 .swu-turn-ptr {
+    position: absolute; left: 50%; width: 40px; height: 11px; margin-left: -20px; display: none;
+    pointer-events: none; z-index: 5; --ptr-c: #c9ced6;
+    background: linear-gradient(180deg, color-mix(in oklab, var(--ptr-c) 55%, white), var(--ptr-c));
+    filter: drop-shadow(0 0 5px var(--ptr-c)) drop-shadow(0 0 10px var(--ptr-c));
+}
+#swuMobileRoot.swu-m2 .swu-turn-ptr.is-on { display: block; }
+/* The OLD turn cue (the green / red screen-edge spikes of #turn-miasma-overlay) is gone on the 2-player board now that the pointer says whose turn it is (owner 2026-12-18). The "Waiting for the other player" pill stays.
+   Kept on the multi-seat phone (.swu-m3) and the table: their home tiles / table have no pointer. */
+html:has(#swuMobileRoot.swu-m2:not(.swu-m3)) #turn-miasma-overlay .turn-edge-glyph { display: none !important; }
+#swuMobileRoot.swu-m2 .swu-turn-ptr-bot { top: -26px; clip-path: polygon(0 0, 100% 0, 50% 100%); }       /* above my base (and its bar), pointing DOWN */
+#swuMobileRoot.swu-m2 .swu-turn-ptr-top { bottom: -15px; clip-path: polygon(50% 0, 100% 100%, 0 100%); } /* below their base, pointing UP */
+
+/* ── The bands ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+#swuMobileRoot.swu-m2 .swu-m-band { background: none; border: 0; min-height: 0; padding: 0; gap: 8px; }
+#swuMobileRoot.swu-m2 .swu-m-pile-label, #swuMobileRoot.swu-m2 .swu-init-placeholder { display: none; }
+/* THEIR band: a two-line grid, MY band's mirror — piles + hand against their edge, then name · meters. */
+#swuMobileRoot.swu-m2 #swuTheirControlBand {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "hand piles" "who res"; align-items: center; row-gap: 4px; column-gap: 8px;
+}
+#swuMobileRoot.swu-m2 #swuTheirControlBand .swu-m-hand-pile-wrap { grid-area: hand; justify-self: start; }
+#swuMobileRoot.swu-m2 #swuTheirControlBand .swu-m-piles  { grid-area: piles; justify-self: end; }
+#swuMobileRoot.swu-m2 #swuTheirControlBand .swu-band-who { grid-area: who; }
+#swuMobileRoot.swu-m2 #swuTheirControlBand .swu-res-badge { grid-area: res; justify-self: end; }
+/* the hand: ONE face-down card + its count (the phone's existing summary), the same square footprint as a pile */
+#swuMobileRoot.swu-m2 .swu-m-hand-pile-slot { width: var(--m2-pile); height: var(--m2-pile); display: flex; align-items: center; justify-content: center; }
+#swuMobileRoot.swu-m2 .swu-m-hand-pile-slot img { width: var(--m2-pile); height: var(--m2-pile); object-fit: cover; border-radius: 6px; }
+#swuMobileRoot.swu-m2 .swu-m-hand-count {
+    bottom: 4px; left: 50%; min-width: 22px; width: auto; height: auto; padding: 0 5px; border: 0; border-radius: 0; box-sizing: border-box;
+    font: 700 11px/1.3 var(--swu-font-ui); color: #eef2f6; text-shadow: none; background: rgba(6,9,13,0.9); box-shadow: inset 0 0 0 1px rgba(196,208,220,0.30);
+    clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+/* MY band: line 1 (You · resources), line 2 (name · chip) */
+#swuMobileRoot.swu-m2 .swu-m-l1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+#swuMobileRoot.swu-m2 .swu-band-role { display: block; font: 700 10px/1 var(--swu-font-label); letter-spacing: 0.185em; text-transform: uppercase;
+    color: rgba(198,208,220,0.62); text-shadow: 0 1px 4px rgba(0,0,0,0.85); }
+#swuMobileRoot.swu-m2 .swu-band-who { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 24px; }
+#swuMobileRoot.swu-m2 .swu-band-name {
+    order: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: 700 14px/1.05 var(--swu-font-label); letter-spacing: 0.045em; text-transform: uppercase; color: #eef2f6; text-shadow: 0 1px 6px rgba(0,0,0,0.85);
+}
+/* Holder-only on a phone (owner ruling 2026-12-17): no ghost "No Initiative" chip. */
+#swuMobileRoot.swu-m2 .swu-band-noinit { display: none; }
+#swuMobileRoot.swu-m2 .swu-band-who .swu-init-control { order: 2; width: auto; height: auto; flex-direction: row; gap: 0; flex: none; }
+#swuMobileRoot.swu-m2 .swu-band-who .swu-init-control.swu-init-control .swu-init-hex {   /* doubled class: outranks the shared .is-mine.is-claimed rim */
+    width: auto; height: 22px; padding: 1px; background: linear-gradient(180deg, #f2c67f, #d8a251) !important; filter: none; display: inline-flex; align-items: center; box-sizing: border-box;   /* owner 2026-12-18: GOLD when you hold it */
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+#swuMobileRoot.swu-m2 .swu-band-who #swuInitHexText {
+    padding: 0 10px; background: linear-gradient(135deg, #f2c67f 0%, #d8a251 100%) !important;
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+#swuMobileRoot.swu-m2 .swu-band-who .swu-init-fill { background: linear-gradient(180deg, #f2d98f, #c8971e) !important; }   /* !important: the shared .is-mine/.is-theirs fill rule (0,3,0) is !important and painted the claimed chip coral/green */
+#swuMobileRoot.swu-m2 .swu-band-who .swu-init-word { font: 700 9px/1 var(--swu-font-label); letter-spacing: 0.185em; color: #2a1c06; text-shadow: none; }
+#swuMobileRoot.swu-m2 .swu-band-who .swu-init-control.is-claimed .swu-init-word { color: #2a1c06; }
+#swuMobileRoot.swu-m2 .swu-band-who .swu-init-control.swu-init-control.is-takeable .swu-init-hex, #swuMobileRoot.swu-m2 .swu-band-who .swu-init-control.swu-init-control.is-claimed .swu-init-hex { filter: none !important; }
+/* MY band line 3: the piles, then [Initiative][Pass] against the right edge. */
+#swuMobileRoot.swu-m2 #swuMyControlBand { display: flex; align-items: center; gap: 8px; padding: 0; min-height: var(--m2-pile); }
+#swuMobileRoot.swu-m2 #swuMyControlBand > #swuInitControl { display: none; }   /* the default home is only a parking spot until updateInitiative() runs */
+#swuMobileRoot.swu-m2 .swu-m-footer-stack { position: sticky; bottom: 0; z-index: 25; margin: auto -4px 0; padding: 5px 4px 3px; border-radius: 12px;   /* margin-top:auto: with spare room the footer sinks to the mat's foot */
+    background: linear-gradient(180deg, rgba(8,12,18,0), rgba(8,12,18,0.88) 22%); }
+/* The button group takes whatever the piles leave (flex 1 1 auto, NOT a shrink-wrapped box: its children are flex-basis 0, so a box sized by its
+   content collapsed to ~100px at 360 and clipped "INITIATIVE"); the buttons share it equally, right-aligned. */
+#swuMobileRoot.swu-m2 #swuPassControl { flex: 1 1 auto; min-width: 0; flex-direction: row; align-items: center; justify-content: flex-end; gap: 6px; margin-left: 0; }
+#swuMobileRoot.swu-m2 #swuPassControl > :not([hidden]) { flex: 1 1 0; min-width: 0; max-width: 118px; }
+#swuMobileRoot.swu-m2 #swuPassControl .swu-init-pass-btn, #swuMobileRoot.swu-m2 #swuPassControl .swu-m-takeinit-btn { width: 100%; padding: 8px 6px; letter-spacing: 0.1em; white-space: nowrap; text-align: center; }
+
+/* ── Piles: Purge ‖ Discard · Deck, UNLABELLED, the count badge ON the card 4–8px off its bottom ─────────────────── */
+#swuMobileRoot.swu-m2 .swu-m-piles { display: flex; flex-direction: row-reverse; align-items: stretch; gap: var(--m2-pile-gap); flex: none; }
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile { position: relative; display: block; width: var(--m2-pile); height: var(--m2-pile); }
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile > div:not(.swu-m-pile-label) {
+    width: var(--m2-pile); height: var(--m2-pile); min-width: 0; min-height: 0; max-height: none; overflow: visible; display: block; position: relative;
+    border-radius: 7px;
+}
+#swuMobileRoot.swu-m2 .swu-m-piles .swu-m-pile img:not(.counter-image-icon) { width: var(--m2-pile) !important; height: var(--m2-pile) !important; border-radius: 7px; }
+#swuMobileRoot.swu-m2 .swu-m-piles .swu-m-pile > div:not(.swu-m-pile-label):not(:has(img)) { border: 1px dashed rgba(196,208,220,0.30); background: rgba(6,9,13,0.35); box-sizing: border-box; }
+/* No card stack on the Deck: the Core renderer adds offset layer spans + padding; the pile is JUST its card. */
+#swuMobileRoot.swu-m2 .swu-m-piles .tcg-single-zone-stack { padding: 0 !important; }
+#swuMobileRoot.swu-m2 .swu-m-piles .tcg-single-zone-stack > span[aria-hidden="true"] { display: none !important; }
+#swuMobileRoot.swu-m2 .swu-m-piles #myDeckWrapper, #swuMobileRoot.swu-m2 .swu-m-piles #theirDeckWrapper,
+#swuMobileRoot.swu-m2 .swu-m-piles [id$="Wrapper"] { overflow: visible !important; }
+/* Count badge (the engine's zone bubble via the renderer's --zone-count-* hooks; the deck's own .swu-pile-count; a CSS "0" when empty) */
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile {
+    --zone-count-top: auto; --zone-count-bottom: 4px; --zone-count-left: 50%; --zone-count-right: auto;
+    --zone-count-margin-right: 0px; --zone-count-transform: translateX(-50%);
+    --zone-count-size: auto; --zone-count-radius: 0px; --zone-count-border-width: 0px;
+    --zone-count-surface: rgba(6,9,13,0.9); --zone-count-shadow: inset 0 0 0 1px rgba(196,208,220,0.30);
+    --zone-count-font-family: var(--swu-font-ui); --zone-count-font-size: 11px; --zone-count-font-weight: 700;
+    --zone-count-line-height: 1.3; --zone-count-text: #eef2f6; --zone-count-text-shadow: none;
+}
+#swuMobileRoot.swu-m2 .swu-m-piles .counter-bubble, #swuMobileRoot.swu-m2 .swu-m-piles .swu-pile-count,
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile:nth-child(n+2):not(:has(img))::before {
+    zoom: 1; box-sizing: border-box; min-width: 22px; padding: 0 5px; text-align: center; border-radius: 0; border: 0;
+    font: 700 11px/1.3 var(--swu-font-ui); color: #eef2f6; letter-spacing: 0; background: rgba(6,9,13,0.9);
+    box-shadow: inset 0 0 0 1px rgba(196,208,220,0.30);
+    clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+#swuMobileRoot.swu-m2 .swu-m-piles .counter-bubble { position: absolute !important; left: 50% !important; right: auto !important; top: auto !important; bottom: 4px !important;
+    transform: translateX(-50%) !important; margin: 0 !important; }
+#swuMobileRoot.swu-m2 .swu-m-piles .swu-pile-count { left: 50%; bottom: 4px; transform: translateX(-50%); }
+#swuMobileRoot.swu-m2 .swu-m-piles .swu-pile-count[hidden] { display: block; }     /* an empty deck still says 0 */
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile:nth-child(n+2):not(:has(img))::before { content: "0"; position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 2; }
+/* Exile / Purge (3rd in DOM): a subtle cool-white glow; the card DIMMED behind the Hidden-status mist; a solid WHITE line after it (out of play). */
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile:nth-child(3) { border-radius: 7px; box-shadow: 0 0 8px 1px rgba(220,235,255,0.30), 0 0 20px 4px rgba(170,205,255,0.16); }
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile:nth-child(3):not(:has(img)) { box-shadow: 0 0 6px 1px rgba(255,255,255,0.14), inset 0 0 8px rgba(255,255,255,0.06); }
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile:nth-child(3) img:not(.counter-image-icon) { filter: brightness(0.55) saturate(0.7); }
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile:nth-child(3):has(img)::before {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 7px;
+    background: url('./Assets/Overlays/smoke-overlay.webp') center / cover no-repeat; filter: brightness(1.2);
+}
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile:nth-child(3) .counter-bubble, #swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile:nth-child(3) .swu-pile-count { z-index: 3; }
+#swuMobileRoot.swu-m2 .swu-m-piles > .swu-m-pile:nth-child(3)::after {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; right: calc(var(--m2-pile-gap) / -2 - 1px); z-index: 31;
+}
+
+/* The Core renderer wraps a pile card in span(margin 1) > a(margin 1, inline-block) > img(border 1, inline): left alone the card sits 2px inside
+   its slot, 4px bigger than it, and the inline img leaves a descender gap under it (which pushed the count badge to the slot's very bottom).
+   The pile's card must BE the pile box, so the badge's 4px is measured from the card. */
+#swuMobileRoot.swu-m2 .swu-m-piles [data-mzid], #swuMobileRoot.swu-m2 .swu-m-piles [data-mzid] > a { margin: 0 !important; display: block; }
+#swuMobileRoot.swu-m2 .swu-m-piles .swu-m-pile img:not(.counter-image-icon) { display: block; box-sizing: border-box; }
+#swuMobileRoot.swu-m2 .swu-m-piles span[id$="Discard"], #swuMobileRoot.swu-m2 .swu-m-piles span[id$="Purged"] { display: block !important; }
+/* Narrow phones (360): the piles shrink a notch so [Purge ‖ Discard · Deck │ Initiative Pass] still fits one line. */
+@media (max-width: 380px) {
+    #swuMobileRoot.swu-m2 { --m2-pile: 36px; --m2-pile-gap: 8px; }
+    #swuMobileRoot.swu-m2 .swu-m-mat { margin-left: 13px; margin-right: 13px; padding-left: 6px; padding-right: 6px; }
+    #swuMobileRoot.swu-m2 #swuPassControl { gap: 4px; }
+    #swuMobileRoot.swu-m2 #swuPassControl > :not([hidden]) { min-width: 0; }
+    #swuMobileRoot.swu-m2 #swuPassControl .swu-init-pass-btn, #swuMobileRoot.swu-m2 #swuPassControl .swu-m-takeinit-btn { padding: 8px 4px; letter-spacing: 0.06em; font-size: 8.5px; }
+}
+
+/* ── PHONE ACTION BUTTONS (owner 2026-12-18, the desktop pass): NARROWER and TALLER, in the homepage's flat steel look — a 1px steel rim gradient, a flat steel plane, a TL / BR chamfer,
+   NO glow; Pass is steel too (owner 2026-12-18). Cells are 72px wide (were 87–118 / ~93 in the 2×2 grid), 40px tall on the 2P board's single row and 34px per row in the multi-seat 2×2 grid
+   (were ~25 / 19). Placed AFTER the 2P / multi-seat rules above: same (1,3,0) specificity as the legacy `.swu-init-pass-btn` / `.swu-m-takeinit-btn` rules, so ORDER decides. */
+#swuMobileRoot.swu-m2 #swuPassControl > :not([hidden]) { flex: 0 1 72px; max-width: 72px; }
+#swuMobileRoot.swu-m2 #swuPassControl .swu-init-pass-btn, #swuMobileRoot.swu-m2 #swuPassControl .swu-m-takeinit-btn {
+    width: 100%; height: 40px; padding: 0 3px; box-sizing: border-box; letter-spacing: 0.06em; font-size: 10px;
+    background: linear-gradient(180deg, rgba(196,214,238,0.62), rgba(120,142,172,0.24) 76%); color: #e8edf3; text-shadow: none; filter: none;
+    font-weight: 700; white-space: nowrap;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+#swuMobileRoot.swu-m2 #swuPassControl .swu-init-pass-btn::before, #swuMobileRoot.swu-m2 #swuPassControl .swu-m-takeinit-btn::before {
+    inset: 1px; background: linear-gradient(180deg, #2c343f, #1e252d);
+    clip-path: polygon(5.4px 0, 100% 0, 100% calc(100% - 5.4px), calc(100% - 5.4px) 100%, 0 100%, 0 5.4px);
+}
+#swuMobileRoot.swu-m2 #swuPassControl .swu-init-pass-btn:active, #swuMobileRoot.swu-m2 #swuPassControl .swu-m-takeinit-btn:active { transform: none; }
+#swuMobileRoot.swu-m2 #swuPassControl .swu-init-pass-btn:active::before, #swuMobileRoot.swu-m2 #swuPassControl .swu-m-takeinit-btn:active::before { background: linear-gradient(180deg, #1e252d, #2c343f); }
+@media (max-width: 380px) {
+    #swuMobileRoot.swu-m2 #swuPassControl .swu-init-pass-btn, #swuMobileRoot.swu-m2 #swuPassControl .swu-m-takeinit-btn { padding: 0 2px; letter-spacing: 0.03em; font-size: 9px; }
+}
+/* ── MIDLINE DIVIDER (2P phone): a faint grey 4px band down the middle of the gap between the two mats — .swu-m-edge is the 22px gap the turn pointers hang into. z-index 0 under the pointers
+   (z 5, inside the mats), out of flow (absolute), so no size shifts. The multi-seat boards have no opponent / your-half gap, so they get none. */
+#swuMobileRoot.swu-m2 .swu-m-edge { position: relative; }
+#swuMobileRoot.swu-m2 .swu-m-edge::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; z-index: 0; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(170,178,190,0.20) 8%, rgba(170,178,190,0.20) 92%, transparent); }
+
+/* ── Resources & credits: the badge keeps its engine ids but shows the band's own text (stacked on a phone) ───────────── */
+#swuMobileRoot.swu-m2 .swu-res-badge-btn { flex-direction: row; gap: 0; padding: 0; font: inherit; }
+#swuMobileRoot.swu-m2 .swu-res-badge-btn .swu-res-img, #swuMobileRoot.swu-m2 .swu-res-badge-btn #swuMyResCount, #swuMobileRoot.swu-m2 .swu-res-badge-btn #swuTheirResCount { display: none; }
+#swuMobileRoot.swu-m2 .swu-band-meters { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+#swuMobileRoot.swu-m2 .swu-band-pips { display: flex; align-items: center; }
+#swuMobileRoot.swu-m2 .swu-band-pipsrow { display: none; }                   /* text only on a phone, as the mock */
+#swuMobileRoot.swu-m2 .swu-band-pipsn { font: 700 9px/1.15 var(--swu-font-label); letter-spacing: 0.16em; text-transform: uppercase;
+    color: rgba(198,208,220,0.62); text-shadow: 0 1px 4px rgba(0,0,0,0.85); white-space: nowrap; }
+#swuMobileRoot.swu-m2 .swu-band-pipsn b { font-size: 13px; letter-spacing: 0; color: #eef2f6; }
+#swuMobileRoot.swu-m2 .swu-band-pips--credit .swu-band-pipsn b { color: #f2d98f; }
+#swuMobileRoot.swu-m2 #swuMatMine .swu-m-l1 .swu-band-meters { flex-direction: row; align-items: center; gap: 12px; }
+</style>
+
 
 <script>
   /* ⚠ The layout is chosen SERVER-SIDE by user agent (GameLayoutDevice.php / SWUSimIsMobileRequest),
@@ -823,11 +1097,726 @@
 $swuTbl = (function_exists('SWUTableLayoutKind') && SWUTableLayoutKind() !== '')
     ? SWUTableClientConfig(intval($viewerPerspective ?? ($playerID ?? 0))) : ['kind' => ''];
 $swuTblOn = $swuTbl['kind'] !== '';
+// Gameboard redesign: which phone board this page gets (Stage 2 = 2P, Stage 3 = 3+ seats; Always Two keeps today's markup).
+// Always Two (the 2x2 table's embedded halves, and the 1v1 boards of a 4P Always Two game) is NOT a Twin Suns table: each phone half is a 1v1 board in a 4-seat game,
+// laid out by the table page (swusim-alwaystwo-xbrowser pins its leader/base rows). It keeps today's markup, exactly as before Stage 3.
+$swuSeats = function_exists('SeatCountForGame') ? SeatCountForGame() : 2;
+$swuA2 = (function_exists('SWUIsAlwaysTwo') && SWUIsAlwaysTwo()) || in_array(strval($_GET['swuEmbed'] ?? ''), ['a2', 'a2side'], true);
+$swuMulti = !$swuTblOn && $swuSeats > 2 && !$swuA2;   // Stage 3: Twin Suns 3P/4P + Team Suns on a phone
+// The redesigned phone board: a 2P game (Stage 2) AND a multi-seat game (Stage 3, where the Home rows stand in for THEIR mat). The seat count is the test, NOT
+// `!$swuTblOn`: SWUTableLayoutKind() is '' for EVERY phone request (the table is a desktop layout), so a 3P/4P phone game has $swuTblOn false too.
+$swuM2 = !$swuTblOn && ($swuSeats <= 2 || $swuMulti);
 $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="' . $row . '"' : ''; };
+// Table seat bands (gameboard redesign): the small-caps role over a seat's name — You / Teammate / Opponent. Your own seat is "You"; in a team game (Team Suns /
+// 4P Always Two) the seat on your side is your Teammate; everyone else is an Opponent. Printed server-side so the label is there before any script runs.
+$swuTblViewerSeat = $swuTblOn ? intval($swuTbl['seating']['left']['bottom']) : 0;
+$swuTblRole = function (int $seat) use ($swuTblViewerSeat) {
+    if ($seat === $swuTblViewerSeat) return 'You';
+    return (function_exists('SWUIsTeamGame') && SWUIsTeamGame() && SWUTeamOf($seat) === SWUTeamOf($swuTblViewerSeat)) ? 'Teammate' : 'Opponent';
+};
 ?>
-<div id="swuMobileRoot"<?php echo $swuTblOn ? ' class="swu-table' . ($swuTbl['kind'] === 'table3' ? ' swu-table3' : '') . '"' : ''; ?>>
+<div id="swuMobileRoot"<?php echo $swuTblOn ? ' class="swu-table swu-t2' . ($swuTbl['kind'] === 'table3' ? ' swu-table3' : '') . ((function_exists('SWUIsTeamGame') && SWUIsTeamGame()) ? ' swu-team' : '') . '"' : ($swuM2 ? ' class="swu-m2' . ($swuMulti ? ' swu-m3' : '') . '"' : ''); ?>>
+<?php if ($swuMulti) { ?>
+<style id="swuM3Css">
+/* ═══════════ GAMEBOARD REDESIGN — STAGE 3: the multi-seat PHONE board (Twin Suns 3P/4P, Team Suns 2v2) ═══════════════════════
+   Scoped to #swuMobileRoot.swu-m3 (which also carries .swu-m2: the HUD, the log/chat sheet, YOUR mat and band are Stage 2's, unchanged).
+   What is new: the HOME view's opponent tiles are the redesigned compact bands, in the flow under the HUD (not the old fixed overlay band);
+   Plan / Blast are CONTEXTUAL with their slot reserved; 2v2 wears a team rim.
+   Specificity: every rule is #swuMobileRoot.swu-m3 (id + 2 classes) so it outranks the legacy `body.swu-home #swuHomeStrips` (1,1,1) rules. */
+#swuMobileRoot.swu-m3 > #swuHomeStrips {
+    order: -1; position: static; z-index: auto; flex: none; max-height: none; overflow: visible;
+    gap: 8px; padding: 8px 6px 4px; box-sizing: border-box; margin: 0;
+}
+body.swu-home #swuMobileRoot.swu-m3 { padding-top: 0; }
+#swuMobileRoot.swu-m3 .swu-seat-row {
+    min-height: 0; gap: 8px; padding: 10px 10px 9px; border-radius: 18px; position: relative; overflow: hidden;
+    background: linear-gradient(180deg, rgba(14,20,29,0.92), rgba(8,12,18,0.92));
+    border: 1px solid rgba(196,208,220,0.16); box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+}
+/* TURN CUE on the Home rows (owner 2026-12-19): the glowing triangle, in the seat's base aspect colour, on the row's LEFT edge at its middle, pointing right into the row (the base sits at
+   the row's left). Out of flow, so the rows' heights are unchanged. The glow is the wrapper's drop-shadow; the shape is the ::before (a clip-path on the same element would clip its own glow).
+   Turned on by swuTwHighlightActiveSeat() (GameLayoutShared.php) from TurnPlayerData: one row at most. */
+#swuMobileRoot.swu-m3 .swu-sr-ptr { position: absolute; left: 1px; right: auto; top: 50%; bottom: auto; width: 9px; height: 28px; margin: -14px 0 0 0; display: none; pointer-events: none; z-index: 3; --ptr-c: #c9ced6;
+    background: none; clip-path: none; filter: drop-shadow(0 0 4px var(--ptr-c)) drop-shadow(0 0 9px var(--ptr-c)); }   /* resets the matchup board's .swu-turn-ptr geometry (left:50%, -20px margin, gradient + clip) that this element also matches */
+#swuMobileRoot.swu-m3 .swu-sr-ptr.is-on { display: block; }
+#swuMobileRoot.swu-m3 .swu-sr-ptr::before { content: ""; position: absolute; inset: 0; clip-path: polygon(0 0, 100% 50%, 0 100%);
+    background: linear-gradient(90deg, color-mix(in oklab, var(--ptr-c) 55%, white), var(--ptr-c)); }
+/* The screen-edge spikes are gone on the Home view (the row cue, or your own board's pointer, says whose turn it is); the matchup view keeps them: a seat that is NOT the matchup's opponent
+   has no pointer there, so the spikes (with the 'Waiting for…' pill) are its only graphic cue. */
+html:has(#swuMobileRoot.swu-m3) body.swu-home #turn-miasma-overlay .turn-edge-glyph { display: none !important; }
+#swuMobileRoot.swu-m3 .swu-seat-row.is-mate { box-shadow: inset 0 0 0 2px #5aa9e6; }
+#swuMobileRoot.swu-m3 .swu-seat-row.is-foe  { box-shadow: inset 0 0 0 2px #d9737a; }
+#swuMobileRoot.swu-m3 .swu-sr-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; }
+#swuMobileRoot.swu-m3 .swu-sr-head .swu-sr-zoom { margin-left: auto; width: 28px; height: 28px; }
+#swuMobileRoot.swu-m3 .swu-sr-arenas { margin-left: auto; }
+#swuMobileRoot.swu-m3 .swu-sr-seat { font: 800 15px/1 var(--swu-font-ui); letter-spacing: 0; color: #eef2f6; min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#swuMobileRoot.swu-m3 .swu-sr-init {
+    flex: none; font: 700 9px/1 var(--swu-font-label); letter-spacing: 0.185em; text-transform: uppercase; color: #f2d98f;
+    padding: 4px 7px; border: 1px solid rgba(242,217,143,0.55); border-radius: 3px; background: rgba(242,217,143,0.08);
+    clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+#swuMobileRoot.swu-m3 .swu-sr-stat { background: none; border: 0; padding: 0 2px; }
+#swuMobileRoot.swu-m3 .swu-sr-lbl { font: 700 9px/1 var(--swu-font-label); letter-spacing: 0.16em; opacity: .62; }
+/* line B: hand │ piles │ meters — ONE line */
+#swuMobileRoot.swu-m3 .swu-sr-band { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+#swuMobileRoot.swu-m3 .swu-sr-hand { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; overflow: hidden; position: relative; }
+#swuMobileRoot.swu-m3 .swu-sr-fan { display: inline-flex; flex: none; }
+#swuMobileRoot.swu-m3 .swu-sr-fan img { width: 20px; height: 28px; object-fit: cover; border-radius: 3px; margin-left: -10px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); }
+#swuMobileRoot.swu-m3 .swu-sr-fan img:first-child { margin-left: 0; }
+#swuMobileRoot.swu-m3 .swu-sr-hl { font: 700 9px/1 var(--swu-font-label); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(198,208,220,0.62); white-space: nowrap; }
+#swuMobileRoot.swu-m3 .swu-sr-hl b { font-size: 13px; letter-spacing: 0; color: #eef2f6; }
+#swuMobileRoot.swu-m3 .swu-sr-hand.is-one { flex: none; width: 36px; height: 36px; border-radius: 6px; }
+#swuMobileRoot.swu-m3 .swu-sr-hand.is-one img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; display: block; }
+#swuMobileRoot.swu-m3 .swu-sr-hand.is-empty { flex: none; width: 36px; height: 36px; border-radius: 6px; border: 1px dashed rgba(196,208,220,0.30); background: rgba(6,9,13,0.35); box-sizing: border-box; }
+#swuMobileRoot.swu-m3 .swu-sr-hn, #swuMobileRoot.swu-m3 .swu-sr-pn {
+    position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); min-width: 20px; box-sizing: border-box; padding: 0 4px; text-align: center;
+    font: 700 11px/1.3 var(--swu-font-ui); color: #eef2f6; background: rgba(6,9,13,0.9); box-shadow: inset 0 0 0 1px rgba(196,208,220,0.30);
+    clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px); z-index: 3;
+}
+/* the piles: Purge ‖ Discard · Deck, unlabelled, the count ON the card */
+#swuMobileRoot.swu-m3 { --m3-pile: 34px; }
+#swuMobileRoot.swu-m3 .swu-sr-piles { display: flex; gap: var(--m2-pile-gap, 10px); flex: none; }
+#swuMobileRoot.swu-m3 .swu-sr-pile { position: relative; display: block; width: var(--m3-pile); height: var(--m3-pile); border-radius: 6px; cursor: default; }
+#swuMobileRoot.swu-m3 .swu-sr-pile.swu-mb-stat-btn { cursor: pointer; padding: 0; background: none; border: 0; }
+#swuMobileRoot.swu-m3 .swu-sr-pile img { width: var(--m3-pile); height: var(--m3-pile); object-fit: cover; border-radius: 6px; display: block; }
+#swuMobileRoot.swu-m3 .swu-sr-pile.is-empty { border: 1px dashed rgba(196,208,220,0.30); background: rgba(6,9,13,0.35); box-sizing: border-box; }
+/* Purge: out of play — a solid white line after it, a subtle glow, the card dimmed behind the Hidden-status mist */
+#swuMobileRoot.swu-m3 .swu-sr-pile--purge { box-shadow: 0 0 8px 1px rgba(220,235,255,0.30), 0 0 20px 4px rgba(170,205,255,0.16); }
+#swuMobileRoot.swu-m3 .swu-sr-pile--purge.is-empty { box-shadow: 0 0 6px 1px rgba(255,255,255,0.14), inset 0 0 8px rgba(255,255,255,0.06); }
+#swuMobileRoot.swu-m3 .swu-sr-pile--purge img { filter: brightness(0.55) saturate(0.7); }
+#swuMobileRoot.swu-m3 .swu-sr-pile--purge:not(.is-empty)::before {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 6px;
+    background: url('./Assets/Overlays/smoke-overlay.webp') center / cover no-repeat; filter: brightness(1.2);
+}
+#swuMobileRoot.swu-m3 .swu-sr-pile--purge::after {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; right: calc(var(--m2-pile-gap, 10px) / -2 - 1px); z-index: 4;
+}
+#swuMobileRoot.swu-m3 .swu-sr-meters { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+#swuMobileRoot.swu-m3 .swu-sr-meters .swu-band-pipsn { letter-spacing: 0.08em; }
+@media (max-width: 380px) { #swuMobileRoot.swu-m3 { --m3-pile: 30px; } #swuMobileRoot.swu-m3 .swu-sr-band { gap: 6px; } #swuMobileRoot.swu-m3 .swu-sr-hl { display: none; } }
+#swuMobileRoot.swu-m3 .swu-seat-row.is-defeated { filter: grayscale(1); }
+/* Plan / Blast are CONTEXTUAL (hidden unless available) but their slot is RESERVED, so the band never shifts when they appear. The cluster
+   is a 2-column GRID with fixed cells — [Initiative][Pass] over [Blast][Plan] — so a hidden Pass (it hides while a counter is on offer) cannot pull
+   Blast up into its cell. Four buttons do not fit one line beside the piles at 360-430px. */
+#swuMobileRoot.swu-m3 #swuPassControl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 6px; align-content: center; align-items: stretch; }
+#swuMobileRoot.swu-m3 #swuPassControl > :not([hidden]) { flex: none; width: auto; max-width: none; }
+#swuMobileRoot.swu-m3 #swuPassControl > #swuMobileTakeInit { grid-area: 1 / 1; }
+#swuMobileRoot.swu-m3 #swuPassControl > #swuPassBtn { grid-area: 1 / 2; }
+#swuMobileRoot.swu-m3 #swuPassControl > #swuBlastBtn { grid-area: 2 / 1; }
+#swuMobileRoot.swu-m3 #swuPassControl > #swuPlanBtn { grid-area: 2 / 2; }
+#swuMobileRoot.swu-m3 #swuPassControl > #swuFourthBtn { grid-area: 3 / 1 / 3 / 3; }
+#swuMobileRoot.swu-m3 #swuPassControl > #swuBlastBtn[hidden], #swuMobileRoot.swu-m3 #swuPassControl > #swuPlanBtn[hidden] { display: inline-flex !important; visibility: hidden; pointer-events: none; }
+#swuMobileRoot.swu-m3 #swuPassControl > #swuBlastBtn, #swuMobileRoot.swu-m3 #swuPassControl > #swuPlanBtn { padding-top: 5px; padding-bottom: 5px; font-size: 9px; }
+
+/* multi-seat 2×2 grid: fixed 72px columns, right-aligned; every row 34px (the reserved Blast / Plan cells keep their height while hidden) */
+#swuMobileRoot.swu-m3 #swuPassControl { grid-template-columns: repeat(2, 72px); grid-auto-rows: 34px; justify-content: end; }
+#swuMobileRoot.swu-m3 #swuPassControl > :not([hidden]) { max-width: none; }
+#swuMobileRoot.swu-m3 #swuPassControl .swu-init-pass-btn, #swuMobileRoot.swu-m3 #swuPassControl .swu-m-takeinit-btn { height: 34px; }
+#swuMobileRoot.swu-m3 #swuPassControl > #swuBlastBtn, #swuMobileRoot.swu-m3 #swuPassControl > #swuPlanBtn { padding: 0 3px; font-size: 10px; }
+@media (max-width: 380px) {
+    #swuMobileRoot.swu-m3 #swuPassControl > #swuBlastBtn, #swuMobileRoot.swu-m3 #swuPassControl > #swuPlanBtn { font-size: 9px; }
+}
+/* The House Rules list drops DOWN from its chip: the legacy phone rule opens it upward, from a round row that used to sit low on the page, and the HUD is now the
+   top strip, so an upward list was clipped off the top of the screen. */
+#swuMobileRoot.swu-m3 .swu-hr-wrap .swu-hr-pop { top: calc(100% + 6px); bottom: auto; left: 0; right: auto; }
+/* The matchup view's "Go back": in the flow under the HUD (the legacy fixed button sat behind the sticky HUD), in the homepage's steel-and-gold button style. */
+#swuMobileRoot.swu-m3 > #swuGoBack { order: -1; position: static; align-self: flex-start; margin: 8px 12px 0; padding: 7px 14px; border-radius: 3px; z-index: auto;
+    font: 700 11px/1 var(--swu-font-label); letter-spacing: 0.16em; text-transform: uppercase; color: #f2d98f; background: rgba(22,30,42,0.92); border: 1px solid rgba(242,217,143,0.45);
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+/* The carousel arrows (4-seat matchup): slimmer, hugging the edges, so they cover less of the mats. */
+#swuMobileRoot.swu-m3 .swu-pair-arrow { width: 30px; height: 52px; font-size: 20px; border-radius: 8px; opacity: 0.8; }
+#swuMobileRoot.swu-m3 #swuPairPrev { left: 4px; } #swuMobileRoot.swu-m3 #swuPairNext { right: 4px; }
+/* 2v2: the team rim on YOUR mat and on the opposing mat (the Home rows wear theirs above) */
+#swuMobileRoot.swu-m3.swu-team #swuMatMine { box-shadow: inset 0 0 0 2px #5aa9e6; }
+#swuMobileRoot.swu-m3.swu-team #swuMatTheirs { box-shadow: inset 0 0 0 2px #d9737a; }
+#swuMobileRoot.swu-m3.swu-team.is-teammate-view #swuMatTheirs { box-shadow: inset 0 0 0 2px #5aa9e6; }
+</style>
+<?php } ?>
+<?php if ($swuTblOn) { ?>
+<style id="swuT2Css">
+/* ═══════════ GAMEBOARD REDESIGN — STAGE 3 DESKTOP: the multiplayer TABLE's seat bands (Twin Suns 3P/4P, Team Suns / Always Two 2v2) ═══════════
+   Scoped to #swuMobileRoot.swu-t2 (the table; set only when SWUTableLayoutKind() !== ''). The grid/rows are the table's own (GameLayoutShared.php,
+   window.SWUTableLayout); this restyles what sits IN the bands to the redesign rulings: piles Purge ‖ Discard · Deck UNLABELLED with the count ON the card,
+   a white line after Purge, the Purge glow + dimmed card under the Hidden-status mist, a flat Deck (no stack), Plan / Blast contextual in a RESERVED slot. */
+#swuMobileRoot.swu-t2 { --t2-pile: 40px; --t2-pile-gap: 10px; }
+#swuMobileRoot.swu-t2 .swu-m-pile-label, #swuMobileRoot.swu-t2 .swu-init-placeholder { display: none; }
+/* ── An opponent's HAND in the right column's bars: ONE card back (their cosmetic back, filled by swuTableRefreshBars) with its count ON it, the size of the piles
+   beside it (owner gap 3, mock `.rhand--one`). Empty = the same dashed well + a 0 as an empty pile, so the slot never shifts. `.swu-tbar` = the right column's bars; `.swu-m-band` = the left-top opponent's band (owner 2026-12-19: an empty hand keeps its slot there too: dashed well + 0). */
+#swuMobileRoot.swu-t2 .swu-tbar .swu-m-hand-pile,
+#swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-pile { position: relative; display: block; width: var(--t2-pile); height: var(--t2-pile); }
+#swuMobileRoot.swu-t2 .swu-tbar .swu-m-hand-pile-slot,
+#swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-pile-slot {
+    width: var(--t2-pile); height: var(--t2-pile); min-width: 0; min-height: 0; max-height: none; overflow: visible; display: block; position: relative; box-sizing: border-box; border-radius: 7px;
+}
+#swuMobileRoot.swu-t2 .swu-tbar .swu-m-hand-pile-slot img,
+#swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-pile-slot img { display: block; width: var(--t2-pile) !important; height: var(--t2-pile) !important; object-fit: cover; border-radius: 7px; }
+#swuMobileRoot.swu-t2 .swu-tbar .swu-m-hand-pile-slot:has(img[hidden]),
+#swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-pile-slot:has(img[hidden]) { border: 1px dashed rgba(196,208,220,0.30); background: rgba(6,9,13,0.35); }
+#swuMobileRoot.swu-t2 .swu-tbar .swu-m-hand-count,
+#swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-count {
+    position: absolute; left: 50%; right: auto; top: auto; bottom: 4px; transform: translateX(-50%); display: block; height: auto; min-width: 22px; padding: 0 5px; box-sizing: border-box;
+    text-align: center; border: 0; border-radius: 0; font: 700 11px/1.3 var(--swu-font-ui); color: #eef2f6; letter-spacing: 0; text-shadow: none; background: rgba(6,9,13,0.9);
+    box-shadow: inset 0 0 0 1px rgba(196,208,220,0.30); clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+/* ── Piles: Purge ‖ Discard · Deck, UNLABELLED, the count badge ON the card 4–8px off its bottom ─────────────────── */
+#swuMobileRoot.swu-t2 .swu-t2-piles { display: flex; margin: 0; flex-direction: row-reverse; align-items: stretch; gap: var(--t2-pile-gap); flex: none; }
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile { position: relative; display: block; width: var(--t2-pile); height: var(--t2-pile); }
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile > div:not(.swu-m-pile-label) {
+    width: var(--t2-pile); height: var(--t2-pile); min-width: 0; min-height: 0; max-height: none; overflow: visible; display: block; position: relative;
+    border-radius: 7px;
+}
+#swuMobileRoot.swu-t2 .swu-t2-piles .swu-m-pile img:not(.counter-image-icon) { width: var(--t2-pile) !important; height: var(--t2-pile) !important; border-radius: 7px; }
+#swuMobileRoot.swu-t2 .swu-t2-piles .swu-m-pile > div:not(.swu-m-pile-label):not(:has(img)) { border: 1px dashed rgba(196,208,220,0.30); background: rgba(6,9,13,0.35); box-sizing: border-box; }
+/* No card stack on the Deck: the Core renderer adds offset layer spans + padding; the pile is JUST its card. */
+#swuMobileRoot.swu-t2 .swu-t2-piles .tcg-single-zone-stack { padding: 0 !important; }
+#swuMobileRoot.swu-t2 .swu-t2-piles .tcg-single-zone-stack > span[aria-hidden="true"] { display: none !important; }
+#swuMobileRoot.swu-t2 .swu-t2-piles #myDeckWrapper, #swuMobileRoot.swu-t2 .swu-t2-piles #theirDeckWrapper,
+#swuMobileRoot.swu-t2 .swu-t2-piles [id$="Wrapper"] { overflow: visible !important; }
+/* Count badge (the engine's zone bubble via the renderer's --zone-count-* hooks; the deck's own .swu-pile-count; a CSS "0" when empty) */
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile {
+    --zone-count-top: auto; --zone-count-bottom: 4px; --zone-count-left: 50%; --zone-count-right: auto;
+    --zone-count-margin-right: 0px; --zone-count-transform: translateX(-50%);
+    --zone-count-size: auto; --zone-count-radius: 0px; --zone-count-border-width: 0px;
+    --zone-count-surface: rgba(6,9,13,0.9); --zone-count-shadow: inset 0 0 0 1px rgba(196,208,220,0.30);
+    --zone-count-font-family: var(--swu-font-ui); --zone-count-font-size: 11px; --zone-count-font-weight: 700;
+    --zone-count-line-height: 1.3; --zone-count-text: #eef2f6; --zone-count-text-shadow: none;
+}
+#swuMobileRoot.swu-t2 .swu-t2-piles .counter-bubble, #swuMobileRoot.swu-t2 .swu-t2-piles .swu-pile-count,
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile:nth-child(n+2):not(:has(img))::before {
+    zoom: 1; box-sizing: border-box; min-width: 22px; padding: 0 5px; text-align: center; border-radius: 0; border: 0;
+    font: 700 11px/1.3 var(--swu-font-ui); color: #eef2f6; letter-spacing: 0; background: rgba(6,9,13,0.9);
+    box-shadow: inset 0 0 0 1px rgba(196,208,220,0.30);
+    clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+#swuMobileRoot.swu-t2 .swu-t2-piles .counter-bubble { position: absolute !important; left: 50% !important; right: auto !important; top: auto !important; bottom: 4px !important;
+    transform: translateX(-50%) !important; margin: 0 !important; }
+#swuMobileRoot.swu-t2 .swu-t2-piles .swu-pile-count { left: 50%; bottom: 4px; transform: translateX(-50%); }
+#swuMobileRoot.swu-t2 .swu-t2-piles .swu-pile-count[hidden] { display: block; }     /* an empty deck still says 0 */
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile:nth-child(n+2):not(:has(img))::before { content: "0"; position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 2; }
+/* Exile / Purge (3rd in DOM): a subtle cool-white glow; the card DIMMED behind the Hidden-status mist; a solid WHITE line after it (out of play). */
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile:nth-child(3) { border-radius: 7px; box-shadow: 0 0 8px 1px rgba(220,235,255,0.30), 0 0 20px 4px rgba(170,205,255,0.16); }
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile:nth-child(3):not(:has(img)) { box-shadow: 0 0 6px 1px rgba(255,255,255,0.14), inset 0 0 8px rgba(255,255,255,0.06); }
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile:nth-child(3) img:not(.counter-image-icon) { filter: brightness(0.55) saturate(0.7); }
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile:nth-child(3):has(img)::before {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 7px;
+    background: url('./Assets/Overlays/smoke-overlay.webp') center / cover no-repeat; filter: brightness(1.2);
+}
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile:nth-child(3) .counter-bubble, #swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile:nth-child(3) .swu-pile-count { z-index: 3; }
+#swuMobileRoot.swu-t2 .swu-t2-piles > .swu-m-pile:nth-child(3)::after {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; right: calc(var(--t2-pile-gap) / -2 - 1px); z-index: 31;
+}
+
+/* The Core renderer wraps a pile card in span(margin 1) > a(margin 1, inline-block) > img(border 1, inline): left alone the card sits 2px inside
+   its slot, 4px bigger than it, and the inline img leaves a descender gap under it (which pushed the count badge to the slot's very bottom).
+   The pile's card must BE the pile box, so the badge's 4px is measured from the card. */
+#swuMobileRoot.swu-t2 .swu-t2-piles [data-mzid], #swuMobileRoot.swu-t2 .swu-t2-piles [data-mzid] > a { margin: 0 !important; display: block; }
+#swuMobileRoot.swu-t2 .swu-t2-piles .swu-m-pile img:not(.counter-image-icon) { display: block; box-sizing: border-box; }
+#swuMobileRoot.swu-t2 .swu-t2-piles span[id$="Discard"], #swuMobileRoot.swu-t2 .swu-t2-piles span[id$="Purged"] { display: block !important; }
+
+/* ── HUD: a slim top BAR across the table (the redesign's multiplayer HUD), the log/chat in the #swuTray panel (no column). ─────────────────────── */
+#swuMobileRoot.swu-t2 { --t2-hud-h: 44px; }
+html #swuMobileRoot.swu-t2 > #swuSidebar {
+    position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important; height: var(--t2-hud-h) !important;
+    z-index: 60; margin: 0 !important; padding: 0 12px !important; box-sizing: border-box; overflow: visible !important; display: flex !important; flex-direction: row !important; align-items: center;
+    background: linear-gradient(180deg, rgba(16,21,29,0.98), rgba(8,12,18,0.96)) !important; border: 0 !important; border-bottom: 1px solid rgba(196,208,220,0.20) !important; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+}
+html #swuMobileRoot.swu-t2 > #swuSidebar #swuSidebarHeader { flex: 1 1 auto; flex-wrap: nowrap !important; width: 100% !important; gap: 12px; padding: 0; }
+html.swu-table-wide #swuMobileRoot.swu-t2.swu-table { top: var(--t2-hud-h) !important; }
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2.swu-table { padding-top: var(--t2-hud-h); box-sizing: border-box; }
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2.swu-table > .swu-tcol { height: calc(100vh - var(--t2-hud-h)); height: calc(100dvh - var(--t2-hud-h)); }
+#swuMobileRoot.swu-t2 .swu-header-right { display: flex; align-items: center; gap: 6px; }
+#swuMobileRoot.swu-t2 .swu-gear-btn { font-size: 30px; line-height: 1; padding: 0 2px; }
+#swuMobileRoot.swu-t2 #swuChatBtn {
+    display: inline-flex; align-items: center; justify-content: center; position: relative;
+    width: 36px; height: 32px; padding: 0; cursor: pointer; margin: 0;
+    color: var(--swu-log-default, #cfd6df);
+    background: linear-gradient(180deg, rgba(60,70,84,0.85), rgba(34,41,51,0.92));
+    border: 1px solid rgba(196,208,220,0.25); border-radius: 4px;
+}
+#swuMobileRoot.swu-t2 #swuChatBtn[aria-expanded="true"] { color: #f2d98f; border-color: rgba(200,151,30,0.7); }
+#swuMobileRoot.swu-t2 #swuChatBtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+/* Unread badge: STEEL (not gold/red), and it counts CHAT only — log lines never bump it. */
+#swuMobileRoot.swu-t2 #swuChatBadge {
+    position: absolute; top: -7px; right: -7px; min-width: 17px; height: 17px; padding: 0 4px;
+    box-sizing: border-box; border-radius: 9px; font: 700 10px/17px var(--swu-font-label);
+    text-align: center; color: #0b0f14; background: #aebccd; box-shadow: 0 0 0 2px rgba(11,15,20,0.9);
+}
+#swuMobileRoot.swu-t2 #swuChatBadge[hidden] { display: none; }
+
+/* ── The log & chat SHEET ──────────────────────────────────────────────────────────────────────────────────────── */
+#swuMobileRoot.swu-t2 #swuTray {
+    position: fixed; z-index: 9000; left: 8px; right: 8px; top: calc(var(--swu-m-hud-h, 48px) + 6px); bottom: 8px;   /* above every card badge */
+    display: none; flex-direction: column; min-height: 0; overflow: hidden;
+    background: linear-gradient(165deg, rgb(26,32,41), rgb(8,12,18));
+    border: 1px solid rgba(196,208,220,0.25); border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+    animation: swuT2TrayIn 180ms ease-out;
+}
+#swuMobileRoot.swu-t2 #swuTray.is-open { display: flex; }
+/* The turn-edge glow is a body-level overlay (z 4999) that would draw OVER the sheet: hide it while the sheet is open. */
+html.swu-m-sheet #turn-miasma-overlay { visibility: hidden !important; }
+@keyframes swuT2TrayIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #swuMobileRoot.swu-t2 #swuTray { animation: none; } }
+#swuMobileRoot.swu-t2 #swuTray > * { flex: none; }
+#swuMobileRoot.swu-t2 #swuTrayHead { display: flex; align-items: center; gap: 6px; padding: 10px 12px 8px; border-bottom: 1px solid rgba(196,208,220,0.18); }
+#swuMobileRoot.swu-t2 .swu-tray-title { margin-right: auto; font: 700 13px/1 var(--swu-font-label); letter-spacing: 0.14em; text-transform: uppercase; color: #dde4ec; }
+#swuMobileRoot.swu-t2 .swu-tray-btn, #swuMobileRoot.swu-t2 .swu-tray-tab {
+    font: 700 10px/1 var(--swu-font-label); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
+    padding: 7px 10px; color: #b9c4d1; border-radius: 4px; margin: 0;
+    background: linear-gradient(180deg, rgba(60,70,84,0.7), rgba(34,41,51,0.85)); border: 1px solid rgba(196,208,220,0.25);
+}
+#swuMobileRoot.swu-t2 .swu-tray-tab[aria-selected="true"] { color: #f2d98f; border-color: rgba(200,151,30,0.75); background: linear-gradient(180deg, rgba(86,74,40,0.55), rgba(44,40,28,0.8)); }
+#swuMobileRoot.swu-t2 #swuTrayTabs { display: flex; gap: 6px; padding: 8px 12px 4px; }
+#swuMobileRoot.swu-t2 #swuTray #swuLastPlayedSection { display: block; margin: 6px 12px 0; padding: 7px 10px; border: 1px solid rgba(196,208,220,0.16); border-radius: 6px; background: rgba(255,255,255,0.03); }
+#swuMobileRoot.swu-t2 #swuTray .swu-sidebar-section-label { font: 700 9px/1 var(--swu-font-label); letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255,255,255,0.45); }
+#swuMobileRoot.swu-t2 #swuTray #swuLogLabel { margin: 10px 12px 4px; }
+#swuMobileRoot.swu-t2 #swuTray #swuLogPanel { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; padding: 0 12px; font-size: 13px; }
+/* margin, not padding: the composer must span the chat COLUMN exactly (swusim-chat-sidebar-fit-xbrowser.mjs), so the column IS the inset box */
+#swuMobileRoot.swu-t2 #swuTray #swuChatMount { margin: 0 12px 10px; padding: 8px 0 0; border-top: 1px solid rgba(196,208,220,0.18); }
+#swuMobileRoot.swu-t2 #swuLogPanel[data-filter="chat"] > .swu-log-entry:not(.swu-log-CHAT) { display: none; }
+#swuMobileRoot.swu-t2 #swuLogPanel[data-filter="log"]  > .swu-log-CHAT { display: none; }
+
+
+/* The tray is a RIGHT-hand panel under the HUD bar (the phone's was a full sheet). */
+#swuMobileRoot.swu-t2 #swuTray {
+    position: fixed; z-index: 9000; left: auto; right: 12px; top: calc(var(--t2-hud-h) + 8px); bottom: 12px; width: min(380px, calc(100vw - 24px));
+    display: none; flex-direction: column; min-height: 0; overflow: hidden;
+    background: linear-gradient(165deg, rgb(26,32,41), rgb(8,12,18));
+    border: 1px solid rgba(196,208,220,0.25); border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+    animation: swuT2TrayIn 180ms ease-out;
+}
+#swuMobileRoot.swu-t2 #swuTray.is-open { display: flex; }
+html.swu-t2-tray #turn-miasma-overlay { visibility: hidden !important; }
+/* Opponents' hands in the table are ONE card back + a count (the face-down backs repeated six times told you nothing but the number). Your teammate's hand stays face up. */
+#swuMobileRoot.swu-t2 .swu-tbl-hand:not(.is-mate) [id$="Hand"] { position: relative; justify-content: center !important; }
+#swuMobileRoot.swu-t2 .swu-tbl-hand:not(.is-mate) [id$="Hand"] > span:not(:first-child) { display: none !important; }
+#swuMobileRoot.swu-t2 .swu-tbl-hand:not(.is-mate) [id$="Hand"][data-n]::after {
+    content: attr(data-n); position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 3; min-width: 28px; box-sizing: border-box; padding: 1px 6px; text-align: center;
+    font: 700 12px/1.35 var(--swu-font-ui); color: #eef2f6; background: rgba(6,9,13,0.9); box-shadow: inset 0 0 0 1px rgba(196,208,220,0.30);
+    clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+/* ── PLAYMATS = WHOLE QUADRANTS (gameboard redesign, owner 2026-12-18: "as close to the mock as possible") ──────────────────────────────────────────────
+   Each seat's quadrant — its band, its arenas, its leader/base line (and, for a bottom seat, its hand + footer band when they sit in the column) — lies
+   inside ONE rounded mat (the mock's .mat, 24px). The rows are laid out by the table's static row grid (GameLayoutShared.php) and the 3-player table
+   even makes the columns display:contents, so a per-seat WRAPPER would break every `.swu-tcol > [data-trow]` rule. Instead the mats are drawn BEHIND the
+   rows by the script at the foot of this file: one <div class="swu-tblmat"> per seat, sized to the union of that seat's rows. No border, no glow, no hairline
+   (owner): the mat is a faint panel fill, or the seat's playmat art when it has one (painted here, no longer on the arena row). 2v2 team rims stay (on the mat).
+   Wide AND narrow (owner 2026-12-19): below 900px the columns stack and the page scrolls; the mats scroll with it (drawn in the root's content coordinates). */
+html.swu-table-wide #swuMobileRoot.swu-t2,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 { isolation: isolate; }
+.swu-tblmat { display: none; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-tblmat,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-tblmat {
+    display: block; position: absolute; z-index: -1; box-sizing: border-box; pointer-events: none; border-radius: 24px;
+    background-color: rgba(10,14,20,0.42); background-size: cover; background-position: center top; background-repeat: no-repeat;
+}
+/* Team rims (2v2): you and your teammate wear blue, the other pair rose — on the mat of every seat. */
+#swuMobileRoot.swu-t2.swu-team .swu-tblmat.is-mine   { box-shadow: inset 0 0 0 2px #5aa9e6; }
+#swuMobileRoot.swu-t2.swu-team .swu-tblmat.is-theirs { box-shadow: inset 0 0 0 2px #d9737a; }
+/* The rows sit 6px in from the column edge (so two columns' mats are 12px apart), the arenas keep 14px of padding so the units clear the curve, and the
+   rows' own tints / centre-line underline are OFF — the mat is the only surface. (1,4,1)+ and !important beat the injected row rules in GameLayoutShared.php. */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-tcol > .swu-m-arena-row,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-tcol > .swu-m-arena-row { border-radius: 0; margin: 0 6px; padding: 12px 14px; box-shadow: none !important; background-image: none !important; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-tcol > [data-trow="band"] { height: 52px !important; margin: 4px 6px 0 !important; border-radius: 24px 24px 0 0; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-tcol > .swu-m-footer-stack { height: 58px !important; margin: 0 6px 4px !important; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-tcol > .swu-m-footer-stack .swu-m-band,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-tcol > .swu-m-footer-stack .swu-m-band { border-radius: 0 0 24px 24px; }
+/* the right column's bars are `width:100%` in the shared rules, which with a 6px side margin would overflow the column by 12px */
+html.swu-table-wide #swuMobileRoot.swu-t2 #swuTableRight .swu-tbar,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 #swuTableRight .swu-tbar { width: auto; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-tcol > [data-trow="hand"],
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-tcol > [data-trow="hand"] { margin-left: 6px !important; margin-right: 6px !important; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-tcol .swu-m-center,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-tcol .swu-m-center { background: none !important; box-shadow: none !important; }
+/* The seam between the two seats of a column: the leader/base line is two 97px lines; a 24px gap between them is where the two mats part AND where the turn pointer (13px + glow) lives (owner 2026-12-18: boards move away from the centre line to make room for it). */
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) .swu-tcol > .swu-m-centers-row { height: 218px; row-gap: 24px; }
+/* The 3-player table is one grid: its leader/base lines are rows 3 and 4 — row 4 grows by the gap and its items keep their 97px (a 24px top margin). */
+html.swu-table-wide #swuMobileRoot.swu-t2.swu-table3 { grid-template-rows: 56px minmax(0,1fr) 97px 121px minmax(0,1fr) calc(var(--swu-cardsize, 80px) + 24px) 62px !important; }
+html.swu-table-wide #swuMobileRoot.swu-t2.swu-table3 #myLeader-0, html.swu-table-wide #swuMobileRoot.swu-t2.swu-table3 #myLeader-1,
+html.swu-table-wide #swuMobileRoot.swu-t2.swu-table3 #swuTableLeft .swu-m-center:nth-child(2) { margin-top: 24px; }
+/* Your two leaders in the 3P grid were 50% of the wrapper's rule (`#myLeaderWrapper:has(#myLeader-1) [data-mzid] { width: 50% !important }`, GameLayoutShared.php) — but the wrapper is display:contents here,
+   so 50% resolved against the 425px grid cell: a 213px span around a 90px card. The has-action glow (a box-shadow on the span) outlined the whole empty span and read as a black rectangle beside the
+   card. The span is now exactly the card (the 4P table's leaders are 90px). Leader 0 was right-aligned in its cell with the card at the span's left, so it is start-aligned at the cell's centre
+   instead (same x); leader 1 is start-aligned already. */
+html.swu-table-wide #swuMobileRoot.swu-t2.swu-table3 #myLeader-0, html.swu-table-wide #swuMobileRoot.swu-t2.swu-table3 #myLeader-1,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2.swu-table3 #myLeader-0, html:not(.swu-table-wide) #swuMobileRoot.swu-t2.swu-table3 #myLeader-1 { width: calc(var(--swu-cardsize, 80px) + 10px) !important; flex: none !important; }
+html.swu-table-wide #swuMobileRoot.swu-t2.swu-table3 #myLeader-0 { justify-self: start; margin-left: calc(50% - 1px) !important; }   /* !important: the renderer writes an inline margin:1px */
+/* ── TURN POINTER on the table (gameboard redesign, owner 2026-12-18): the 2P glowing triangle, one per seat's base, in the base's aspect colour (--ptr-c, set by
+   tblSeatState from the base's health bar). On the CENTRE-LINE side of the base, pointing at it: a TOP seat's base is in the upper line of its column, so its pointer hangs
+   BELOW the card pointing up; a BOTTOM seat's hangs ABOVE the card pointing down. The seam between the two lines is 24px (see the mats block): the 13px pointer sits centred in it (5px clear on the card side, 6px on the far side).
+   Out of flow, pointer-events none, above the cards, below tooltips. Replaces the gold per-seat band outline and the screen-edge spikes. ⚠ GameLayout.php's .swu-turn-ptr rules
+   are desktop-2P only (that file is not loaded here) — these are the table's own. */
+#swuMobileRoot.swu-t2 .swu-turn-ptr {
+    position: absolute; left: 50%; width: 46px; height: 13px; margin-left: -23px; display: none; pointer-events: none; z-index: 5; --ptr-c: #c9ced6;
+    background: linear-gradient(180deg, color-mix(in oklab, var(--ptr-c) 55%, white), var(--ptr-c));
+    filter: drop-shadow(0 0 5px var(--ptr-c)) drop-shadow(0 0 12px var(--ptr-c));
+}
+#swuMobileRoot.swu-t2 .swu-turn-ptr.is-on { display: block; }
+#swuMobileRoot.swu-t2 .swu-turn-ptr-bot { top: -18px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+#swuMobileRoot.swu-t2 .swu-turn-ptr-top { bottom: -18px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+/* the table's screen-edge spikes (the old turn cue) are gone; the 'waiting' pill lives in the same overlay and stays */
+html:has(#swuMobileRoot.swu-t2) #turn-miasma-overlay .turn-edge-glyph { display: none !important; }
+/* An EMPTY Deck in the right column's bars says 0 like the other piles (the engine's seat-slot renderer emits no count for an empty deck). */
+#swuMobileRoot.swu-t2 #swuTableRight .swu-t2-piles > .swu-m-pile:nth-child(1):not(:has(img)):not(:has(.swu-pile-count))::before {
+    content: "0"; position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 2; zoom: 1; box-sizing: border-box; min-width: 22px; padding: 0 5px; text-align: center;
+    font: 700 11px/1.3 var(--swu-font-ui); color: #eef2f6; background: rgba(6,9,13,0.9); box-shadow: inset 0 0 0 1px rgba(196,208,220,0.30);
+    clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+/* Plan / Blast are CONTEXTUAL (hidden unless available) but their slot is RESERVED: hidden, they keep their box (invisible, inert) so the band never shifts. */
+/* The cluster is ALWAYS the one-row layout the legacy `:has(.swu-take-counter:not([hidden]))` rule switches to when a counter is on offer: left to that rule,
+   the cluster flipped between a column (Take over Pass) and a row every time Plan / Blast came and went, and the whole thing jumped. */
+#swuMobileRoot.swu-t2 #swuPassControl { flex: 0 1 auto; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+#swuMobileRoot.swu-t2 #swuPassControl > :not([hidden]) { flex: 1 0 auto; }
+#swuMobileRoot.swu-t2 #swuPassControl .swu-init-pass-btn, #swuMobileRoot.swu-t2 #swuPassControl .swu-m-takeinit-btn { padding-left: 6px; padding-right: 6px; }
+#swuMobileRoot.swu-t2 #swuPassControl > #swuBlastBtn[hidden], #swuMobileRoot.swu-t2 #swuPassControl > #swuPlanBtn[hidden] { display: inline-flex !important; visibility: hidden; pointer-events: none; }
+
+/* ── ACTION BUTTONS in the HOMEPAGE's steel style (gameboard redesign, owner 2026-12-18: "closer to the main menu styles"). Initiative / Pass / Blast / Plan: the
+   .swu2-btn look — a 1px steel rim gradient (--rim-hi → --rim-lo), a flat steel plane, a TL / BR chamfer, ink text, NO glow, NO accent text-shadow; Pass is steel too (owner 2026-12-18)
+   (--primary) button. Narrower than before: the cluster is 172px wide (was 232) and the side padding 4–6px. ⚠ (1,2,0)+ outranks the legacy `.swu-init-pass-btn` (0,1,0). */
+#swuMobileRoot.swu-t2 #swuPassControl .swu-init-pass-btn, #swuMobileRoot.swu-t2 #swuPassControl .swu-m-takeinit-btn {
+    background: linear-gradient(180deg, rgba(196,214,238,0.62), rgba(120,142,172,0.24) 76%); color: #e8edf3; text-shadow: none; filter: none;
+    font-weight: 700; letter-spacing: 0.06em; white-space: nowrap;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+#swuMobileRoot.swu-t2 #swuPassControl .swu-init-pass-btn::before, #swuMobileRoot.swu-t2 #swuPassControl .swu-m-takeinit-btn::before {
+    inset: 1px; background: linear-gradient(180deg, #2c343f, #1e252d);
+    clip-path: polygon(7.4px 0, 100% 0, 100% calc(100% - 7.4px), calc(100% - 7.4px) 100%, 0 100%, 0 7.4px);
+}
+#swuMobileRoot.swu-t2 #swuPassControl .swu-init-pass-btn:hover, #swuMobileRoot.swu-t2 #swuPassControl .swu-m-takeinit-btn:hover { filter: none; color: #fff; translate: 0 -1px; }
+#swuMobileRoot.swu-t2 #swuPassControl .swu-init-pass-btn:hover::before, #swuMobileRoot.swu-t2 #swuPassControl .swu-m-takeinit-btn:hover::before { background: linear-gradient(180deg, #38414d, #262e37); }
+#swuMobileRoot.swu-t2 #swuPassControl .swu-init-pass-btn:active, #swuMobileRoot.swu-t2 #swuPassControl .swu-m-takeinit-btn:active { translate: 0 0; transform: none; }
+#swuMobileRoot.swu-t2 #swuPassControl .swu-init-pass-btn:active::before, #swuMobileRoot.swu-t2 #swuPassControl .swu-m-takeinit-btn:active::before { background: linear-gradient(180deg, #1e252d, #2c343f); }
+/* the HUD bar's chat button: the same flat steel plane + hairline, no gradient sheen */
+#swuMobileRoot.swu-t2 #swuChatBtn { background: #1e252d; border: 1px solid rgba(196,214,238,0.30); border-radius: 4px; }
+
+/* ── YOUR HAND + ACTIONS: their OWN full-width bottom row (owner ruling 2026-12-17, 4P / 2v2: "a quadrant is too narrow for a hand of eight") ─────────────
+   The 4-seat table (NOT table3 — in the 3-player table your board already spans the whole bottom) is two columns of aligned rows. Your hand section and the
+   Initiative / Pass / Blast / Plan cluster sit INSIDE the left column's rows (hand · footer band), i.e. in half the width. Wide only: they are lifted out of the
+   column with position:fixed (the same ids, the same DOM — the engine and the shared JS find everything where it was) into a strip along the bottom of the
+   window, and the table's root stops above it, so no mat runs under the hand ("your mat stops above it"). Under 900px the columns stack and scroll as before.
+   ⚠ position:fixed, not absolute: #swuMyControlBand and the footer stack are positioned, and an absolute cluster would resolve against them, not the window.
+   ⚠ Selectors carry `html.swu-table-wide` + `:not(.swu-table3)` so they outrank the shared block's `html.swu-table-wide #swuMobileRoot.swu-table{bottom:0!important}`. */
+#swuMobileRoot.swu-t2 { --t2-handrow-h: max(134px, calc(var(--swu-cardsize, 80px) + 36px)); --t2-actions-w: 124px; --t2-hand-gap: 16px; }
+html.swu-table-wide #swuMobileRoot.swu-t2.swu-table:not(.swu-table3) { bottom: var(--t2-handrow-h) !important; }
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuTableLeft > [data-trow="hand"] {
+    position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 6;
+    height: var(--t2-handrow-h) !important; margin: 0 !important; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 calc(var(--t2-actions-w) + var(--t2-hand-gap) * 2) 0 var(--t2-hand-gap) !important;   /* one full-width panel; the cluster sits over its right end */
+}
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuTableLeft > [data-trow="hand"] > .swu-m-label { display: none; }
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuTableLeft > [data-trow="hand"] .swu-m-scroll { width: 100%; justify-content: center; }
+/* 2 x 2, as the phone board's cluster: [Initiative][Pass] over [Blast][Plan], each cell fixed so a hidden Initiative / Blast / Plan never moves its neighbour. */
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuPassControl {
+    position: fixed !important; right: var(--t2-hand-gap); bottom: 0; z-index: 7; width: var(--t2-actions-w); height: var(--t2-handrow-h); box-sizing: border-box;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, 42px); grid-auto-rows: 42px; align-content: start; gap: 4px 6px; margin: 0;
+    padding-top: calc((var(--t2-handrow-h) - 134px) / 2);   /* three rows (the house-rule 4th counter) fit; the first two never move when it comes and goes */
+}
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuPassControl > :not([hidden]) { flex: none; width: auto; max-width: none; min-width: 0; }
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuPassControl > #swuMobileTakeInit { grid-area: 1 / 1; }
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuPassControl > #swuPassBtn { grid-area: 1 / 2; }
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuPassControl > #swuBlastBtn { grid-area: 2 / 1; }
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuPassControl > #swuPlanBtn { grid-area: 2 / 2; }
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuPassControl > #swuFourthBtn { grid-area: 3 / 1 / 3 / 3; }
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuPassControl .swu-init-pass-btn,
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #swuPassControl .swu-m-takeinit-btn { width: 100%; height: 42px; padding-left: 1px; padding-right: 1px; letter-spacing: 0.03em; }
+/* The right column's bottom seat is an OPPONENT (its hand is one back + a count in its bar): its hand row goes, so the two columns' rows still line up now that
+   yours left the left column. A TEAMMATE's hand (face-up) stays, and the left column gets a spacer of the same height so the footer bands still line up. */
+html.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3):not(.swu-team) #swuTableRight > [data-trow="hand"] { display: none !important; }
+html.swu-table-wide #swuMobileRoot.swu-t2.swu-team:not(.swu-table3) #swuTableLeft > .swu-m-footer-stack { margin-top: calc(var(--swu-cardsize, 80px) + 24px) !important; }
+
+/* ── SEAT BAND (gameboard redesign, 4P mock): one line per board — [ROLE over NAME][initiative chip] ·· [hand][Purge ‖ Discard · Deck] ·· [Resources / Credits pips].
+   The same furniture as the 2P bands, in the table's one 56px line. Every opponent's band is the same line; your own differs only by its role label.
+   ⚠ `html.swu-table-wide #swuMobileRoot.swu-t2 …` so it outranks the shared stylesheet's `.swu-tbl-name` / `.swu-res-badge` rules. */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band { gap: 14px; padding-left: 20px; padding-right: 20px; }
+/* name block: the role (small caps) over the seat's name (the seat's chosen name, large) */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-tbl-name,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-tbl-name {
+    order: 1; display: block; flex: 0 1 auto; min-width: 0; max-width: 34%; margin: 0; align-self: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: 700 clamp(14px, 1.05vw, 19px)/1.1 var(--swu-font-label); letter-spacing: 0.045em; text-transform: uppercase; color: #eef2f6; text-shadow: 0 1px 6px rgba(0,0,0,0.85);
+}
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-tbl-name::before,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-tbl-name::before {
+    content: attr(data-role); display: block; margin-bottom: 3px;
+    font: 700 10px/1 var(--swu-font-label); letter-spacing: 0.185em; color: rgba(198,208,220,0.62); text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+}
+/* the initiative token, as the band's gold chip beside the name — present on the HOLDER's band only (updateInitiative() parks it there) */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control { order: 2; flex: none; width: auto; height: auto; flex-direction: row; gap: 0; margin: 0; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control.swu-init-control .swu-init-hex,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control.swu-init-control .swu-init-hex {   /* doubled class: outranks the shared .is-mine.is-claimed rim */
+    width: auto; height: 22px; padding: 1px; box-sizing: border-box; display: inline-flex; align-items: center; flex: none; filter: none;
+    background: linear-gradient(180deg, #f2c67f, #d8a251) !important; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);   /* owner 2026-12-18: GOLD when you hold it */
+}
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control #swuInitHexText,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control #swuInitHexText {
+    display: inline-flex; align-items: center; height: 100%; padding: 0 10px; background: linear-gradient(135deg, #f2c67f 0%, #d8a251 100%) !important;
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control .swu-init-fill,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control .swu-init-fill { background: linear-gradient(180deg, #f2d98f, #c8971e) !important; }   /* !important: the shared .is-mine/.is-theirs fill rule (0,3,0) is !important and painted the claimed chip coral/green */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control .swu-init-word,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control .swu-init-word { font: 700 10px/1 var(--swu-font-label); letter-spacing: 0.185em; color: #2a1c06; text-shadow: none; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control.is-claimed .swu-init-word,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control.is-claimed .swu-init-word { color: #2a1c06; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control.swu-init-control.is-takeable .swu-init-hex,
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control.swu-init-control.is-claimed .swu-init-hex,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control.swu-init-control.is-takeable .swu-init-hex,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control.swu-init-control.is-claimed .swu-init-hex { filter: none !important; }
+/* hand size, then the piles, fill the middle; the resource / credit meters sit at the far end */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-pile,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-pile { order: 3; margin-left: auto; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-t2-piles,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-t2-piles { order: 4; margin-left: auto; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-pile ~ .swu-t2-piles,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-pile ~ .swu-t2-piles { margin-left: 0; }   /* the hand sits right beside the piles it belongs with */
+/* a band never outgrows its column (the right column's bottom bar was 866px in an 850px column, and its far-end meters ran off the screen) */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-tcol > .swu-m-footer-stack,
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-tcol .swu-m-band,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-tcol > .swu-m-footer-stack,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-tcol .swu-m-band { box-sizing: border-box; max-width: 100%; min-width: 0; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge { order: 5; margin: 0; height: auto; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band #swuPassControl,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band #swuPassControl { order: 6; }   /* 3P: the actions stay IN your band (4P/2v2 lift them into the hand row), at its far end */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge-btn,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge-btn { flex-direction: row; gap: 0; padding: 0; background: none; border: 0; box-shadow: none; font: inherit; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge-btn .swu-res-img,
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge-btn > span[id$="ResCount"],
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge-btn > span[id^="swuTblRes"],
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge-btn .swu-res-img,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge-btn > span[id$="ResCount"],
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge-btn > span[id^="swuTblRes"] { display: none; }   /* the engine still writes the count; the pips below read it */
+/* Narrow windows (the table stacks under 900px): the SAME band furniture, wrapped onto two lines (the NARROW overrides block below). */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-meters,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-meters { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-pips,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pips { display: flex; align-items: center; gap: 8px; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-pipsrow,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pipsrow { display: flex; gap: 3px; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-pipsrow i,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pipsrow i {
+    display: block; width: 8px; height: 13px; background: rgba(196,208,220,0.14);
+    clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-pipsrow i.on,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pipsrow i.on { background: linear-gradient(180deg, #dce6f2, #94a2b2); }
+/* Owner 2026-12-19: Credits are ONE gold chip with the count (a Credit is spent, never tapped), not a pip per Credit — the same chip as the 2P board's (GameLayout.php .swu-band-chip). */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-pips--credit,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pips--credit { gap: 6px; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-chip,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-chip {
+    display: inline-flex; align-items: center; justify-content: center; height: 20px; min-width: 28px; box-sizing: border-box; padding: 0 9px;
+    font: 700 13px/1 var(--swu-font-label); color: #2a1c06; background: linear-gradient(135deg, #f2c67f 0%, #d8a251 100%); text-shadow: none;
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-pipsn,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pipsn { font: 700 10px/1 var(--swu-font-label); letter-spacing: 0.185em; text-transform: uppercase; color: rgba(198,208,220,0.62); text-shadow: 0 1px 4px rgba(0,0,0,0.85); white-space: nowrap; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-pipsn b,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pipsn b { font-size: 14px; letter-spacing: 0; color: #eef2f6; }
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-band-pips--credit .swu-band-pipsn b,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pips--credit .swu-band-pipsn b { color: #f2d98f; }
+/* ═══════════ NARROW TABLE (< 900px, owner 2026-12-19): the redesigned seat bands and mats on the STACKED table ═══════════
+   The columns stack (each one screen tall; the page scrolls). The wide band rules above are shared with this block (same furniture: ROLE over NAME, the gold Initiative
+   HOLDER chip, the piles, the resource pips + the single gold Credits chip); only the LAYOUT differs: one 56px line does not hold it at 390-899px, so a band is TWO lines:
+   line 1 = [ROLE over NAME][chip], line 2 = [hand][Purge ‖ Discard · Deck] ·· [resources / credits] (·· [the Initiative / Blast / Plan buttons], on your own band).
+   The band's height is its content's (min 84px / 88px for the footer), so a long line can never clip: the two arenas (flex 1 1 0) absorb the difference. */
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-tcol > [data-trow="band"] { height: auto !important; min-height: 84px !important; margin: 4px 6px 0 !important; border-radius: 24px 24px 0 0; box-sizing: border-box; }
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-tcol > .swu-m-footer-stack { height: auto !important; min-height: 88px !important; margin: 0 6px 4px !important; }
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band { flex-wrap: wrap; align-content: center; align-items: center; column-gap: 10px; row-gap: 6px; padding: 6px 14px; min-height: 84px; }
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band::after { content: ''; order: 3; flex: 0 0 100%; height: 0; }   /* the line break: name + chip above, everything else below */
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-m-hand-pile { order: 4; margin-left: 0; }
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-t2-piles { order: 5; margin-left: 0; }
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-res-badge { order: 6; margin-left: auto; }
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band #swuPassControl { order: 7; }
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 #swuMyControlBand .swu-tbl-name { display: block !important; }   /* the shared rule hid your name while Blast / Plan are on offer: line 1 has the room now */
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-tbl-name { max-width: 60%; }
+/* the pips may wrap (15 resources are two short rows, not a 165px line) */
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pipsrow { flex-wrap: wrap; max-width: 90px; row-gap: 3px; }
+/* the words 'Resources' / 'Credits' step aside on a narrow screen (the pips, 'N/N' and the gold chip say it) */
+@media (max-width: 700px) { html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-band-pipsw { display: none; } }
+/* 3 players, narrow: three stacked seats: [band · arena · leader/base line] twice, then you. The bands are content-high now; the footer too. */
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2.swu-table3 { grid-template-rows: auto 40vh 97px auto 40vh 97px 97px 45vh auto auto !important; }   /* `auto`, not minmax(84px, auto): a track's growth limit only applies with free space, and this scrolling grid has none */
+</style>
+<script>window.SWU_TABLE_BANDS = true;   // GameLayoutShared.updateInitiative(): the table's button says "Initiative" (owner ruling: never Take / Keep)</script>
+<script>
+// Table seat bands: the resource / credit PIPS. The board's own code is untouched — this only READS the engine-written count text in each band's (hidden) badge
+// (#swuMyResCount, #swuTheirResCount, #swuTblRes{seat}) and paints the band's own meters beside it, as GameLayout.php does for the 2P bands.
+(function () {
+    function pipsFor(src) {
+        var btn = src.parentNode, host = btn.querySelector('.swu-band-meters');
+        if (!host) { host = document.createElement('span'); host.className = 'swu-band-meters'; btn.appendChild(host); }
+        function paint() {
+            var raw = src.textContent || '', m = /(\d+)\s*\/\s*(\d+)/.exec(raw), c = /\+\s*(\d+)/.exec(raw);
+            var ready = m ? +m[1] : 0, total = m ? +m[2] : 0, cred = c ? +c[1] : 0;
+            var h = '<span class="swu-band-pips"><span class="swu-band-pipsrow">' + '<i class="on"></i>'.repeat(ready) + '<i></i>'.repeat(Math.max(0, total - ready)) +
+                    '</span><span class="swu-band-pipsn"><b>' + ready + '</b>/' + total + ' <span class="swu-band-pipsw">Resources</span></span></span>';
+            if (cred > 0) h += '<span class="swu-band-pips swu-band-pips--credit" onmousemove="swuLogCardHover(event,\'LAW_T01\')" onmouseout="HideCardDetail()">' +
+                '<b class="swu-band-chip">' + cred + '</b><span class="swu-band-pipsn swu-band-pipsw">' + (cred === 1 ? 'Credit' : 'Credits') + '</span></span>';   // ONE gold chip with the count (owner 2026-12-19), as the 2P board
+            if (host.innerHTML !== h) host.innerHTML = h;      // only on change: the observer below must not retrigger itself
+        }
+        paint();
+        if (window.MutationObserver) new MutationObserver(paint).observe(src, { childList: true, characterData: true, subtree: true });
+    }
+    function init() { document.querySelectorAll('#swuMobileRoot.swu-t2 .swu-res-badge-btn > span[id$="ResCount"], #swuMobileRoot.swu-t2 .swu-res-badge-btn > span[id^="swuTblRes"]').forEach(pipsFor); }
+    if (document.readyState === 'complete') init(); else window.addEventListener('load', init);
+})();
+</script>
+<?php } ?>
 <?php if ($swuTblOn) { ?><div class="swu-tcol" id="swuTableLeft" data-top="<?php echo intval($swuTbl['seating']['left']['top']); ?>" data-bottom="<?php echo intval($swuTbl['seating']['left']['bottom']); ?>"><?php } ?>
 
+<?php if ($swuM2) { ?>
+    <!-- ════════ GAMEBOARD REDESIGN, STAGE 2 — the two-player PHONE board (see the .swu-m2 stylesheet below) ═══════════
+         HUD strip (sticky) → THEIR mat [band · arenas · leader/base] → the edge → MY mat [base/leader · arenas · you · name ·
+         hand · piles + Initiative/Pass]. Every engine id is the one GameLayoutShared.php already writes to; only the order
+         and the wrappers are new. The log / chat leave the page for the #swuTray sheet (no Dock on a phone). -->
+    <div id="swuSidebar" class="swu-m-hud">
+        <div id="swuSidebarHeader">
+            <div class="swu-round-phase-group">
+                <div class="swu-round-condensed"><span class="swu-round-label">Round</span><span id="swuRoundNumber">—</span></div>
+                <div id="swuPhaseLine" class="swu-phase-line"><span class="swu-phase-dot"></span><span id="swuPhaseName">—</span></div>
+                <span class="swu-hr-wrap" hidden><button id="swuHouseRulesChip" class="swu-hr-chip" type="button" hidden
+                    aria-label="House rules" aria-haspopup="true" aria-expanded="false"
+                    onclick="event.stopPropagation(); window.swuToggleHouseRules();">HR</button>
+                    <span id="swuHouseRulesPop" class="swu-hr-pop" role="tooltip" hidden></span></span>
+            </div>
+            <div class="swu-header-right">
+                <span id="swuUndoSplit">
+                    <button id="swuUndoBtn" onclick="SubmitInput(10004, '')">Undo</button>
+                    <button id="swuUndoMenuBtn" title="More undo options" aria-label="More undo options"
+                            aria-haspopup="true" aria-expanded="false" onclick="swuToggleUndoMenu(event)">&#9662;</button>
+                    <div id="swuUndoMenu" role="menu">
+                        <button role="menuitem" id="swuUndoPhaseItem" onclick="swuUndoPhase()">Undo Phase</button>
+                        <button role="menuitem" id="swuBookmarkItem" onclick="swuPromptBookmark()">Bookmark Gamestate</button>
+                    </div>
+                </span>
+                <button id="swuGearBtn" class="swu-gear-btn" title="Settings" aria-label="Settings" onclick="swuOpenSettings()">&#9881;</button>
+                <button id="swuChatBtn" type="button" title="Log &amp; chat" aria-label="Log and chat" aria-expanded="false" aria-controls="swuTray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" stroke-linejoin="round"/></svg><span id="swuChatBadge" hidden>0</span></button>
+            </div>
+        </div>
+        <?php echo SWUScenarioPanelHtml(false); /* Scenarios: title + objective (collapsed on a phone); '' for every other game */ ?>
+    </div>
+    <!-- The LOG & CHAT sheet: a pop-out over the board from the HUD's chat button. Every id here is the one the shared JS writes to. -->
+    <div id="swuTray" role="dialog" aria-label="Log and chat">
+        <div id="swuTrayHead">
+            <span class="swu-tray-title">Log &amp; Chat</span>
+            <button type="button" class="swu-tray-btn" id="swuTrayClose" aria-label="Close log and chat">Close</button>
+        </div>
+        <div id="swuTrayTabs" role="tablist">
+            <button type="button" class="swu-tray-tab" role="tab" data-filter="all" aria-selected="true">All</button>
+            <button type="button" class="swu-tray-tab" role="tab" data-filter="log" aria-selected="false">Log</button>
+            <button type="button" class="swu-tray-tab" role="tab" data-filter="chat" aria-selected="false">Chat</button>
+        </div>
+        <div id="swuLastPlayedSection">
+            <div class="swu-sidebar-section-label">Last Played</div>
+            <div id="swuLastPlayedCard">—</div>
+        </div>
+        <div class="swu-sidebar-section-label" id="swuLogLabel">Game Log</div>
+        <div id="swuLogPanel"></div>
+        <div id="swuChatMount"></div>
+    </div>
+
+    <!-- ════════ THEIR mat — their band is YOURS MIRRORED top to bottom: piles + hand against their edge, then name + meters ═══ -->
+    <div id="swuMatTheirs" class="swu-m-mat swu-m-arena-row is-theirs">
+        <div id="swuTheirControlBand" class="swu-m-band is-theirs">
+            <div class="swu-m-hand-pile-wrap">
+                <div class="swu-m-pile swu-m-hand-pile" id="swuTheirHandPile" title="Opponent hand size">
+                    <div class="swu-m-pile-label">Hand</div>
+                    <div class="swu-m-hand-pile-slot">
+                        <img id="swuTheirHandPileImg" alt="" draggable="false" hidden>
+                        <span id="swuTheirHandPileCount" class="swu-m-hand-count" hidden>0</span>
+                    </div>
+                </div>
+            </div>
+            <!-- DOM order Deck, Discard, Purged; row-reverse paints Purge ‖ Discard · Deck. -->
+            <div class="swu-m-piles" id="theirPileRow">
+                <div class="swu-m-pile"><div class="swu-m-pile-label">Deck</div><div id="theirDeckSlot"></div></div>
+                <div class="swu-m-pile"><div class="swu-m-pile-label">Discard</div><div id="theirDiscardSlot"></div></div>
+                <div class="swu-m-pile"><div class="swu-m-pile-label">Purged</div><div id="theirPurgedSlot"></div></div>
+            </div>
+            <div id="swuTheirWho" class="swu-band-who"><span id="swuTheirName" class="swu-band-name"></span><span class="swu-band-noinit">No Initiative</span></div>
+            <div id="swuTheirResBadge" class="swu-res-badge" data-motion-anchor="theirResources-0">
+                <div class="swu-res-badge-btn" title="Opponent resources (hidden)">
+                    <img class="swu-res-img" src="./Assets/Icons/swusim-resource-badge.webp" alt="Resources">
+                    <span id="swuTheirResCount">0/0</span>
+                </div>
+            </div>
+        </div>
+        <div class="swu-m-section is-theirs" id="theirHandSection"><div class="swu-m-label">Their Hand</div>
+            <div id="theirHandSlot" class="swu-m-scroll"></div></div>
+        <div class="swu-m-arenas">
+            <div class="swu-m-arena-col"><div class="swu-arena-glow" aria-hidden="true"></div><div class="swu-m-label">Their Space</div>
+                <div id="theirSpaceArenaSlot" class="swu-m-scroll"></div></div>
+            <div class="swu-m-arena-col"><div class="swu-arena-glow" aria-hidden="true"></div><div class="swu-m-label">Their Ground</div>
+                <div id="theirGroundArenaSlot" class="swu-m-scroll"></div></div>
+        </div>
+        <div class="swu-m-centers swu-m-lb is-theirs">
+            <div class="swu-m-center is-theirs"><div id="theirLeaderSlot"></div></div>
+            <div class="swu-m-center is-theirs"><div id="theirBaseHealth" class="swu-base-health"></div><div id="theirBaseSlot"></div><i id="theirTurnPtr" class="swu-turn-ptr swu-turn-ptr-top" aria-hidden="true"></i></div>
+        </div>
+    </div>
+
+    <div class="swu-m-edge" aria-hidden="true"></div>
+
+    <!-- ════════ MY mat ════════ -->
+    <div id="swuMatMine" class="swu-m-mat swu-m-arena-row is-mine">
+        <div class="swu-m-centers swu-m-lb is-mine">
+            <div class="swu-m-center is-mine"><div id="myBaseHealth" class="swu-base-health"></div><i id="myTurnPtr" class="swu-turn-ptr swu-turn-ptr-bot" aria-hidden="true"></i><div id="myBaseSlot"></div></div>
+            <div class="swu-m-center is-mine"><div id="myLeaderSlot"></div></div>
+        </div>
+        <div class="swu-m-arenas">
+            <div class="swu-m-arena-col"><div class="swu-arena-glow" aria-hidden="true"></div><div class="swu-m-label">My Space</div>
+                <div id="mySpaceArenaSlot" class="swu-m-scroll"></div></div>
+            <div class="swu-m-arena-col"><div class="swu-arena-glow" aria-hidden="true"></div><div class="swu-m-label">My Ground</div>
+                <div id="myGroundArenaSlot" class="swu-m-scroll"></div></div>
+        </div>
+        <!-- Band line 1: You · Resources · Credits. The badge keeps its engine ids; the band paints its own text beside the count. -->
+        <div class="swu-m-l1">
+            <span class="swu-band-role">You</span>
+            <div id="swuMyResBadge" class="swu-res-badge" data-motion-anchor="myResources-0">
+                <div class="swu-res-badge-btn is-clickable" title="View your resources" onclick="swuToggleMyResources()">
+                    <img class="swu-res-img" src="./Assets/Icons/swusim-resource-badge.webp" alt="Resources">
+                    <span id="swuMyResCount">0/0</span>
+                </div>
+            </div>
+        </div>
+        <!-- Band line 2: the name, and the initiative chip (updateInitiative() moves the token here when you hold it). -->
+        <div id="swuMyWho" class="swu-band-who"><span id="swuMyName" class="swu-band-name"></span><span class="swu-band-noinit">No Initiative</span></div>
+        <!-- The pinned footer: your HAND, then band line 3 — Purge ‖ Discard · Deck │ [Initiative][Pass]. Both are sticky, so the hand and
+             Pass are always in reach. ⚠ The hand has to be INSIDE the pinned part: with only the band pinned, the content (HUD + mats) is
+             taller than a phone, so at load the pinned band sat ON TOP of the hand and swallowed taps on it (found by swusim-discard-pile-pick). -->
+        <div class="swu-m-footer-stack">
+        <div class="swu-m-section is-mine"><div class="swu-m-label">My Hand</div>
+            <div id="myHandSlot" class="swu-m-scroll"></div></div>
+        <div id="swuMyControlBand" class="swu-m-band is-mine">
+            <!-- Initiative token default home; updateInitiative() moves it into #swuMyWho / #swuTheirWho -->
+            <div id="swuInitControl" class="swu-init-control">
+                <div id="swuInitHex" class="swu-init-hex" title="Initiative">
+                    <span id="swuInitHexText"><span class="swu-init-fill"></span><span class="swu-init-word">Initiative</span></span>
+                </div>
+            </div>
+            <div class="swu-m-piles" id="myPileRow">
+                <div class="swu-m-pile"><div class="swu-m-pile-label">Deck</div><div id="myDeckSlot"></div></div>
+                <div class="swu-m-pile"><div class="swu-m-pile-label">Discard</div><div id="myDiscardSlot"></div></div>
+                <div class="swu-m-pile"><div class="swu-m-pile-label">Purged</div><div id="myPurgedSlot"></div></div>
+            </div>
+            <div id="swuPassControl" class="swu-init-pass is-idle">
+                <div id="swuMobileTakeInit" class="swu-m-takeinit swu-take-init" hidden>
+                    <button class="swu-m-takeinit-btn" onclick="event.stopPropagation(); window.swuTakeInitiative();"><span>Initiative</span></button>
+                </div>
+                <button id="swuPassBtn" class="swu-init-pass-btn" title="Pass"><span>Pass</span></button>
+                <button id="swuBlastBtn" class="swu-init-pass-btn swu-take-counter" title="Take the Blast counter (1 damage to each enemy base)" hidden
+                        onclick="event.stopPropagation(); window.swuTakeBlastCounter();"><span>Blast</span></button>
+                <button id="swuPlanBtn" class="swu-init-pass-btn swu-take-counter" title="Take the Plan counter (draw 1, bottom 1)" hidden
+                        onclick="event.stopPropagation(); window.swuTakePlanCounter();"><span>Plan</span></button>
+                <button id="swuFourthBtn" class="swu-init-pass-btn swu-take-counter" hidden
+                        onclick="event.stopPropagation(); window.swuTakeFourthCounter();"><span>Credit</span></button>
+            </div>
+        </div>
+        </div><!-- /swu-m-footer-stack -->
+    </div>
+<?php } else { ?>
     <!-- ════════ THEIR control band: init (when they hold it) · resources · collapsed hand · piles ═══
          Layout: [init][resources][hand pile+count] ......... [deck][discard]  (user request 2026-09-03)
          The full-width horizontal-scroll hand ROW below is HIDDEN (#theirHandSection, display:none),
@@ -857,11 +1846,12 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
             </div>
         </div>
         <!-- Pushed to the far right of the band via margin-left:auto on this wrapper. -->
-        <div class="swu-m-piles-right">
+        <div class="swu-m-piles-right<?php echo $swuTblOn ? ' swu-t2-piles' : ''; ?>">
             <div class="swu-m-pile"><div class="swu-m-pile-label">Deck</div><div id="theirDeckSlot"></div></div>
             <div class="swu-m-pile"><div class="swu-m-pile-label">Discard</div><div id="theirDiscardSlot"></div></div>
             <div class="swu-m-pile"><div class="swu-m-pile-label">Purged</div><div id="theirPurgedSlot"></div></div>
         </div>
+<?php if ($swuTblOn) { $s = intval($swuTbl['seating']['left']['top']); echo '        <span class="swu-tbl-name" data-seat="' . $s . '" data-role="' . $swuTblRole($s) . '"></span>' . "\n"; } ?>
     </div>
 
     <!-- ════════ THEIR hand / arenas ════════
@@ -879,8 +1869,8 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
     <!-- ════════ Leader/Base — one row: my leader·base | their base·leader (bases meet mid) ════════ -->
     <div class="swu-m-centers swu-m-centers-row"<?php echo $tr('centers'); ?>>
         <div class="swu-m-center is-mine"><div id="myLeaderSlot"></div></div>
-        <div class="swu-m-center is-mine"><div id="myBaseHealth" class="swu-base-health"></div><div id="myBaseSlot"></div><?php if ($swuTblOn) { ?><div id="myBaseTabs" class="swu-base-tabs"></div><?php } ?></div>
-        <div class="swu-m-center is-theirs"><div id="theirBaseHealth" class="swu-base-health"></div><div id="theirBaseSlot"></div><?php if ($swuTblOn) { ?><div id="theirBaseTabs" class="swu-base-tabs"></div><?php } ?></div>
+        <div class="swu-m-center is-mine"><div id="myBaseHealth" class="swu-base-health"></div><div id="myBaseSlot"></div><?php if ($swuTblOn) { ?><div id="myBaseTabs" class="swu-base-tabs"></div><i class="swu-turn-ptr swu-turn-ptr-bot" data-seat="<?php echo intval($swuTbl['seating']['left']['bottom']); ?>" aria-hidden="true"></i><?php } ?></div>
+        <div class="swu-m-center is-theirs"><div id="theirBaseHealth" class="swu-base-health"></div><div id="theirBaseSlot"></div><?php if ($swuTblOn) { ?><div id="theirBaseTabs" class="swu-base-tabs"></div><i class="swu-turn-ptr swu-turn-ptr-top" data-seat="<?php echo intval($swuTbl['seating']['left']['top']); ?>" aria-hidden="true"></i><?php } ?></div>
         <div class="swu-m-center is-theirs"><div id="theirLeaderSlot"></div></div>
     </div>
 
@@ -913,9 +1903,12 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
                 <span id="swuMyResCount">0/0</span>
             </div>
         </div>
+<?php if ($swuTblOn) { ?>        <div class="swu-t2-piles"><?php } ?>
         <div class="swu-m-pile"><div class="swu-m-pile-label">Deck</div><div id="myDeckSlot"></div></div>
         <div class="swu-m-pile"><div class="swu-m-pile-label">Discard</div><div id="myDiscardSlot"></div></div>
         <div class="swu-m-pile"><div class="swu-m-pile-label">Purged</div><div id="myPurgedSlot"></div></div>
+<?php if ($swuTblOn) { ?>        </div><?php } ?>
+<?php if ($swuTblOn) { $s = $swuTblViewerSeat; echo '        <span class="swu-tbl-name" data-seat="' . $s . '" data-role="' . $swuTblRole($s) . '"></span>' . "\n"; } ?>
         <div id="swuPassControl" class="swu-init-pass is-idle">
             <!-- Take/Keep the Initiative — stacks directly above Pass in the same control; updateInitiative() unhides it when legal -->
             <div id="swuMobileTakeInit" class="swu-m-takeinit swu-take-init" hidden>
@@ -934,6 +1927,7 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
         </div>
     </div>
     </div><!-- /swu-m-footer-stack -->
+<?php } /* /$swuM2 else */ ?>
 <?php if ($swuTblOn) { echo "</div><!-- /swuTableLeft -->\n"; include __DIR__ . '/TableRightColumn.php'; } ?>
 
     <!-- ════════ Overlays / engine-managed zones ════════ -->
@@ -954,6 +1948,55 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
     <div id="EffectStackSlot"></div>
 
     <!-- ════════ Log / chat drawer ════════ -->
+<?php if ($swuTblOn) { ?>
+    <!-- GAMEBOARD REDESIGN, Stage 3 (desktop table): the right-hand log/chat COLUMN is gone. #swuSidebar is the HUD top BAR (Round · Phase · House Rules ····
+         Undo ▾ · ⚙ · chat + steel unread badge); the Last Played / log / composer live in #swuTray, a pop-out panel. Every id is the one the shared JS writes to. -->
+    <div id="swuSidebar" class="swu-t2-hud">
+        <div id="swuSidebarHeader">
+            <div class="swu-round-phase-group">
+                <div class="swu-round-condensed"><span class="swu-round-label">Round</span><span id="swuRoundNumber">—</span></div>
+                <div id="swuPhaseLine" class="swu-phase-line"><span class="swu-phase-dot"></span><span id="swuPhaseName">—</span></div>
+                <span class="swu-hr-wrap" hidden><button id="swuHouseRulesChip" class="swu-hr-chip" type="button" hidden
+                    aria-label="House rules" aria-haspopup="true" aria-expanded="false"
+                    onclick="event.stopPropagation(); window.swuToggleHouseRules();">HR</button>
+                    <span id="swuHouseRulesPop" class="swu-hr-pop" role="tooltip" hidden></span></span>
+            </div>
+            <div class="swu-header-right">
+                <span id="swuUndoSplit">
+                    <button id="swuUndoBtn" onclick="SubmitInput(10004, '')">Undo</button>
+                    <button id="swuUndoMenuBtn" title="More undo options" aria-label="More undo options"
+                            aria-haspopup="true" aria-expanded="false" onclick="swuToggleUndoMenu(event)">&#9662;</button>
+                    <div id="swuUndoMenu" role="menu">
+                        <button role="menuitem" id="swuUndoPhaseItem" onclick="swuUndoPhase()">Undo Phase</button>
+                        <button role="menuitem" id="swuBookmarkItem" onclick="swuPromptBookmark()">Bookmark Gamestate</button>
+                    </div>
+                </span>
+                <button id="swuGearBtn" class="swu-gear-btn" title="Settings" aria-label="Settings" onclick="swuOpenSettings()">&#9881;</button>
+                <button id="swuChatBtn" type="button" title="Log &amp; chat" aria-label="Log and chat" aria-expanded="false" aria-controls="swuTray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" stroke-linejoin="round"/></svg><span id="swuChatBadge" hidden>0</span></button>
+            </div>
+        </div>
+        <?php echo SWUScenarioPanelHtml(false); ?>
+    </div>
+    <div id="swuTray" role="dialog" aria-label="Log and chat">
+        <div id="swuTrayHead">
+            <span class="swu-tray-title">Log &amp; Chat</span>
+            <button type="button" class="swu-tray-btn" id="swuTrayClose" aria-label="Close log and chat">Close</button>
+        </div>
+        <div id="swuTrayTabs" role="tablist">
+            <button type="button" class="swu-tray-tab" role="tab" data-filter="all" aria-selected="true">All</button>
+            <button type="button" class="swu-tray-tab" role="tab" data-filter="log" aria-selected="false">Log</button>
+            <button type="button" class="swu-tray-tab" role="tab" data-filter="chat" aria-selected="false">Chat</button>
+        </div>
+        <div id="swuLastPlayedSection">
+            <div class="swu-sidebar-section-label">Last Played</div>
+            <div id="swuLastPlayedCard">—</div>
+        </div>
+        <div class="swu-sidebar-section-label" id="swuLogLabel">Game Log</div>
+        <div id="swuLogPanel"></div>
+        <div id="swuChatMount"></div>
+    </div>
+<?php } ?>
+<?php if (!$swuM2 && !$swuTblOn) { ?>
     <div id="swuSidebar">
         <!-- Condensed header row (user request 2026-09-03): Round + Phase share ONE line, midline-
              aligned with Undo/Gear. Desktop's #swuSidebar (GameLayout.php) is untouched — this markup
@@ -996,8 +2039,240 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
         <div id="swuLogPanel"></div>
         <div id="swuChatMount"></div>
     </div>
+<?php } ?>
 
 </div>
+
+<?php if ($swuTblOn) { ?>
+<script>
+// Gameboard redesign, Stage 3 (desktop table): the #swuTray panel (open/close, tabs, Escape) and the steel unread badge. The shared board code is untouched.
+(function () {
+    var tray = document.getElementById('swuTray'), chatBtn = document.getElementById('swuChatBtn'), badge = document.getElementById('swuChatBadge');
+    if (!tray || !chatBtn || !badge) return;
+    function logPanel() { return document.getElementById('swuLogPanel'); }
+    function clearBadge() { badge.hidden = true; badge.textContent = '0'; }
+    function setOpen(open) {
+        tray.classList.toggle('is-open', open);
+        document.documentElement.classList.toggle('swu-t2-tray', open);
+        chatBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) { clearBadge(); var lp = logPanel(); if (lp) lp.scrollTop = lp.scrollHeight; }
+    }
+    chatBtn.addEventListener('click', function () { setOpen(!tray.classList.contains('is-open')); });
+    document.getElementById('swuTrayClose').addEventListener('click', function () { setOpen(false); chatBtn.focus(); });
+    document.getElementById('swuTrayTabs').addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-filter]'); if (!b) return;
+        var lp = logPanel(); if (lp) { lp.setAttribute('data-filter', b.getAttribute('data-filter')); lp.scrollTop = lp.scrollHeight; }
+        [].forEach.call(this.querySelectorAll('[data-filter]'), function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+    });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && tray.classList.contains('is-open')) { setOpen(false); chatBtn.focus(); } });
+    // Unread badge: CHAT rows from OTHER seats that land while the tray is shut. The first 3s are history replay (the chat poll re-sends the backlog on load).
+    var armed = false; setTimeout(function () { armed = true; }, 3000);
+    function mySeat() { var m = /[?&]playerID=(\d+)/.exec(location.search); return m ? m[1] : (window.playerID || ''); }
+    var lp0 = logPanel();
+    if (lp0 && window.MutationObserver) new MutationObserver(function (muts) {
+        if (!armed || tray.classList.contains('is-open')) return;
+        var add = 0;
+        muts.forEach(function (m) { [].forEach.call(m.addedNodes, function (n) {
+            if (n.nodeType === 1 && n.classList.contains('swu-log-CHAT') && !n.classList.contains('chatMsg-p' + mySeat())) add++;
+        }); });
+        if (!add) return;
+        var n = (parseInt(badge.textContent, 10) || 0) + add;
+        badge.textContent = n > 9 ? '9+' : String(n); badge.hidden = false;
+    }).observe(lp0, { childList: true });
+    // Opponents' hand rows: the count the CSS draws on the ONE card back (the engine renders every back).
+    function tagHands() {
+        [].forEach.call(document.querySelectorAll('#swuTableRight .swu-tbl-hand:not(.is-mate) [id$="Hand"]'), function (h) {
+            var n = h.children.length; if (n > 1 || n === 1) { if (h.getAttribute('data-n') !== String(n)) h.setAttribute('data-n', String(n)); } else h.removeAttribute('data-n');
+        });
+    }
+    if (window.MutationObserver) new MutationObserver(tagHands).observe(document.getElementById('swuMobileRoot'), { childList: true, subtree: true });
+    tagHands();
+    window.swuTray = { open: function () { setOpen(true); }, close: function () { setOpen(false); } };
+})();
+</script>
+<script>
+// Gameboard redesign (desktop table): the WHOLE-QUADRANT mats (see the .swu-tblmat note in the stylesheet above). One rounded <div> per seat, drawn behind that
+// seat's rows and sized to their union — nothing is wrapped, so every DOM id and every `.swu-tcol > [data-trow]` rule is untouched. Playmat art for each seat is
+// painted HERE (ApplyCosmeticPlaymats still paints the arena rows; this re-applies right after it and clears the row, so there is one layer, on the mat).
+(function () {
+    var root = document.getElementById('swuMobileRoot'), L = document.getElementById('swuTableLeft'), R = document.getElementById('swuTableRight');
+    if (!root || !L || !R) return;
+    var mats = {}, queued = false;
+    var TINT = 'rgba(10,10,10,0.67)';   // the same dark layer ApplyCosmeticPlaymats lays over mat art
+    function ok(el) { if (!el) return null; var cs = getComputedStyle(el); if (cs.display === 'none' || cs.display === 'contents' || cs.visibility === 'hidden' || cs.position === 'fixed') return null;
+        var r = el.getBoundingClientRect(); return (r.width > 0 && r.height > 0) ? r : null; }
+    function union(els) { var u = null; els.forEach(function (el) { var r = ok(el); if (!r) return; u = u ? { l: Math.min(u.l, r.left), t: Math.min(u.t, r.top), r: Math.max(u.r, r.right), b: Math.max(u.b, r.bottom) } : { l: r.left, t: r.top, r: r.right, b: r.bottom }; }); return u; }
+    function q(col, sel) { return [].slice.call(col.querySelectorAll(sel)); }
+    function mat(seat) { if (!mats[seat]) { var d = document.createElement('div'); d.className = 'swu-tblmat'; d.setAttribute('data-seat', seat); d.setAttribute('aria-hidden', 'true'); root.insertBefore(d, root.firstChild); mats[seat] = d; } return mats[seat]; }
+    function playmat(seat) { var c = window.SWU_COSMETICS; return (c && c.seats && c.seats[seat] && c.seats[seat].playmat) || ''; }
+    function showMats() { try { return typeof window.swuShowPlaymats === 'function' ? !!window.swuShowPlaymats() : true; } catch (e) { return true; } }
+    function layout() {
+        queued = false;
+        var wide = document.documentElement.classList.contains('swu-table-wide');
+        var rr = root.getBoundingClientRect();
+        // Narrow (< 900px): the root is the page's SCROLLER, so the mats are drawn in its CONTENT coordinates (+ scroll). In the stacked 4-place table the leader/base row holds
+        // BOTH seats of a column side by side, so a seat's mat there takes its band + arena (or arena + hand + footer) and leaves that shared row as plain table; the 3-player table's
+        // seats are whole stacked blocks, so its mats keep their leader/base cells.
+        var sx = wide ? 0 : root.scrollLeft, sy = wide ? 0 : root.scrollTop, shared = !wide && !root.classList.contains('swu-table3');
+        var specs = [], lt = +L.getAttribute('data-top'), lb = +L.getAttribute('data-bottom'), rt = +R.getAttribute('data-top'), rb = +R.getAttribute('data-bottom');
+        var lc = '.swu-m-centers-row > .swu-m-center';
+        specs.push({ seat: lt, rows: ['[data-trow="band"]', '[data-trow="arena-top"]'], col: L, cells: [lc + ':nth-child(3)', lc + ':nth-child(4)'], arena: '[data-trow="arena-top"]' });
+        specs.push({ seat: lb, rows: ['[data-trow="arena-bot"]', '[data-trow="hand"]', '[data-trow="footer"]'], col: L, cells: [lc + ':nth-child(1)', lc + ':nth-child(2)'], arena: '[data-trow="arena-bot"]' });
+        specs.push({ seat: rt, rows: ['[data-trow="band"]', '[data-trow="arena-top"]'], col: R, cells: [lc + '[data-seat="' + rt + '"]'], arena: '[data-trow="arena-top"]' });
+        if (rb > 0) specs.push({ seat: rb, rows: ['[data-trow="arena-bot"]', '[data-trow="hand"]', '[data-trow="footer"]'], col: R, cells: [lc + '[data-seat="' + rb + '"]'], arena: '[data-trow="arena-bot"]' });
+        var live = {}, c = window.SWU_COSMETICS, show = showMats();
+        specs.forEach(function (sp) {
+            var els = [];
+            sp.rows.forEach(function (sel) { els = els.concat(q(sp.col, ':scope > ' + sel)); });
+            if (!shared) sp.cells.forEach(function (sel) { els = els.concat(q(sp.col, sel)); });
+            var u = union(els), m = mat(sp.seat); live[sp.seat] = 1;
+            if (!u) { m.style.display = 'none'; return; }
+            m.style.display = ''; m.style.left = Math.round(u.l - rr.left + sx) + 'px'; m.style.top = Math.round(u.t - rr.top + sy) + 'px';
+            m.style.width = Math.round(u.r - u.l) + 'px'; m.style.height = Math.round(u.b - u.t) + 'px';
+            var ar = sp.col.querySelector(':scope > ' + sp.arena);
+            if (ar) { m.classList.toggle('is-mine', ar.classList.contains('is-mine')); m.classList.toggle('is-theirs', ar.classList.contains('is-theirs')); }
+            var pm = show ? playmat(sp.seat) : '';
+            var bg = pm ? "linear-gradient(" + TINT + "," + TINT + "), url('" + pm + "')" : '';
+            if (m.getAttribute('data-pm') !== pm) { m.style.backgroundImage = bg; m.setAttribute('data-pm', pm); }
+        });
+        Object.keys(mats).forEach(function (k) { if (!live[k]) mats[k].style.display = 'none'; });
+        [].forEach.call(root.querySelectorAll('.swu-tcol > .swu-m-arena-row'), function (r) { if (r.style.backgroundImage) r.style.backgroundImage = ''; });
+    }
+    function schedule() { if (queued) return; queued = true; (window.requestAnimationFrame || setTimeout)(layout); }
+    window.swuLayoutTableMats = schedule;
+    var orig = window.ApplyCosmeticPlaymats;
+    if (typeof orig === 'function') window.ApplyCosmeticPlaymats = function () { var r = orig.apply(this, arguments); schedule(); return r; };
+    window.addEventListener('resize', schedule);
+    if (window.ResizeObserver) { var ro = new ResizeObserver(schedule); ro.observe(root); ro.observe(L); ro.observe(R); }
+    if (window.MutationObserver) new MutationObserver(schedule).observe(root, { childList: true, subtree: true });
+    [0, 300, 1200, 3000].forEach(function (t) { setTimeout(schedule, t); });
+    schedule();
+})();
+</script>
+<?php } ?>
+<?php if ($swuM2) { ?>
+<script>
+// Gameboard redesign, Stage 2 (phone, 2P): the sheet, the unread badge, the names, the meters, the turn pointer.
+// GameLayoutShared's board code is untouched — this only READS what the engine writes and paints the band's own elements.
+(function () {
+    window.SWU_BAND_LAYOUT = true;        // GameLayoutShared.updateInitiative(): the chip sits beside the NAME, and the label is "Initiative"
+    window.SWU_PHONE_BANDS = true;        // ...at any width (the desktop bands are gated to >800px)
+    var root = document.getElementById('swuMobileRoot');
+    var multi = root.classList.contains('swu-m3');
+    if (multi) window.SWU_M3 = true;      // Stage 3: GameLayoutShared draws the Home rows as the redesigned compact bands; the chip guards its holder
+    var sb = document.getElementById('swuSidebar'), tray = document.getElementById('swuTray');
+    var chatBtn = document.getElementById('swuChatBtn'), badge = document.getElementById('swuChatBadge');
+    function hudH() { root.style.setProperty('--swu-m-hud-h', Math.round(sb.getBoundingClientRect().height) + 'px'); }
+    function logPanel() { return document.getElementById('swuLogPanel'); }
+    function clearBadge() { badge.hidden = true; badge.textContent = '0'; }
+    function setOpen(open) {
+        tray.classList.toggle('is-open', open);
+        document.documentElement.classList.toggle('swu-m-sheet', open);
+        chatBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+            hudH(); clearBadge();
+            var lp = logPanel(); if (lp) lp.scrollTop = lp.scrollHeight;
+        }
+    }
+    chatBtn.addEventListener('click', function () { setOpen(!tray.classList.contains('is-open')); });
+    document.getElementById('swuTrayClose').addEventListener('click', function () { setOpen(false); chatBtn.focus(); });
+    document.getElementById('swuTrayTabs').addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-filter]'); if (!b) return;
+        var lp = logPanel(); if (lp) { lp.setAttribute('data-filter', b.getAttribute('data-filter')); lp.scrollTop = lp.scrollHeight; }
+        [].forEach.call(this.querySelectorAll('[data-filter]'), function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+    });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && tray.classList.contains('is-open')) { setOpen(false); chatBtn.focus(); } });
+    // Unread badge: counts CHAT rows from OTHER seats that land while the sheet is shut. The first 3s are history replay
+    // (the chat poll re-sends the backlog on load), so they never count.
+    var armed = false; setTimeout(function () { armed = true; }, 3000);
+    function mySeat() { var m = /[?&]playerID=(\d+)/.exec(location.search); return m ? m[1] : (window.playerID || ''); }
+    var lp0 = logPanel();
+    if (lp0 && window.MutationObserver) new MutationObserver(function (muts) {
+        if (!armed || tray.classList.contains('is-open')) return;
+        var add = 0;
+        muts.forEach(function (m) { [].forEach.call(m.addedNodes, function (n) {
+            if (n.nodeType === 1 && n.classList.contains('swu-log-CHAT') && !n.classList.contains('chatMsg-p' + mySeat())) add++;
+        }); });
+        if (!add) return;
+        var n = (parseInt(badge.textContent, 10) || 0) + add;
+        badge.textContent = n > 9 ? '9+' : String(n); badge.hidden = false;
+    }).observe(lp0, { childList: true });
+    window.addEventListener('resize', hudH);
+    if (window.ResizeObserver) new ResizeObserver(hudH).observe(sb);
+    window.swuTray = { open: function () { setOpen(true); }, close: function () { setOpen(false) } };
+    hudH();
+
+    // Turn pointer: whose turn it is (swuMyTurn, from GameLayoutShared) x each base's aspect colour (its health bar's --hb-c).
+    function seat(which, on) {
+        var ptr = document.getElementById(which + 'TurnPtr'); if (!ptr) return;
+        var bar = document.querySelector('#' + which + 'BaseHealth .swu-hb');
+        var c = bar && bar.style.getPropertyValue('--hb-c');
+        if (c) ptr.style.setProperty('--ptr-c', c.trim());
+        ptr.classList.toggle('is-on', !!on && !!bar);
+    }
+    window.swuUpdateTurnPointer = function () {
+        var has = String(window.TurnPlayerData == null ? '' : window.TurnPlayerData).trim() !== '';
+        var mine = has && typeof window.swuMyTurn === 'function' && window.swuMyTurn();
+        var theirOn = has && !mine;
+        // 3+ seats: the matchup board's opponent is ONE seat of several — point at it only when it is THAT seat's turn (another opponent's turn shows on its Home row).
+        if (multi && window.swuView && window.swuView.mode === 'matchup' && window.swuView.oppSeat)
+            theirOn = has && parseInt(String(window.TurnPlayerData).trim(), 10) === parseInt(window.swuView.oppSeat, 10);
+        seat('my', has && mine); seat('their', theirOn);
+    };
+    ['myBaseHealth', 'theirBaseHealth'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el && window.MutationObserver) new MutationObserver(function () { window.swuUpdateTurnPointer(); })
+            .observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'data-hb-key'] });
+    });
+    window.addEventListener('load', function () { window.swuUpdateTurnPointer(); hudH(); });
+
+    // Names + the resource / credit meters (the same reader the desktop bands use).
+    function names() {
+        var a = document.getElementById('swuMyName'), b = document.getElementById('swuTheirName');
+        if (multi && window.swuView) {
+            // 3+ seats: YOU are the view's seat and THEIR band is the matchup's opponent (swuView changes when you Zoom a Home row).
+            var nm3 = function (seat) { return typeof window.swuSeatName === 'function' ? window.swuSeatName(seat) : ('P' + seat); };
+            if (a) a.textContent = nm3(window.swuView.viewSeat);
+            if (b) b.textContent = nm3(window.swuView.oppSeat);
+            root.classList.toggle('swu-team', !!window.SWUIsTeamGame);
+            root.classList.toggle('is-teammate-view', !!window.SWUIsTeamGame && typeof window.swuIsTeammate === 'function' && window.swuIsTeammate(window.swuView.oppSeat));
+            return;
+        }
+        var me = parseInt(window.SWU_VIEWER_SEAT, 10); if (me !== 1 && me !== 2) me = 1;
+        var nm = window.SWU_SEAT_DISPLAY_NAMES || {};
+        if (a) a.textContent = nm[String(me)] || ('P' + me);
+        if (b) b.textContent = nm[String(3 - me)] || ('P' + (3 - me));
+    }
+    function pipsFor(countId, hostId) {
+        var src = document.getElementById(countId); if (!src) return;
+        var btn = src.parentNode, host = document.getElementById(hostId);
+        if (!host) { host = document.createElement('span'); host.id = hostId; host.className = 'swu-band-meters'; btn.appendChild(host); }
+        function paint() {
+            var raw = src.textContent || '', m = /(\d+)\s*\/\s*(\d+)/.exec(raw), c = /\+\s*(\d+)/.exec(raw);
+            var ready = m ? +m[1] : 0, total = m ? +m[2] : 0, cred = c ? +c[1] : 0, h = '';
+            h += '<span class="swu-band-pips"><span class="swu-band-pipsn"><b>' + ready + '</b>/' + total + ' Resources</span></span>';
+            if (cred > 0) h += '<span class="swu-band-pips swu-band-pips--credit"><span class="swu-band-pipsn"><b>' + cred + '</b> ' + (cred === 1 ? 'Credit' : 'Credits') + '</span></span>';
+            if (host.innerHTML !== h) host.innerHTML = h;
+        }
+        paint();
+        if (window.MutationObserver) new MutationObserver(paint).observe(src, { childList: true, characterData: true, subtree: true });
+    }
+    function init() {
+        names(); pipsFor('swuMyResCount', 'swuMyMeters'); pipsFor('swuTheirResCount', 'swuTheirMeters'); hudH();
+        if (multi && typeof window.swuSetView === 'function' && !window.swuSetView.__m3) {
+            // A Home row's Zoom (or Go back) switches the matchup: repaint the names + team rim, and re-seat the initiative chip.
+            var orig = window.swuSetView;
+            window.swuSetView = function () { var r = orig.apply(this, arguments); names(); if (typeof window.swuRefreshInitiative === 'function') window.swuRefreshInitiative(); return r; };
+            window.swuSetView.__m3 = true;
+        }
+        // The first view is assigned by the shared script after load (not through swuSetView), so keep the names / team rim in step with it.
+        if (multi) setInterval(names, 800);
+    }
+    // SWU_SEAT_DISPLAY_NAMES / SWU_VIEWER_SEAT are printed by GameLayoutShared (included last), so wait for the page.
+    if (document.readyState === 'complete') init(); else window.addEventListener('load', init);
+})();
+</script>
+<?php } ?>
 
 <script>
   // ── Collapsed opponent-hand pile: mirror #theirHandSlot's live count + cosmetic card-back ──
@@ -1030,7 +2305,10 @@ $tr = function (string $row) use ($swuTblOn) { return $swuTblOn ? ' data-trow="'
         count.hidden = false;
       } else {
         img.hidden = true;
-        count.hidden = true;
+        // TABLE (swu-t2): an empty hand keeps its slot as the dashed well + a 0, like an empty pile (owner 2026-12-19). The phone / 2P keep the old behaviour (a bare 0 badge there was a bug).
+        var root = document.getElementById('swuMobileRoot');
+        if (root && root.classList.contains('swu-t2')) { if (count.textContent !== '0') count.textContent = '0'; count.hidden = false; }
+        else count.hidden = true;
       }
     }
     syncHandPile();

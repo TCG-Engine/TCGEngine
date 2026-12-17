@@ -8,6 +8,7 @@
 //   node DevTools/ui-harness/swusim-chat-sidebar-fit-xbrowser.mjs     (ENGINES=chromium to narrow; SHOTS=<dir> for screenshots)
 import fs from 'fs';
 import { chromium, firefox, webkit } from 'playwright';
+import { finish } from './lib/result.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3400/TCGEngine/';
 const SHOTS = process.env.SHOTS || '';
@@ -50,6 +51,8 @@ const measure = (p) => p.evaluate(() => {
 async function open(b, engine, g, seat, vp, phone) {
   const ctx = await b.newContext({ viewport: vp, ...(phone ? { userAgent: IPHONE_UA, isMobile: engine !== 'firefox', hasTouch: true } : {}) });
   await ctx.addCookies(cookies.map(c => { const i = c.indexOf('='); return { name: c.slice(0, i), value: c.slice(i + 1), url: BASE }; }));
+  // The desktop table section needs the TABLE, not the Home panels: the account's "Home Panels Layout" setting (SWUTableHomePanelsPreferred) would otherwise turn it off.
+  if (!phone) await ctx.addCookies([{ name: 'swuHomePanels', value: '0', url: BASE }]);
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(url(g, seat), { waitUntil: 'domcontentloaded' });
@@ -68,24 +71,29 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
     for (const seat of [1, 4]) {
       const name = `${engine}/desktop${vp.width}/P${seat}`;
       const { ctx, p, errs } = await open(b, engine, g4, seat, vp, false);
-      const m = await measure(p);
+      // Gameboard redesign (Stage 3): the log/chat COLUMN is gone. The sidebar is the HUD top bar and the log + composer live in #swuTray, a pop-out panel
+      // opened from the HUD's chat button — so the table publishes sidebarW 0 and the boards take the whole width. The composer (whisper row, Message | Send)
+      // is measured with the tray OPEN: a closed tray is display:none.
+      let m = await measure(p);
       const sbW = m.cfg && m.cfg.sidebarW;
-      check(Number.isInteger(sbW) && sbW > 0 && sbW < 280, name, `the table publishes ONE sidebar width, narrower than the old 280 (SWUTableLayout.sidebarW = ${sbW})`);
-      check(!!m.sidebar && Math.abs(m.sidebar.w - sbW) <= 0.5 && Math.abs(m.sidebar.r - m.W) <= 1, name, `the sidebar is that wide, flush right: ${JSON.stringify(m.sidebar)}`);
+      check(sbW === 0, name, `the table publishes sidebarW 0: the log/chat column is gone (SWUTableLayout.sidebarW = ${sbW})`);
+      check(!!m.sidebar && m.sidebar.y <= 1 && m.sidebar.w >= m.W - 2 && m.sidebar.h >= 30 && m.sidebar.h <= 60, name, `the sidebar is the HUD top bar: ${JSON.stringify(m.sidebar)}`);
       const colW = (vp.width - sbW) / 2;
       const want = Math.max(36, Math.min(80, Math.floor((colW - 24 - 28) / 7)));
-      check(m.cardSize === want, name, `card size follows the sidebar: ${m.cardSize} = max(36, min(80, floor(((${vp.width}-${sbW})/2-52)/7))) = ${want}`);
+      check(m.cardSize === want, name, `card size follows the full width: ${m.cardSize} = max(36, min(80, floor(((${vp.width}-${sbW})/2-52)/7))) = ${want}`);
+      await p.click('#swuChatBtn'); await p.waitForTimeout(400);
+      m = await measure(p);
+      const tray = await p.evaluate(() => { const t = document.getElementById('swuTray'); const b = t.getBoundingClientRect(); return { x: b.left, r: b.right, y: b.top, b: b.bottom }; });
+      check(tray.x >= 0 && tray.r <= m.W + 0.5 && tray.b <= vp.height + 0.5, name, `the open tray is on screen: ${JSON.stringify(tray)}`);
       check(m.chips.length === 3, name, `three whisper chips: ${JSON.stringify(m.chips.map(c => c.t))}`);
       if (m.chips.length && m.head) {
         check(m.chips.every(c => Math.abs(c.y - m.chips[0].y) <= 1) && Math.abs(m.head.y + m.head.h / 2 - (m.chips[0].y + m.chips[0].h / 2)) <= 2, name,
           `"Whisper:" and its chips on ONE line: ${JSON.stringify([m.head.y, ...m.chips.map(c => c.y)])}`);
         const last = m.chips[m.chips.length - 1];
-        const gap = m.W - last.r;
-        // ≤ 14: the row is left-aligned, so its end moves with the labels — seat 4's "P1" is ~2px narrower than seat 1's "P4".
-        check(gap >= 2 && gap <= 14, name, `the last chip (${last.t}) nearly touches the screen's right edge: ${gap.toFixed(1)}px`);
+        check(last.r <= tray.r + 0.5 && m.chips[0].x >= tray.x - 0.5, name, `the whisper row stays inside the tray (last chip ${last.t} right edge ${last.r.toFixed(1)} <= ${tray.r.toFixed(1)})`);
       }
-      for (const e of m.header) check(e.r <= m.sidebar.r + 0.5 && e.x >= m.sidebar.x - 0.5, name, `header item ${e.id} stays inside the sidebar: ${JSON.stringify([e.x, e.r])}`);
-      if (m.send && m.composer) check(m.send.r <= m.sidebar.r + 0.5 && m.composer.x >= m.sidebar.x, name, 'Message | Send stays inside the sidebar');
+      for (const e of m.header) check(e.r <= m.W + 0.5 && e.x >= -0.5 && e.b <= m.sidebar.b + 0.5, name, `HUD item ${e.id} stays inside the bar: ${JSON.stringify([e.x, e.r, e.b])}`);
+      if (m.send && m.composer) check(m.send.r <= tray.r + 0.5 && m.composer.x >= tray.x, name, 'Message | Send stays inside the tray');
       check(errs.length === 0, name, `no page errors: ${errs.slice(0, 2).join(' | ')}`);
       if (SHOTS && seat === 1) await p.screenshot({ path: `${SHOTS}/chat-desktop${vp.width}-${engine}.png` });
       await ctx.close();
@@ -97,6 +105,10 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
     const name = `${engine}/phone390/${label}`;
     const { ctx, p, errs } = await open(b, engine, g, 1, { width: 390, height: 844 }, true);
     // The chat lives at the end of the page on a phone; bring it on screen so the measurement is of a laid-out composer.
+    // The redesigned two-player phone board (GameLayoutMobile .swu-m2) moves it into the pop-out sheet behind the HUD's chat button:
+    // open the sheet so the composer is laid out (a closed sheet is display:none, and would measure 0 wide).
+    await p.evaluate(() => { const b = document.getElementById('swuChatBtn'); if (b && b.getBoundingClientRect().width > 0) b.click(); });
+    await p.waitForTimeout(250);
     await p.evaluate(() => { const t = document.getElementById('chatText'); if (t) t.scrollIntoView({ block: 'center' }); });
     await p.waitForTimeout(300);
     const m = await measure(p);
@@ -113,4 +125,4 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
   await b.close();
 }
 console.log(fails === 0 ? `PASS (${checks} checks)` : `${fails} FAILED of ${checks}`);
-process.exit(fails === 0 ? 0 : 1);
+process.exit(finish(checks - fails, fails));

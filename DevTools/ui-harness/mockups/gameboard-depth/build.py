@@ -114,7 +114,11 @@ MOCKS = [
     dict(key="mob-2p", device="phone", mode="2p", label="Mobile · 2P Premier", fmt="Premier", opps=[THEM]),
     dict(key="mob-3p", device="phone", mode="3p", label="Mobile · 3P", fmt="Twin Suns · 3 players", opps=[THEM, P3]),
     dict(key="mob-4p", device="phone", mode="4p", label="Mobile · 4P", fmt="Twin Suns · 4 players", opps=[THEM, P3, P4]),
+    # 2v2 (Team Suns / 4P Always Two): you + your teammate (P4) at the bottom, the other pair across the top.
+    dict(key="desk-2v2", device="desk", mode="4p", team=True, label="Desktop · 2v2", fmt="Team Suns · 2 v 2", opps=[THEM, P3, P4]),
+    dict(key="mob-2v2", device="phone", mode="4p", team=True, label="Mobile · 2v2", fmt="Team Suns · 2 v 2", opps=[THEM, P3, P4]),
 ]
+TEAMMATE = P4   # in a 2v2 mock
 
 SVG_SHIELD = ('<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" '
               'stroke-linejoin="round"><path d="M8 1.6 13.4 3.6v4.2c0 3.1-2.2 5.4-5.4 6.6'
@@ -247,6 +251,14 @@ def their_hand(seat, hw=104, room=520):
             f'<span class="rhand__n">Hand <b>{n}</b></span></span>')
 
 
+def their_hand_one(seat, hw=44):
+    """4P / phone-4P (owner 2026-12-17): ONE card back, the count as a badge ON it (like the piles)."""
+    n = BOARD[seat]["hand"]
+    return (f'<span class="rhand rhand--one" style="--hw:{hw}px;--ov:0px" data-pop="theirhand" data-seat="{seat}" '
+            f'role="button" tabindex="0" title="{e(SEATS[seat]["name"])}\'s hand (hidden), {n} cards">'
+            f'<span class="h">{back(seat, "Face-down card")}<span class="pile__n">{n}</span></span></span>')
+
+
 def hand(hw=132, room=800):
     """Your hand. Overlap is SOLVED from the track (mock.js), never less than 12px; cards overlap
     rightward so every card's cost pip and title start stay visible."""
@@ -257,13 +269,16 @@ def hand(hw=132, room=800):
 
 
 def actions(mode, cls="band__more"):
-    """Initiative + Pass; Plan + Blast only with 3+ seats (the counters do not exist in 1v1)."""
+    """Initiative + Pass; Plan + Blast only with 3+ seats (the counters do not exist in 1v1) and, there,
+    only while available (contextual, slot reserved)."""
     plan = mode != "2p"
     out = ('<button class="swu2-btn ch" type="button" data-act="takeinit" title="Take the initiative (I)">Initiative</button>'
            '<button class="swu2-btn swu2-btn--primary ch" type="button" data-act="pass" title="Pass (Space)">Pass</button>')
     if plan:
-        out += ('<button class="swu2-btn swu2-btn--chip ch" type="button" title="Plan counter: draw 1, then put 1 on the bottom">Plan</button>'
-                '<button class="swu2-btn swu2-btn--chip ch" type="button" title="Blast counter: 1 damage to each enemy base">Blast</button>')
+        # CONTEXTUAL (owner 2026-12-17): only when the action exists. The slot is RESERVED
+        # (visibility, not display) so the band never shifts; the demo's "Plan / Blast" switch lights them.
+        out += ('<button class="swu2-btn swu2-btn--chip ch plan-btn" type="button" title="Plan counter: draw 1, then put 1 on the bottom">Plan</button>'
+                '<button class="swu2-btn swu2-btn--chip ch plan-btn" type="button" title="Blast counter: 1 damage to each enemy base">Blast</button>')
     return f'<span class="{cls}{" has-plan" if plan else ""}" aria-label="Actions">{out}</span>'
 
 
@@ -284,11 +299,11 @@ def band_opp(seat, hw=104):
             f'{who(seat)}{piles(seat)}{their_hand(seat, hw)}</div>')
 
 
-def band_compact(seat, hw=48):
+def band_compact(seat, hw=48, single=False, team=False):
     """ONE line, for a 4P quadrant and for phones: name + initiative │ hand │ piles │ meters. Your
     compact band has no hand: yours gets its own row (desktop 4P) or your phone band."""
-    mid = "" if seat == ME else their_hand(seat, hw)
-    ind = "You" if seat == ME else "Opponent"
+    mid = "" if seat == ME else (their_hand_one(seat, hw) if single else their_hand(seat, hw))
+    ind = "You" if seat == ME else ("Teammate" if team and seat == TEAMMATE else "Opponent")
     return (f'<div class="band band--compact band--c-{"me" if seat == ME else "them"}">'
             f'<span class="band__ind who__k">{ind}</span>{who(seat)}{mid}{piles(seat)}'
             f'<span class="band__meters">{pips(seat)}</span></div>')
@@ -522,21 +537,21 @@ def desk_3p_table():
     return f'<div class="tbl tbl--3p">{q2}{q3}<div class="edge"></div>{me}</div>'
 
 
-def desk_4p_table():
+def desk_4p_table(team=False):
     """Twin Suns 4P, clockwise from you (spec): [P2][P3] / [you][P4]. Ground inside, space outside,
     bases on the inside corners. Each board has a one-line band in its quadrant; YOUR hand and actions
     get the full-width row along the bottom — half a quadrant is too narrow for a hand."""
     cw = 76
-    q2 = (f'<div class="q q--top q--tl" data-area="{THEM}">{mat(THEM)}{band_compact(THEM)}'
+    q2 = (f'<div class="q q--top q--tl" data-area="{THEM}">{mat(THEM)}{band_compact(THEM, 52, True, team)}'
           f'{arenas(THEM, False, cw)}{lbrow(THEM, "LLB", True)}</div>')
-    q3 = (f'<div class="q q--top q--tr" data-area="{P3}">{mat(P3)}{band_compact(P3)}'
+    q3 = (f'<div class="q q--top q--tr" data-area="{P3}">{mat(P3)}{band_compact(P3, 52, True, team)}'
           f'{arenas(P3, True, cw)}{lbrow(P3, "BLL", True)}</div>')
     q1 = (f'<div class="q q--bot q--bl" data-area="{ME}">{mat(ME)}{lbrow(ME, "LLB", False)}'
-          f'{arenas(ME, False, cw)}{band_compact(ME)}</div>')
+          f'{arenas(ME, False, cw)}{band_compact(ME, 48, True, team)}</div>')
     q4 = (f'<div class="q q--bot q--br" data-area="{P4}">{mat(P4)}{lbrow(P4, "BLL", False)}'
-          f'{arenas(P4, True, cw)}{band_compact(P4)}</div>')
+          f'{arenas(P4, True, cw)}{band_compact(P4, 52, True, team)}</div>')
     handrow = f'<div class="handrow4">{hand()}{actions("4p", "band__more")}</div>'
-    return f'<div class="tbl tbl--4p">{q2}{q3}<div class="edge"></div>{q1}{q4}{handrow}</div>'
+    return f'<div class="tbl tbl--4p{" tbl--team" if team else ""}">{q2}{q3}<div class="edge"></div>{q1}{q4}{handrow}</div>'
 
 
 def desk_home(mode, opps):
@@ -550,26 +565,26 @@ def desk_home(mode, opps):
 
 # ── PHONE COMPOSERS ────────────────────────────────────────────────────────────────────────────────
 
-def pq(seat, mode, top):
+def pq(seat, mode, top, team=False):
     """A phone board: theirs band → arenas → leaders/base; yours leaders/base → arenas → your band."""
     n = nlead(mode)
     if top:
         order = "L" * n + "B"
-        body = band_compact(seat, 28) + arenas(seat, False, 52) + lbrow(seat, order, True, n)
+        body = band_compact(seat, 36 if mode == "4p" else 28, mode == "4p", team) + arenas(seat, False, 52) + lbrow(seat, order, True, n)
     else:
         order = "B" + "L" * n
         body = lbrow(ME, order, False, n) + arenas(ME, False, 52) + band_phone_me(mode)
     return f'<div class="pq pq--{"top" if top else "me"}" data-area="{seat}">{mat(seat)}{body}</div>'
 
 
-def phone_table(mode, opps):
-    return (f'<div class="tbl ptbl">{"".join(pq(o, mode, True) for o in opps)}'
+def phone_table(mode, opps, team=False):
+    return (f'<div class="tbl ptbl">{"".join(pq(o, mode, True, team) for o in opps)}'
             f'<div class="edge"></div>{pq(ME, mode, False)}</div>')
 
 
-def phone_home(mode, opps):
+def phone_home(mode, opps, team=False):
     tiles = "".join(tile(o, phone=True) for o in opps)
-    zooms = "".join(pq(o, mode, True).replace('class="pq pq--top"', f'class="pq pq--top zoomv" data-zoom="{o}" hidden', 1)
+    zooms = "".join(pq(o, mode, True, team).replace('class="pq pq--top"', f'class="pq pq--top zoomv" data-zoom="{o}" hidden', 1)
                     for o in opps)
     return (f'<div class="homev phome"><div class="homev__top"><div class="pstrip">{tiles}</div>{zooms}{home_back()}</div>'
             f'<div class="edge"></div>{pq(ME, mode, False)}</div>')
@@ -594,25 +609,33 @@ def simbar(m):
     turn = "".join(
         f'<input class="seg__in u-vh" type="radio" name="turn-{m["key"]}" id="turn-{m["key"]}-{k}" data-turn="{k}"{" checked" if k == ME else ""}>'
         f'<label class="seg__opt ch" for="turn-{m["key"]}-{k}">{e(short(k))}</label>' for k in seats)
+    plan = ""
+    if m["mode"] != "2p":
+        k = m["key"]
+        plan = (f'<span class="simbar__home"><span class="lbl">Plan / Blast available</span><span class="seg">'
+                f'<input class="seg__in u-vh" type="radio" name="plan-{k}" id="plan-{k}-on" value="on" data-plan="on">'
+                f'<label class="seg__opt ch" for="plan-{k}-on">On</label>'
+                f'<input class="seg__in u-vh" type="radio" name="plan-{k}" id="plan-{k}-off" value="off" data-plan="off" checked>'
+                f'<label class="seg__opt ch" for="plan-{k}-off">Off</label></span></span>')
     turnbar = f'<span class="simbar__turn"><span class="lbl">Turn</span><span class="seg">{turn}</span></span>'
     return (f'<div class="simbar"><span class="lbl">Simulate</span>'
             f'<button class="swu2-btn swu2-btn--chip ch" type="button" data-sim="play">{e(opp)} plays a card</button>'
             f'<button class="swu2-btn swu2-btn--chip ch" type="button" data-sim="chat">{e(opp)} sends a chat</button>'
-            f'{home}{turnbar}</div>')
+            f'{home}{plan}{turnbar}</div>')
 
 
 def mock(m):
     phone = m["device"] == "phone"
-    mode, opps = m["mode"], m["opps"]
+    mode, opps, team = m["mode"], m["opps"], m.get("team", False)
     bg = f' style="--board-art:url(&quot;{BOARDS}/jtl-starfield{"-mobile" if phone else ""}.webp&quot;)"'
     if mode == "2p":
         views = phone_table(mode, opps) if phone else desk_2p()
     elif phone:
-        views = phone_table(mode, opps) + phone_home(mode, opps)
+        views = phone_table(mode, opps, team) + phone_home(mode, opps, team)
     else:
-        views = (desk_3p_table() if mode == "3p" else desk_4p_table()) + desk_home(mode, opps)
+        views = (desk_3p_table() if mode == "3p" else desk_4p_table(team)) + desk_home(mode, opps)
     home_cls = " is-home" if (phone and mode != "2p") else ""
-    cls = f'board board--tray board--{mode} board--{"phone" if phone else "desk"}{" board--mp" if mode != "2p" else ""}{home_cls}'
+    cls = f'board board--tray board--{mode} board--{"phone" if phone else "desk"}{" board--mp" if mode != "2p" else ""}{" board--team" if team else ""}{home_cls}'
     if phone:
         inner = f'{hud(True)}<div class="ph-scroll">{views}</div>{toast()}{flyout()}{tray(True)}'
     else:
@@ -644,6 +667,13 @@ NOTES = [
     ("", "4P", "The 2 &times; 2 table, clockwise from you (you bottom-left, Arenabot Gamma bottom-right). "
                "Every board has a one-line band in its quadrant. <em>Your hand and actions get the "
                "full-width bottom row</em>: a quadrant is too narrow for a hand of eight."),
+    ("", "Plan / Blast", "Contextual (ruled 2026-12-17): hidden unless the action is available, but their slot is "
+                         "reserved so the band never shifts. The <em>Plan / Blast available</em> switch above "
+                         "each 3P / 4P / 2v2 mock lights them."),
+    ("", "4P hands", "An opponent&rsquo;s hand in 4P is one card back with its count badged on it, like the piles. "
+                     "Your own hand keeps its full-width row and your mat stops above it."),
+    ("", "2v2", "Team Suns / 4P Always Two: you and your teammate side by side at the bottom, the other pair "
+                "across the top. Each mat wears a team rim; the bands read <em>Teammate</em> / <em>Opponent</em>."),
     ("", "Top bar", "In 3P / 4P the round, phase and menu buttons sit in a bar across the top instead of "
                     "the corner panel: a half-width band cannot give up the corner (the top-right "
                     "opponent&rsquo;s hand was left about 40px). The bar names the format on its left."),
@@ -702,7 +732,7 @@ def main():
 <div class="page">
   <header class="masthead">
     <h1>The Table &mdash; live mocks</h1>
-    <p>Six live boards: desktop and mobile, for 2P Premier, 3P and 4P. Everything is clickable: decks,
+    <p>Eight live boards: desktop and mobile, for 2P Premier, 3P, 4P and 2v2. Everything is clickable: decks,
     discards, resource rows, hands, any card, the top-right panel, the tray. The <em>Simulate</em>
     buttons fire an opponent&rsquo;s play and a chat message; on load the board plays one of each.</p>
     <ul class="changes">{notes}</ul>

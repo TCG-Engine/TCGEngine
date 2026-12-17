@@ -6,6 +6,7 @@
 //   node DevTools/ui-harness/swusim-table-xbrowser.mjs            (ENGINES=chromium to narrow; SHOTS=<dir> for screenshots)
 import fs from 'fs';
 import { chromium, firefox, webkit } from 'playwright';
+import { finish } from './lib/result.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3400/TCGEngine/';
 const SHOTS = process.env.SHOTS || '';
@@ -93,7 +94,7 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
         const m = await measure(p);
         check(m.tableRight, name, 'the page is a table (#swuTableRight present)');
         check(m.grounds.length === 4, name, `four ground arenas on screen (${m.grounds.length})`);
-        const midX = (m.W - (m.sidebar ? m.sidebar.w : 0)) / 2;
+        const midX = (m.W - (m.sidebarW || 0)) / 2;   // the table's columns split the width the log/chat column leaves (0 since the tray replaced it)
         const q = (pred) => m.grounds.find(pred);
         const ys = m.grounds.map(s => s.cy).sort((a, c) => a - c); const midY = (ys[0] + ys[ys.length - 1]) / 2;
         const quarters = [q(s => s.cx < midX && s.cy > midY), q(s => s.cx < midX && s.cy < midY), q(s => s.cx > midX && s.cy > midY), q(s => s.cx > midX && s.cy < midY)];
@@ -115,6 +116,13 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
         const byRow = {};
         for (const r of m.rows) (byRow[r.row] = byRow[r.row] || []).push(r);
         for (const [row, list] of Object.entries(byRow)) {
+          if (row === 'hand') {
+            // Owner ruling 2026-12-17: YOUR hand (and the Initiative / Pass cluster) is lifted out of the left column into its OWN full-width row along the bottom, so the
+            // column grid no longer pairs it. A TEAMMATE's face-up hand (team games) stays in the right column; an opponent's hand row is not rendered at all.
+            const mine = list.find(x => x.col === 'swuTableLeft'), others = list.filter(x => x.col !== 'swuTableLeft');
+            check(!!mine && mine.x <= 1 && mine.w >= vp.width - 2 && mine.y + mine.h <= vp.height + 1 && others.length <= 1 && others.every(x => x.w < vp.width / 2 + 2), name, `row "hand": YOUR hand is its own full-width bottom row (a teammate's, if any, stays in the right column): ${JSON.stringify(list.map(x => [x.col, Math.round(x.x), Math.round(x.w), Math.round(x.y), Math.round(x.h)]))}`);
+            continue;
+          }
           check(list.length === 2 && Math.abs(list[0].y - list[1].y) <= 1 && Math.abs(list[0].h - list[1].h) <= 1, name, `row "${row}" lines up across both columns: ${JSON.stringify(list.map(x => [x.col, Math.round(x.y), Math.round(x.h)]))}`);
         }
         check(Object.keys(byRow).length >= 6, name, `every table row is marked (${Object.keys(byRow)})`);
@@ -123,7 +131,7 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
         const wantSize = Math.max(36, Math.min(80, Math.floor((colW - 24 - 28) / 7)));
         check(m.cardSize === wantSize, name, `card size ${m.cardSize} = max(36, min(80, floor((${colW}-24-28)/7))) = ${wantSize}`);
         check(!m.homeVisible, name, 'no Home strip / carousel / Go back');
-        check(!!m.sidebar && Math.abs(m.sidebar.x + m.sidebar.w - m.W) <= 1 && Math.round(m.sidebar.w) === m.sidebarW && m.sidebarW > 0 && m.sidebar.h >= m.H - 1, name, `full-height ${m.sidebarW}px sidebar on the right: ${JSON.stringify(m.sidebar)}`);
+        check(!!m.sidebar && m.sidebarW === 0 && m.sidebar.y <= 1 && m.sidebar.w >= m.W - 2 && m.sidebar.h >= 30 && m.sidebar.h <= 60, name, `the HUD is a top bar and the log/chat column is gone (sidebarW ${m.sidebarW}): ${JSON.stringify(m.sidebar)}`);   // gameboard redesign Stage 3
         check(!m.hscroll, name, 'no horizontal page scroll');
         if (vp.width === 1600 && seat === 1) {
           // The teammate's hand: face-up in 4P Always Two, hidden (backs) in Team Suns; never clickable.
@@ -346,7 +354,7 @@ async function phoneChecks(b, engine) {
     await p.setViewportSize({ width: 1600, height: 1000 }); await p.waitForTimeout(1500);
     const m = await measure(p);
     const byRow = {}; for (const r of m.rows) (byRow[r.row] = byRow[r.row] || []).push(r);
-    const aligned = Object.values(byRow).every(l => l.length === 2 && Math.abs(l[0].y - l[1].y) <= 1);
+    const aligned = Object.entries(byRow).every(([k, l]) => k === 'hand' ? l.some(x => x.col === 'swuTableLeft' && x.x <= 1 && x.w >= 1598) : (l.length === 2 && Math.abs(l[0].y - l[1].y) <= 1));   // 'hand' = your own full-width bottom row (2026-12-17)
     check(!narrow && aligned && m.cardSize === 80, name, `700px stacks (wide=${narrow}); back at 1600 the rows line up (${aligned}) at card size 80 (${m.cardSize})`);
     await ctx.close();
   }
@@ -362,7 +370,7 @@ async function endgameChecks(b, engine) {
     await p.goto(`${BASE}NextTurn.php?folderPath=SWUSim&gameName=${g}&playerID=S&viewerPerspective=3`, { waitUntil: 'domcontentloaded' });
     await ready(p); await p.waitForTimeout(1200);
     const m = await measure(p);
-    const midX = (m.W - (m.sidebar ? m.sidebar.w : 0)) / 2;
+    const midX = (m.W - (m.sidebarW || 0)) / 2;   // the table's columns split the width the log/chat column leaves (0 since the tray replaced it)
     const ys = m.grounds.map(x => x.cy).sort((a, c) => a - c); const midY = (ys[0] + ys[ys.length - 1]) / 2;
     const q = (f) => (m.grounds.find(f) || {}).art || '';
     const got = [q(x => x.cx < midX && x.cy > midY), q(x => x.cx < midX && x.cy < midY), q(x => x.cx > midX && x.cy > midY), q(x => x.cx > midX && x.cy < midY)];
@@ -500,4 +508,4 @@ async function reviewChecks(b, engine) {
   }
 }
 console.log(`${checks - fails}/${checks} checks passed`);
-process.exit(fails ? 1 : 0);
+process.exit(finish(checks - fails, fails));
