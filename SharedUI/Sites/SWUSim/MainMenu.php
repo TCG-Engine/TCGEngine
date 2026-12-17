@@ -456,7 +456,7 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
 <?php if (SWUHighGroundCreateAllowed()): /* open to everyone since 2026-11-04 — JoinQueue.php enforces the same gate */ ?>
               <button data-act="highground" class="swu2-btn ch" type="button">Create a High Ground Lobby</button>
 <?php endif; ?>              <button data-act="alwaystwo" class="swu2-btn swu2-btn--primary ch" type="button" style="display: none;">Create a 1v1 Always Two Room</button>
-              <button data-act="alwaystwo4p" class="swu2-btn swu2-btn--primary ch" type="button" style="display: none;">Create a 4P Always Two Room</button>
+              <button data-act="alwaystwo4p" class="swu2-btn swu2-btn--primary ch" type="button" style="display: none;">Create a 2v2 Always Two Room</button>
               <button data-act="cancel" class="swu2-btn swu2-btn--quiet ch" type="button" data-close>Cancel</button>
             </div>
           </div>
@@ -796,6 +796,10 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
         <fieldset class="fs">
           <legend class="lg">Format</legend>
           <div class="seg">
+<?php if ($swuScenarios): /* Scenarios — an Arenabot game on fixed decks (SWUSim/Scenarios); shown once a scenario file exists */ ?>
+              <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-5" value="setup-scenarios">
+              <label class="seg__opt ch" for="alt-fmt-5">Scenarios</label>
+<?php endif; ?>
               <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-1" value="setup-highground" checked>
               <label class="seg__opt ch" for="alt-fmt-1">High Ground</label>
               <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-2" value="setup-dualingsuns">
@@ -806,11 +810,7 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
 <?php endif; ?>
 <?php if (!empty(SWUGetFormat('at4p-premier')['enabled'])): /* 4P Always Two — shown once the format is enabled (Formats.php) */ ?>
               <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-4" value="setup-alwaystwo4p">
-              <label class="seg__opt ch" for="alt-fmt-4">4P Always Two</label>
-<?php endif; ?>
-<?php if ($swuScenarios): /* Scenarios — an Arenabot game on fixed decks (SWUSim/Scenarios); shown once a scenario file exists */ ?>
-              <input class="seg__in u-vh" type="radio" name="alt-fmt" id="alt-fmt-5" value="setup-scenarios">
-              <label class="seg__opt ch" for="alt-fmt-5">Scenarios</label>
+              <label class="seg__opt ch" for="alt-fmt-4">2v2 Always Two</label>
 <?php endif; ?>
           </div>
         </fieldset>
@@ -2375,7 +2375,7 @@ $swuLogo = strval($swuSiteDef['branding']['logo'] ?? '');
     pvp:        { kind: 'Live play', title: 'PvP', desc: 'Queue against a live opponent, or open a private room.', art: 'ic27-pvp.webp', tint: 'var(--tint-pvp)' },
     highground: { kind: 'Private room', title: 'High Ground', desc: 'King of the hill: winner stays on, everyone else waits in line. Pick the card pool and your deck.', art: 'ic27-highground.webp', tint: 'var(--tint-hg)' },
     alwaystwo:  { kind: 'Private room', title: '1v1 Always Two', desc: 'Play two decks as a team against a friend. Your team takes one action per turn; lose both bases and you lose. Premier or Eternal.', art: 'ic27-pvp.webp', tint: 'var(--tint-hg)' },
-    alwaystwo4p: { kind: 'Private room', title: '4P Always Two', desc: 'Four people, two teams, one deck each. Your partner accepts every action your team takes. Premier or Eternal.', art: 'ic27-pvp.webp', tint: 'var(--tint-hg)' }
+    alwaystwo4p: { kind: 'Private room', title: '2v2 Always Two', desc: 'Four people, two teams, one deck each. Your partner accepts every action your team takes. Premier or Eternal.', art: 'ic27-pvp.webp', tint: 'var(--tint-hg)' }
   };
   // 1v1 Always Two's pools: its format is at1v1-<pool> (AppCore/SWU/Formats.php); every other pool is hidden in that mode.
   var A2_POOLS = ['premier', 'eternal'];

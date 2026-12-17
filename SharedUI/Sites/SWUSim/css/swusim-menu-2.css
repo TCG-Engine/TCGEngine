@@ -6345,3 +6345,19 @@ body:has(.ld-row) #ldPreview {
   body:has(.ld-row) .ld-podleads-h, body:has(.ld-row) .ld-podleads-body { display: none; }
   body:has(.ld-row) .ld-podleads--open .ld-podleads-body { display: grid; gap: var(--s-2); }
 }
+
+/* Fun Formats dialog (#setup-alternate) — the FORMAT toggle has up to five long labels ("1V1 ALWAYS TWO", "4P ALWAYS TWO"),
+   but the shared .seg is a 420px-capped equal-column grid, so each option got ~81px and the labels wrapped onto 2-3 lines
+   (owner, 2026-12-17). Here the options size to their TEXT instead: a wrapping flex row, no cap, labels on one line, roomy
+   padding that clears the chamfer. Scoped to this dialog — the two-option toggles elsewhere keep the equal-width grid.
+   ID-scoped (1-1-0 / 1-2-0) so it beats the shared .seg / .seg__opt and the legacy `.seg__opt { white-space: normal }` above. */
+#setup-alternate .seg {
+  display: flex;
+  flex-wrap: wrap;
+  max-inline-size: none;
+}
+#setup-alternate .seg__opt {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  padding-inline: var(--s-5, 20px);
+}

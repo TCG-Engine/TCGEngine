@@ -97,15 +97,15 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
     await page.locator('a.mode[href="#setup-alternate"]').click(); await sleep(400);
     const lab = page.locator('#setup-alternate label[for="alt-fmt-4"]');
     const offered = await lab.count();
-    check(offered === 1 && (await lab.textContent()).trim() === '4P Always Two', name, 'Fun Formats offers "4P Always Two"');
+    check(offered === 1 && (await lab.textContent()).trim() === '2v2 Always Two', name, 'Fun Formats offers "2v2 Always Two"');
     if (offered) {
       await lab.click(); await sleep(200);
       const note = await page.evaluate(() => { const n = document.querySelector('#setup-alternate [data-alt-note="setup-alwaystwo4p"]'); return n && getComputedStyle(n).display !== 'none' ? n.innerText : ''; });
       check(/two players per team/.test(note), name, `its rules note shows: "${note.slice(0, 80)}"`);
       await page.locator('dialog[open] button[data-act="alternate"]').click(); await sleep(500);
       const d = await page.evaluate(() => { const d = document.querySelector('dialog.setup[open]'); return d ? { id: d.id, mode: d.getAttribute('data-mode'), title: d.querySelector('.setup__title').textContent } : null; });
-      check(d && d.id === 'setup-pvp' && d.mode === 'alwaystwo4p' && d.title === '4P Always Two', name, `Continue opens the PvP setup in its 4P mode: ${JSON.stringify(d)}`);
-      check(await shown(page, '#setup-pvp button[data-act="alwaystwo4p"]') && !(await shown(page, '#setup-pvp .a2-deck2')), name, '"Create a 4P Always Two Room", one deck');
+      check(d && d.id === 'setup-pvp' && d.mode === 'alwaystwo4p' && d.title === '2v2 Always Two', name, `Continue opens the PvP setup in its 4P mode: ${JSON.stringify(d)}`);
+      check(await shown(page, '#setup-pvp button[data-act="alwaystwo4p"]') && !(await shown(page, '#setup-pvp .a2-deck2')), name, '"Create a 2v2 Always Two Room", one deck');
       check(!(await shown(page, '#setup-pvp button[data-act="join"]')) && !(await shown(page, '#setup-pvp button[data-act="private"]')), name, 'no Join Queue / plain private room in this mode');
       const pools = await page.evaluate(() => [...document.querySelectorAll('#pvp-pool option')].filter(o => !o.hidden).map(o => o.value));
       check(JSON.stringify(pools) === JSON.stringify(['premier', 'eternal']), name, `only Premier and Eternal: ${pools}`);
