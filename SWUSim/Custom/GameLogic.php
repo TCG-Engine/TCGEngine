@@ -3435,6 +3435,10 @@ function SWUAspectPenalty($player, $cardID, bool $asPilot = false): int {
         }
     }
 
+    // SKY_022 Coven Enclave: "Ignore the aspect penalties on units you play that share a name with a friendly
+    // leader." A UNIT play only — a Piloting card played as an upgrade ($asPilot) is a non-unit card.
+    if (!$asPilot && stripos(CardType($cardID) ?? '', 'Unit') !== false && _SWUSky022WaivesAspectPenalty(intval($player), (string)$cardID)) return 0;
+
     // SEC_009 Mon Mothma: "Ignore the aspect penalties on non-Villainy Official units you play."
     if (stripos(CardType($cardID) ?? '', 'Unit') !== false && HasTrait($cardID, 'Official')
             && strpos($raw, 'Villainy') === false && _SWUControlsMonMothma(intval($player))) {
@@ -7782,7 +7786,7 @@ function MainPhase() {
     // TODO: consecutive-pass tracking and TurnPlayer swap
     // Entered once per round, when the action phase's start (and, in round 1, SETUP) has drained — the only
     // round-1 "first action phase starts" hook, since ActionPhaseStart() does not run for round 1.
-    _SWUNabatFirstActionPhase();
+    _SWUFirstActionPhaseBases();
 }
 
 function DrawPhase() {
@@ -8969,8 +8973,43 @@ function ActionPhaseStart() {
 
     // JTL_028 Nabat Village — normally already resolved when setup ended (MainPhase); this is the fallback
     // for a game that never ran setup (a SkipPreGame fixture loads straight into MAIN). Once per game.
-    _SWUNabatFirstActionPhase();
+    _SWUFirstActionPhaseBases();
 
+    $playerID = $savedPID;
+}
+
+// Every base that says "When the first action phase starts: …" — ONE hook, called from MainPhase (round 1,
+// when setup has drained) and from ActionPhaseStart (fallback for a game that never ran setup). Once per
+// game per player, guarded by SWU_FIRSTAP_BASE_DONE (a player has one base, so one flag is enough; nothing
+// sweeps this prefix, so it lives the whole game like SWU_NABAT_BOTTOM_DONE).
+//   SKY_027 The Imperial Palace · SKY_028 Caretaker Village · SKY_021 Tomb of Bane (cards/sky/*.php).
+// JTL_028 Nabat Village keeps its own function (its +3 hand / no-mulligan halves live in pregame setup).
+// ⚠ Resolution order across seats is seat order. The CR lets the initiative player order simultaneous
+// triggers, but these three are independent (own hand / own deck) except 027's "each player draws", which
+// is unordered by nature, so no seat can observe the difference.
+function _SWUFirstActionPhaseBases(): void {
+    global $playerID;
+    _SWUNabatFirstActionPhase();
+    $savedPID = $playerID;
+    foreach (GetLiveSeatsArray() as $p) {
+        $p = intval($p);
+        $cid = '';
+        foreach (GetBase($p) as $bObj) {
+            if (empty($bObj->removed)) { $cid = (string)($bObj->CardID ?? ''); break; }
+        }
+        if (!in_array($cid, ['SKY_021', 'SKY_027', 'SKY_028'], true)) continue;
+        if (GlobalEffectCount($p, 'SWU_FIRSTAP_BASE_DONE') > 0) continue;   // first action phase only
+        AddGlobalEffects($p, 'SWU_FIRSTAP_BASE_DONE');
+        $playerID = $p;
+        // LOG-ONLY source (SWULogInlineSource), never SWULogWithSource: that SETS the stored source, and a draw made
+        // while a stored source exists in the action phase is treated as "inside a triggered ability" — it queues a
+        // SWU_RELEASE_DRAW_TRIGGERS CUSTOM that nothing here drains, leaving a stray pending decision on this seat.
+        SWULogInlineSource($p, $cid, function () use ($p, $cid) {
+            if ($cid === 'SKY_027')      _SWUSky027FirstActionPhase($p);
+            elseif ($cid === 'SKY_028')  _SWUSky028FirstActionPhase($p);
+            else                         _SWUSky021FirstActionPhase($p);
+        });
+    }
     $playerID = $savedPID;
 }
 
