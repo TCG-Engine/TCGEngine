@@ -33,6 +33,8 @@ Bot: default rules `bolster` / `inherit` in `Custom/BotRules.php`; smoke decks i
 - Tests: `Tests/Cases/sky/{TheImperialPalace,CaretakerVillage,TombOfBane,CovenEnclave}.md` (8 + 12 + 15 + 11 = 46 sections, each file with a `COVERAGE:` ledger); every guard mutated and red for its own section. Suite 15163 → 15209 passed, 0 failed.
 - **No official ruling exists for any of the four (SKY is a preview set)** — judgement calls: 021's YESNO-then-search shape (follows TWI_201's discard-and-bottom), 022's "friendly leader" scope (leader slots + team + leader units), and seat-order resolution of the three phase-start bases.
 
+**Batch 4 (2026-12-18, `--iterative`):** SKY_107 Shmi Skywalker (Don't Look Back) — When Played: `SWUQueueInherit('Force', 'SKY_107#SEARCH')` then the standard `DoTopDeckSearch(5, Force UNIT, 1)`; no new seam. `cards/sky/ShmiSkywalker_DontLookBack.php`, `Tests/Cases/sky/ShmiSkywalker_DontLookBack.md` (15 sections, `COVERAGE:` ledger; modes=2P only). Mutated: inherit gate, inherit trait, unit filter, Force filter, window 4/6 each red for their own section; the empty-deck guard was redundant and deleted. Mock text/stats/aspects verified against the SWUDB image. No official ruling (preview set).
+
 ## Open
 
 - **Bolster × the host's When Defeated (combat rescue):** the engine frees a captive AFTER the host's When Defeated batch is queued (CR: not in

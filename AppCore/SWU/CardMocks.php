@@ -20,6 +20,79 @@
 //   imageUrl, imageUrlBack,
 //   leaderUnitTitle, leaderUnitSubtitle, leaderUnitTrait[], leaderUnitArena, leaderUnitType
 return array (
+  'MOB1_001' => 
+  array (
+    'title' => 'Kix',
+    'subtitle' => 'Clone Medic',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Rare',
+    'set' => 'MOB1',
+    'cost' => 4,
+    'power' => 3,
+    'hp' => 4,
+    'aspect' => 
+    array (
+      0 => 'Vigilance',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Republic',
+      1 => 'Clone',
+      2 => 'Trooper',
+    ),
+    'text' => 'When Played/On Attack: You may heal up up to 2 damage from another friendly unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => '',
+    'imageUrlBack' => '',
+    'imageSource' => 'upload',
+    'frame' => 
+    array (
+      'zoom' => 1,
+      'offsetX' => 0,
+      'offsetY' => 0,
+    ),
+  ),
+  'MOB1_002' => 
+  array (
+    'title' => 'Tup',
+    'subtitle' => 'Not Himself',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Rare',
+    'set' => 'MOB1',
+    'cost' => 5,
+    'power' => 4,
+    'hp' => 4,
+    'aspect' => 
+    array (
+      0 => 'Aggression',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Republic',
+      1 => 'Clone',
+      2 => 'Trooper',
+    ),
+    'text' => 'When Played: Deal 1 damage to each other ground unit.
+When Defeated: Deal 2 damage to each ground unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => '',
+    'imageUrlBack' => '',
+    'imageSource' => 'upload',
+    'frame' => 
+    array (
+      'zoom' => 1,
+      'offsetX' => 0,
+      'offsetY' => 0,
+    ),
+  ),
   'SKY_003' => 
   array (
     'title' => 'Kylo Ren',
@@ -447,6 +520,33 @@ Overwhelm (When attacking an enemy unit, deal excess damage to the opponent\'s b
     'deployText' => '',
     'unique' => true,
     'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/103.png',
+    'imageUrlBack' => '',
+  ),
+  'SKY_107' => 
+  array (
+    'title' => 'Shmi Skywalker',
+    'subtitle' => 'Don\'t Look Back',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Uncommon',
+    'set' => 'SKY',
+    'cost' => 1,
+    'power' => 2,
+    'hp' => 2,
+    'aspect' => 
+    array (
+      0 => 'Command',
+      1 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Fringe',
+    ),
+    'text' => 'When Played: You may inherit Force. If you do, search the top 5 cards of your deck for a Force unit, reveal it, and draw it. (Put the other cards on the bottom of your deck in a random order.)',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/107.png',
     'imageUrlBack' => '',
   ),
   'SKY_115' => 
