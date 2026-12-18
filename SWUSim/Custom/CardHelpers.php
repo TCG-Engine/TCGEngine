@@ -757,7 +757,11 @@ if (!function_exists('SWUOfferDiscard')) {
         // never passed the flag, so on a 1-card hand — or, for the FILTERED ones, on any board with ≤1
         // matching card — the player was told to discard something they were never shown.
         // Opt out with 'showHandIfAuto' => false if a future card discards from a hand it may not look at.
-        $showHand = (($opts['showHandIfAuto'] ?? true) && count($targets) <= 1);
+        // ⚠ 'opp' ONLY. An own-hand discard ('from' => 'own': Battle Fury, J-Type Nubian Starship, Favorable Delegate, …) has no look at anyone's
+        // hand, and this queued the "Opponent's hand" popup (+ SWURecordHandSeen) for the discarding player whenever their own discard
+        // auto-resolved — bug report 2026-12-18 "it shows me the cards in the hand of the opponent". The comment above always said "only
+        // meaningful for 'opp'"; the 2026-08-18 default-on change dropped that condition from the code.
+        $showHand = ($from !== 'own' && ($opts['showHandIfAuto'] ?? true) && count($targets) <= 1);
         if (!empty($targets)) {
             $prompt   = $opts['prompt']   ?? $default;
             $question = $opts['question'] ?? $prompt;

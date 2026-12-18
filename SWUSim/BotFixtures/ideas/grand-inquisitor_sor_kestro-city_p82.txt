@@ -1,0 +1,34 @@
+# Self-play fixture — Grand Inquisitor, Hunting the Jedi (SOR_011) - Kestro City
+# Source: player report 2026-12-18 (the bot "kills off already damaged units instead of using his ability on undamaged units to make them ready").
+#   A synthetic Aggression/Villainy go-wide list of small bodies (power 3 or less, so the leader's Action has targets), not a real tournament
+#   list. Built for the p82 'inquisitor' smoke / paired run. Style label is MY read, AWAITING THE OWNER'S CHECK.
+# Style: softaggro
+
+Leader
+1 SOR_011
+
+Base
+1 SOR_027
+
+Deck
+3 SOR_128
+3 SOR_130
+3 SHD_134
+3 SHD_136
+3 SOR_161
+3 SOR_162
+3 SHD_162
+3 SHD_165
+3 SHD_167
+3 SOR_227
+3 SOR_229
+1 SOR_133
+1 SHD_137
+1 SOR_131
+1 SOR_160
+1 SOR_156
+2 SOR_164
+2 SOR_134
+3 SOR_172
+2 SOR_139
+3 SOR_168

@@ -1403,6 +1403,11 @@ function SWUBotScoreAction(array $ctx, array $action, int $index): float {
         && ($lv = SWUBotViewForMz($seat, $c)) !== null) {
         return (_SWUBotLastSwingValue($ctx, $lv, $boost, $W, true) ?? -SWU_BOT_NEVER_SAC_COST) - $index * 1e-6;
     }
+    // Feature 'inquisitor' (p82): SOR_011 Grand Inquisitor's friendly pick — never a unit under 3 HP, an exhausted one over a ready one.
+    if (SWUBotFeatureOn('inquisitor') && $onBoard && preg_match('/^SOR_011#([01])$/', $head, $im) && ($iv = SWUBotViewForMz($seat, $c)) !== null) {
+        _SWUBotFired('inquisitor', $seat);
+        return _SWUBotInquisitorValue($iv, $im[1] === '0' ? 2 : 1, $W) - $index * 1e-6;
+    }
     // "Defeat a friendly unit" as a cost: declining is worth giving up 1 point of unit value, so a MAY
     // sacrifice takes only a token, a cheap unit, or one whose When Defeated pays it back.
     if ($c === 'PASS') {
@@ -5341,6 +5346,7 @@ function _SWUBotLastSwingValue(array $ctx, array $v, int $boost, array $W, bool 
 function _SWUBotAbilityValue(array $ctx, array $action, array $W): float {
     $seat = intval($ctx['seat']);
     if (_SWUBotHostileActionNoTarget($seat, $action)) return -0.5;   // feature 'nohostiletarget' (p50, end of file)
+    if (_SWUBotInquisitorActionPointless($seat, $action, $W)) return -0.5;   // feature 'inquisitor' (p82, end of file)
     if (($ev = _SWUBotEngineActionValue($ctx, $seat, $action, $W)) !== null) return $ev;   // step 3 features (p52, end of file)
     if (($lv = SWUBotLeverFirst('ability', $ctx, $seat, $action, $W)) !== null) return $lv;   // lever registry (BotLevers.php)
     // Feature 'landoflip' (p42): a Credit is already banked and the flip is available now — the Action is not needed (owner: "the ability
@@ -6178,4 +6184,36 @@ function _SWUBotOutpostEpicWorth(int $seat): bool {
         if ((intval($u['shields']) > 0 || intval($u['upgrades'] ?? 0) > 0) && SWUBotUnitIsDoomed($u)) return true;
     }
     return false;
+}
+
+// ── Feature 'inquisitor' (p82) — SOR_011 Grand Inquisitor ─────────────────────────────────────────────────────────────────────────────
+// Front: "Action [Exhaust]: Deal 2 damage to a friendly unit with 3 or less power and ready it." Deployed: "On Attack: You may deal 1 damage to
+// another friendly unit with 3 or less power and ready it." Player report 2026-12-18: the bot "is killing off already damaged units, instead of
+// using his ability on undamaged units to make them ready … instruct the AI not to use this ability on units that have fewer than 3 HP."
+// Three faults, all measured on a built board (.claude/tmp/inquisitor_probe.php):
+//   · the Action is a flat W['ability'] (0.40) whatever the targets, so with no attack left to take it beats Pass — even when EVERY target dies;
+//   · the tooltip "Deal_2_damage_to_a_friendly_unit…" reads as hostile damage, the target pick was the generic score (the 'mix' board chose a unit
+//     that was already READY — 2 damage for nothing — over the exhausted one it could have readied);
+//   · nothing priced the kill of my own unit.
+// The point of the ability is READYING: an exhausted unit that comes back to attack. So a target is worth its re-attack (W['base'] × attack power);
+// a READY unit gains nothing and only takes the damage; and — the owner's rule — a unit with fewer than 3 HP REMAINING is never a target (the 2 damage
+// would defeat it; the deployed side's 1 damage is held to the same bar). The Action waits while no friendly unit qualifies; the deployed MAY
+// declines (PASS 0 beats a negative pick).
+const SWU_BOT_INQUISITOR_MIN_REMAINING_HP = 3;
+function _SWUBotInquisitorValue(array $v, int $dmg, array $W): float {
+    if (intval($v['remaining']) < SWU_BOT_INQUISITOR_MIN_REMAINING_HP) return -SWU_BOT_NEVER_SAC_COST;
+    if (!empty($v['ready'])) return -0.5 - 0.1 * $dmg;                                   // already ready: the damage buys nothing
+    return floatval($W['base'] ?? 0.6) * max(0, intval($v['attackPower'])) - 0.05 * $dmg;   // exhausted: the attack it gets back
+}
+// The front Action is worth taking only when some friendly unit (power 3 or less) is a positive target.
+function _SWUBotInquisitorActionPointless(int $seat, array $action, array $W): bool {
+    if (!SWUBotFeatureOn('inquisitor')) return false;
+    $l = _SWUBotActionLeader($seat, $action);
+    if ($l === null || strval($l->CardID ?? '') !== 'SOR_011') return false;
+    foreach (SWUBotUnits($seat) as $v) {
+        if (intval($v['power']) > 3) continue;
+        if (_SWUBotInquisitorValue($v, 2, $W) > 0) return false;
+    }
+    _SWUBotFired('inquisitor', $seat);
+    return true;
 }
