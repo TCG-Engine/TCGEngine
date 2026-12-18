@@ -556,6 +556,8 @@ if (($_GET['folderPath'] ?? '') === 'SWUSim' && !isset($_GET['swuEmbed'])) {
 
     <?php if ($folderPath === 'SWUSim'): /* the shared card-preview hover delay jsInclude.js reads */ ?>
     <script src="./Core/SWUSimCardPreviewDelay.js?v=<?php echo filemtime('./Core/SWUSimCardPreviewDelay.js'); ?>"></script>
+    <?php /* the docked card-info panel (hover / long-press): art + rules text + keyword meanings + lasting effects */ ?>
+    <script src="./Core/SWUCardInfoPanel.js?v=<?php echo filemtime('./Core/SWUCardInfoPanel.js'); ?>"></script>
     <?php endif; ?>
     <script src="./Core/jsInclude.js?v=<?php echo filemtime('./Core/jsInclude.js'); ?>"></script>
     <?php if ($folderPath === 'SWUSim'): /* localized card art (images only): rewrites SWU card-art URLs */ ?>

@@ -474,6 +474,40 @@ function ShowLeaderFacesDetail(e, faces, fallbackSource, avoidEl, requestToken) 
   });
 }
 
+// ── SWUSim card-info panel (Core/SWUCardInfoPanel.js) ─────────────────────────────────────────────────────────
+// SWUSim previews open a DOCKED info panel (art + rules text + keyword meanings + lasting effects) instead of the
+// cursor-following image. Opt-in by app: every other folderPath keeps the preview below byte-for-byte.
+function UseSWUCardInfoPanel() {
+  var f = document.getElementById("folderPath");
+  return !!(f && f.value === "SWUSim" && window.SWUCardInfoPanel && typeof window.SWUCardInfoPanel.open === "function");
+}
+
+function IsSWUCardInfoModalOpen() {
+  return !!(window.SWUCardInfoPanel && typeof window.SWUCardInfoPanel.mode === "function" && window.SWUCardInfoPanel.mode() === "modal");
+}
+
+// "…/WebpImages/mock_SOR_009_back.webp" -> "SOR_009". The panel's printed-text fallback and the leader/token
+// lookups want the bare CardID, never a face or art-variant suffix.
+function SWUCardIDFromArtSrc(src) {
+  var m = /\/([^\/?#]+?)\.(webp|png|jpg)(\?|#|$)/i.exec(src || "");
+  if (!m) return "";
+  return m[1].replace(/^mock_/, "").replace(/_(back|cropped|concat)$/i, "");
+}
+
+// opts.noMz: a sub-card (upgrade sliver) sits INSIDE a unit's data-mzid — asking the server about the host would
+// describe the unit, not the upgrade, so a sub-card is shown with art + printed text only.
+function ShowSWUCardInfo(e, artSrc, faces, opts) {
+  opts = opts || {};
+  var t = e && e.target;
+  var has = t && typeof t.closest === "function";
+  var host = (has && !opts.noMz) ? t.closest("[data-mzid], [data-mz]") : null;
+  var mz = host ? (host.getAttribute("data-mzid") || host.getAttribute("data-mz") || "") : "";
+  var cardEl = (has && t.closest("a, [data-card-detail-preview], [data-subcard-id], [data-mzid], [data-mz]")) || t;
+  var o = { cardEl: cardEl, cardID: opts.cardID || SWUCardIDFromArtSrc(artSrc), mzID: mz, artSrc: artSrc, faces: faces || null };
+  if (IsTouchPreviewEvent(e)) window.SWUCardInfoPanel.openModal(o);
+  else window.SWUCardInfoPanel.open(o);
+}
+
 function ShowDetail(e, imgSource, avoidEl, requestToken, singleFace) {
   if (IsCardDetailSuppressed()) return;
   if (typeof requestToken !== "number") requestToken = ++cardDetailRequestToken;
@@ -485,6 +519,7 @@ function ShowDetail(e, imgSource, avoidEl, requestToken, singleFace) {
   imgSource = imgSource.replace("/concat/", "/WebpImages/");
   imgSource = imgSource.replace(".png", ".webp");
   var leaderFaces = singleFace ? null : CardDetailLeaderFaces(imgSource);
+  if (UseSWUCardInfoPanel() && !window._swuLegacyCardPreview) { ShowSWUCardInfo(e, imgSource, leaderFaces); return; }
   if (leaderFaces) { ShowLeaderFacesDetail(e, leaderFaces, originalSource, avoidEl, requestToken); return; }
   var el = document.getElementById("cardDetail");
   var cx = e.clientX, cy = e.clientY; // capture: pointer may move before the image loads
@@ -558,6 +593,7 @@ function ShowSubcardDetail(e, imgEl, options) {
     // A leader attached as a PILOT renders its "_back" (Leader Unit) face here; preview both faces like
     // any other leader (owner 2026-10-01). Hover and long-press both come through this function.
     var pilotFaces = CardDetailLeaderFaces(src);
+    if (UseSWUCardInfoPanel()) { ShowSWUCardInfo(e, src, pilotFaces, { noMz: true }); return; }
     if (pilotFaces) { ShowLeaderFacesDetail(e, pilotFaces, src, null, requestToken); return; }
     var el = document.getElementById('cardDetail');
     // Subcards have no natural dimensions to hand ComputeCardDetailSize (the image is not
@@ -638,10 +674,12 @@ function PinTopCardPeek(e, el) {
   if (!src) return;
   clearTimeout(showDetailTimeout);   // drop the focus/hover dwell this same click started
   if (Date.now() < suppressMouseCardDetailUntil) {
-    ShowDetail({ type: "touchlongpress", target: el, clientX: e.clientX, clientY: e.clientY }, src, null);
+    window._swuLegacyCardPreview = true;
+    try { ShowDetail({ type: "touchlongpress", target: el, clientX: e.clientX, clientY: e.clientY }, src, null); } finally { window._swuLegacyCardPreview = false; }
     return;
   }
-  ShowDetail(e, src, el);
+  window._swuLegacyCardPreview = true;   // a CLICK-pinned peek is not a hover/long-press: it keeps the pinned image preview
+  try { ShowDetail(e, src, el); } finally { window._swuLegacyCardPreview = false; }
   cardDetailPinned = true;   // AFTER ShowDetail — it refuses to open while pinned (IsCardDetailSuppressed)
 }
 
@@ -654,6 +692,14 @@ function ShowMiniCardDetail(e, el, options) {
 
 function HideCardDetail(force) {
   if (!force && freezeCardDetailUntilMouseMove) return;
+  // SWUSim info panel: a long-press MODAL is dismissed only by its own ✕ / outside tap / Escape / Back (or a forced
+  // hide) — the stray synthetic mouseout a phone fires must not close it. A desktop hover panel closes after a short
+  // grace, so crossing the gap between two cards doesn't flicker.
+  if (window.SWUCardInfoPanel && window.SWUCardInfoPanel.isOpen()) {
+    if (force) window.SWUCardInfoPanel.close();
+    else if (window.SWUCardInfoPanel.mode() === "modal") return;
+    else window.SWUCardInfoPanel.closeSoon();
+  }
   // A persistent touch preview is dismissed only by an explicit force call — the tap handled in
   // BeginCardDetailLongPress, or a rotation. Every card carries an inline onmouseout=
   // 'HideCardDetail()' (UILibraries:297), and touch platforms fire a SYNTHETIC mouseout when the
@@ -746,6 +792,9 @@ function BeginCardDetailLongPress(e) {
   // tapping flip bumped cardDetailRequestToken 9 -> 10 and left #cardDetail with only its <img>.)
   suppressMouseCardDetailUntil = Date.now() + 900;
 
+  // Touches on the SWUSim info panel / its scrim belong to the panel (scroll, ✕, tap-outside) — never a new long-press.
+  if (e && e.target && typeof e.target.closest === "function" && e.target.closest("#swuCardInfo, #swuCardInfoScrim")) return;
+
   // The preview's own controls (X, leader flip) must be allowed to handle their tap. This handler
   // is registered at document level in CAPTURE phase, so without this exemption it would dismiss
   // the preview before the flip button's own click listener ever ran — the button would look dead.
@@ -812,7 +861,7 @@ function EndCardDetailLongPress(e) {
   // A touch preview stays up after the finger lifts so the card can actually be read; it is
   // dismissed by the next tap (see BeginCardDetailLongPress). Desktop and any non-persistent
   // preview still hide here.
-  if (!cardDetailPersistent) HideCardDetail(true);
+  if (!cardDetailPersistent && !IsSWUCardInfoModalOpen()) HideCardDetail(true);
   if (e && typeof e.preventDefault === "function" && e.cancelable) e.preventDefault();
   if (e && typeof e.stopPropagation === "function") e.stopPropagation();
 }
@@ -828,7 +877,7 @@ document.addEventListener("click", function(e) {
   // (EndCardDetailLongPress), which is exactly when the player reaches for the X or the leader
   // flip — without this the button would be rendered, tappable, and silently dead on a real phone.
   if (e && e.target && typeof e.target.closest === "function" &&
-      e.target.closest("[data-card-detail-control]")) return;
+      e.target.closest("[data-card-detail-control], #swuCardInfo, #swuCardInfoScrim")) return;
   if (Date.now() >= suppressNextCardDetailClickUntil) return;
   suppressNextCardDetailClickUntil = 0;
   if (e && typeof e.preventDefault === "function") e.preventDefault();
