@@ -159,7 +159,8 @@ $swuDir = __DIR__ . '/../SWUSim/';
 function SWUBotTestParseArgs($argv) {
   $args = ['deck' => null, 'deck2' => null, 'maxSteps' => 3000, 'maxRounds' => 0, 'verbose' => false, 'firstPlayer' => 1,
            'seed' => 'swusimbotselfplay00000000000000', 'games' => 1, 'chooser' => 'first-legal', 'chooser2' => null,
-           'memoryOnly' => false, 'workers' => 2, 'superset' => [], 'fork' => false, 'swupgn' => false, 'cardPool' => null];
+           'memoryOnly' => false, 'workers' => 2, 'superset' => [], 'fork' => false, 'swupgn' => false, 'cardPool' => null,
+           'jobsFile' => null, 'jobsDir' => null, 'out' => null, 'variant' => '', 'gameTimeout' => 90, 'logOut' => null];
   foreach (array_slice($argv, 1) as $arg) {
     if (str_starts_with($arg, '--deck=')) $args['deck'] = substr($arg, 7);
     elseif (str_starts_with($arg, '--deck2=')) $args['deck2'] = substr($arg, 8);
@@ -187,6 +188,13 @@ function SWUBotTestParseArgs($argv) {
     // pcntl_fork()s a child per game, instead of proc_open'ing a fresh PHP that re-loads ~1,600 card files (~0.3 s) per game.
     // Each child starts from the same untouched post-bootstrap image, so games stay as independent as separate processes.
     elseif ($arg === '--fork') $args['fork'] = true;
+    // JOBS mode (2026-12-20): one engine boot, a pcntl_fork per job line "<deck1> <deck2> <seed>" (decks are <jobs-dir>/<name>.txt, first player 1, each seat
+    // on heuristic-<its deck's "# Style:">[@variant]), written like sweep_fixtures.sh's run_one: <out>/games/<key>.tsv, logs/<key>.log, traces/<key>.jsonl.
+    elseif (str_starts_with($arg, '--jobs-file=')) $args['jobsFile'] = substr($arg, 12);
+    elseif (str_starts_with($arg, '--jobs-dir=')) $args['jobsDir'] = rtrim(substr($arg, 11), '/');
+    elseif (str_starts_with($arg, '--out=')) $args['out'] = rtrim(substr($arg, 6), '/');
+    elseif (str_starts_with($arg, '--variant=')) $args['variant'] = substr($arg, 10);
+    elseif (str_starts_with($arg, '--game-timeout=')) $args['gameTimeout'] = max(0.05, floatval(substr($arg, 15)));   // seconds, fractions allowed
     // SUPERSET research mode (owner 2026-10-01): fold each deck's Sideboard section into its main deck.
     // `--superset` folds BOTH seats; `--superset=1` / `--superset=2` folds ONE, so a deck's own sideboard answers
     // can be measured apart from the opponent's dilution (owner 2026-10-01). Held as the list of folded seats.
@@ -218,10 +226,14 @@ if ($args['memoryOnly']) {
 $fixtureDir = __DIR__ . '/../SWUSim/BotFixtures';
 $deckPath1 = $args['deck'] ?? ($fixtureDir . '/premier_deck_a.txt');
 $deckPath2 = $args['deck2'] ?? ($fixtureDir . '/premier_deck_b.txt');
+if ($args['jobsFile'] !== null) {
+  $deckText1 = $deckText2 = '';   // JOBS mode: every forked child loads its own job's decks (SWUBotTestRunJobs)
+} else {
 if (!is_file($deckPath1)) { fwrite(STDERR, "deck file not found: $deckPath1\n"); exit(1); }
 if (!is_file($deckPath2)) { fwrite(STDERR, "deck file not found: $deckPath2\n"); exit(1); }
 $deckText1 = file_get_contents($deckPath1);
 $deckText2 = file_get_contents($deckPath2);
+}
 // --superset folds each fixture's Sideboard section into its main deck (SWUBotFixtureSuperset). A deck WITHOUT a
 // sideboard is REFUSED rather than run as-is: a "superset" game that silently played a game-1 list would be
 // indistinguishable from a real one in the results, and would quietly dilute the arm being measured.
@@ -512,6 +524,10 @@ function SWUBotTestRunSweep(array $args, $selfPath) {
   foreach (array_unique($gapLines) as $gap) echo "  GAP {$gap}\n";
   foreach (array_unique($signals) as $signal) echo "  SIGNAL {$signal}\n";
   SWUBotTestPrintCoverage($coverage, "[SWEEP COVERAGE] offered/chosen/applied by action family, all {$games} game(s), chooser={$args['chooser']}");
+  if (function_exists('apcu_sma_info')) {   // a leak shows here: finished games must leave ~nothing in the shared cache
+    $sma = apcu_sma_info(true);
+    printf("[SWEEP APCU] used=%.2f MB of %.2f MB\n", (($sma['seg_size'] ?? 0) - ($sma['avail_mem'] ?? 0)) / 1048576, ($sma['seg_size'] ?? 0) / 1048576);
+  }
   echo "[SWEEP SUMMARY] {$passed}/{$games} games passed | gaps={$totalGaps} | controller failure signals="
      . count(array_unique($signals)) . "\n";
   $invalid = SWUBotTestPrintSweepMetrics($metrics);
@@ -558,7 +574,94 @@ function SWUBotTestPrintSweepMetrics(array $metrics) {
   return $invalid;
 }
 
-if ($args['games'] > 1) {
+// ── JOBS mode: a whole fixture sweep from ONE engine boot (see --jobs-file above) ───────────────────────────────────────────────
+// Returns an exit code in the parent, null in a forked child (which then plays its one job on the normal single-game path). The parent writes what
+// sweep_fixtures.sh's run_one writes, so results.tsv is interchangeable: a game's folder is deleted once its results are read (a failed game's is kept).
+function SWUBotTestRunJobs(array $args) {
+  if (!function_exists('pcntl_fork')) { fwrite(STDERR, "--jobs-file needs the pcntl extension (Dockerfile dev stage).\n"); return 1; }
+  foreach (['jobsDir', 'out'] as $need) if (empty($args[$need])) { fwrite(STDERR, "--jobs-file needs --jobs-dir= and --out=\n"); return 1; }
+  if (!is_file($args['jobsFile'])) { fwrite(STDERR, "jobs file not found: {$args['jobsFile']}\n"); return 1; }
+  $out = $args['out']; $dir = $args['jobsDir'];
+  foreach (['games', 'logs', 'traces'] as $sub) if (!is_dir("$out/$sub")) @mkdir("$out/$sub", 0777, true);
+  $style = [];
+  $chooserFor = function (string $deck) use (&$style, $dir, $args) {
+    if (!isset($style[$deck])) {
+      if (!is_file("$dir/$deck.txt")) { fwrite(STDERR, "jobs: no deck $dir/$deck.txt\n"); exit(1); }
+      $style[$deck] = preg_match('/^# Style:\s*(\S+)/m', file_get_contents("$dir/$deck.txt"), $m) ? $m[1] : 'midrange';
+    }
+    return 'heuristic-' . $style[$deck] . ($args['variant'] !== '' ? '@' . $args['variant'] : '');
+  };
+  $queue = [];
+  foreach (file($args['jobsFile'], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+    $p = preg_split('/\s+/', trim($line));
+    if (count($p) < 3) continue;
+    [$a, $b, $seed] = $p;
+    $queue[] = ['a' => $a, 'b' => $b, 'seed' => $seed, 'key' => "$a.$b.$seed"];
+  }
+  $workers = max(1, intval($args['workers'])); $running = []; $done = 0; $failed = 0; $t0 = microtime(true);
+  $finish = function (array $job, array $outLines, bool $timedOut) use ($out, &$done, &$failed) {
+    $g = ''; $m = ''; $r = '';
+    foreach ($outLines as $line) {
+      if ($g === '' && preg_match('/^\[INFO\] game created: (\S+)/', $line, $mm)) $g = $mm[1];
+      elseif ($m === '' && str_starts_with($line, 'SWUBOT_METRICS ')) $m = $line;
+      elseif ($r === '' && str_starts_with($line, '[RESULT] ')) {
+        $j = json_decode(substr($line, 9), true);
+        if (is_array($j)) { unset($j['coverage']); $r = '[RESULT] ' . json_encode($j, JSON_UNESCAPED_SLASHES); }
+      }
+    }
+    if ($r === '' || $timedOut) $r = '[RESULT] {"fail":99,"failureSignal":"timeout","game":"' . $g . '"}';
+    $numeric = ctype_digit($g);
+    if ($numeric && !is_file("$out/logs/{$job['key']}.log")) foreach ((@file("SWUSim/Games/$g/Gamestate.txt") ?: []) as $l) { if (str_contains($l, '<NL>')) { file_put_contents("$out/logs/{$job['key']}.log", $l); break; } }
+    $row = implode("\t", [$job['a'], $job['b'], $job['seed'], $m, $r, $g]) . "\n";
+    file_put_contents("$out/games/{$job['key']}.tsv.tmp", $row); rename("$out/games/{$job['key']}.tsv.tmp", "$out/games/{$job['key']}.tsv");
+    $ok = str_contains($r, '"fail":0');
+    if ($numeric && $ok && strlen($g) >= 1) { foreach (glob("SWUSim/Games/$g/*") ?: [] as $f) @unlink($f); @rmdir("SWUSim/Games/$g"); }
+    $done++; if (!$ok) $failed++;
+  };
+  while (!empty($queue) || !empty($running)) {
+    while (!empty($queue) && count($running) < $workers) {
+      $job = array_shift($queue);
+      if (is_file("$out/games/{$job['key']}.tsv") && filesize("$out/games/{$job['key']}.tsv") > 0) { $done++; continue; }   // resumable, like run_one
+      $outPath = tempnam(sys_get_temp_dir(), 'swujob-out-');
+      $pid = pcntl_fork();
+      if ($pid === -1) throw new RuntimeException("Could not fork job {$job['key']}.");
+      if ($pid === 0) {
+        @unlink("$out/traces/{$job['key']}.jsonl");
+        putenv('SWUBOT_TRACE=' . "$out/traces/{$job['key']}.jsonl"); putenv('SWUBOT_TRACE_MODE=combo');
+        if (getenv('SWUBOT_TRACE_OVERRIDE') !== false) putenv('SWUBOT_TRACE=' . getenv('SWUBOT_TRACE_OVERRIDE'));   // e.g. /dev/null: data runs that need no traces
+        $GLOBALS['SWUBotForkChildArgs'] = array_merge($args, ['games' => 1, 'jobsFile' => null, 'deck' => "$dir/{$job['a']}.txt", 'deck2' => "$dir/{$job['b']}.txt",
+          'chooser' => $chooserFor($job['a']), 'chooser2' => $chooserFor($job['b']), 'seed' => $job['seed'], 'firstPlayer' => 1, 'verbose' => true,
+          'logOut' => !empty($args['memoryOnly']) ? "$out/logs/{$job['key']}.log" : null]);   // memory-only: no Gamestate.txt, the child writes its own log
+        ob_start(function ($buf) use ($outPath) { if ($buf !== '') file_put_contents($outPath, $buf, FILE_APPEND); return ''; }, 65536);
+        return null;
+      }
+      $running[$pid] = ['job' => $job, 'stdout' => $outPath, 'start' => microtime(true)];
+    }
+    foreach ($running as $pid => $c) {
+      $st = 0; $timedOut = false;
+      if (pcntl_waitpid($pid, $st, WNOHANG) === 0) {
+        if (microtime(true) - $c['start'] <= $args['gameTimeout']) continue;
+        posix_kill($pid, SIGKILL); pcntl_waitpid($pid, $st); $timedOut = true;   // an engine loop costs one worker $gameTimeout s, not the sweep
+      }
+      $lines = @file($c['stdout'], FILE_IGNORE_NEW_LINES) ?: []; @unlink($c['stdout']);
+      $finish($c['job'], $lines, $timedOut); unset($running[$pid]);
+    }
+    if (!empty($running)) usleep(10000);
+  }
+  $files = glob("$out/games/*.tsv") ?: []; sort($files, SORT_STRING);
+  $fh = fopen("$out/results.tsv", 'w'); foreach ($files as $f) fwrite($fh, file_get_contents($f)); fclose($fh);
+  $secs = microtime(true) - $t0;
+  printf("[JOBS] %d games in %.1f s (%.2f games/s) | failed=%d | results %s/results.tsv\n", $done, $secs, $secs > 0 ? $done / $secs : 0, $failed, $out);
+  return $failed > 0 ? 1 : 0;
+}
+
+if ($args['jobsFile'] !== null) {
+  $swuBotJobsExit = SWUBotTestRunJobs($args);
+  if ($swuBotJobsExit !== null) exit($swuBotJobsExit);
+  $args = $GLOBALS['SWUBotForkChildArgs'];   // a jobs child: this job's decks, chooser profiles and seed
+  $deckPath1 = $args['deck']; $deckPath2 = $args['deck2'];
+  $deckText1 = file_get_contents($deckPath1); $deckText2 = file_get_contents($deckPath2);
+} elseif ($args['games'] > 1) {
   $swuBotSweepExit = SWUBotTestRunSweep($args, __FILE__);
   if ($swuBotSweepExit !== null) exit($swuBotSweepExit);
   $args = $GLOBALS['SWUBotForkChildArgs'];   // a --fork child: play its one game below, as a proc_open child would
@@ -702,6 +805,18 @@ $lobby->players = [
   new Player(1, $deckText1, ''),
   new Player(2, $deckText2, ''),
 ];
+
+// A finished game releases its own APCu entries (perf/correctness 2026-12-20). In --fork sweeps the CLI APCu segment is created before the fork, so
+// all children share ONE cache; in --memory-only mode it holds the only copy of a live game's state, and each record keeps a 3600 s TTL. Finished
+// games piled up until the 32 MB default filled and the cache expunged a LIVE game (1-3 of 240 failed with an empty state). tests/fork_memory_apcu_release_test.php.
+function SWUBotTestReleaseGameMemory($gameName): void {
+  if (!function_exists('apcu_delete')) return;
+  $keys = [];
+  if (function_exists('GetGamestateStorageKey')) $keys[] = GetGamestateStorageKey($gameName);
+  if (function_exists('SimGameGamestateCacheKey')) $keys[] = SimGameGamestateCacheKey('SWUSim', $gameName);
+  if (function_exists('SimGameAuthCacheKey')) $keys[] = SimGameAuthCacheKey('SWUSim', $gameName);
+  foreach ($keys as $k) if (is_string($k) && $k !== '') apcu_delete($k);
+}
 
 $setupOpts = ['forcedFirstPlayer' => $args['firstPlayer']];
 if ($args['seed'] !== '' && $args['seed'] !== 'random') $setupOpts['rngSeed'] = $args['seed'];
@@ -870,6 +985,11 @@ SWUBotTestCheck($checks, 'seat 2 took a non-pass action', $nonPassActions[2] > 0
 $swuBotGamestatePath = $swuDir . "Games/{$gameName}/Gamestate.txt";
 $swuBotPreProbeSnapshot = ($args['memoryOnly'] || !$gameOver)
   ? RegressionCurrentGamestateText('SWUSim', $gameName) : null;
+// A jobs child (--memory-only) keeps the game log as sweep_fixtures.sh does — the first "<NL>" line of Gamestate.txt — but has no file to grep.
+// (The line keeps its own "\r"; grep -m1 printed the newline too, so one is appended.)
+if (!empty($args['logOut']) && is_string($swuBotPreProbeSnapshot)) {
+  foreach (explode("\n", $swuBotPreProbeSnapshot) as $swuBotLogLine) { if (str_contains($swuBotLogLine, '<NL>')) { file_put_contents($args['logOut'], $swuBotLogLine . "\n"); break; } }
+}
 ParseGamestate($swuDir);
 $before = SWUBotComparableGamestateHash($gameName);
 EngineExecuteLoadedAction(
@@ -918,6 +1038,7 @@ if ($args['memoryOnly'] && $failures > 0 && is_string($swuBotPreProbeSnapshot)
     && $swuBotPreProbeSnapshot !== '') {
   file_put_contents($swuBotGamestatePath, $swuBotPreProbeSnapshot);
 }
+if ($args['memoryOnly']) SWUBotTestReleaseGameMemory($gameName);   // after the failure snapshot above: nothing below reads this game's cache
 echo "[SUMMARY] Total: " . count($checks) . " | Pass: " . (count($checks) - $failures) . " | Fail: {$failures}\n";
 
 // Machine-readable single line for --games=N sweep mode to parse. Emitted on EVERY run (a sweep

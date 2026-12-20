@@ -521,6 +521,15 @@ function _SWUSizeOverride($obj, int $controller): ?int {
 // ⚠ The case BODIES stay host-scoped on purpose. "This unit gets +1/+1 for each upgrade on him" lent to
 // a host means the HOST's upgrades — $obj is still the right object to read; only the identity changes.
 function _SWUStatIdentities($obj): array {
+    $uid = is_object($obj) ? intval($obj->UniqueID ?? 0) : 0;
+    if ($uid > 0) {   // per-decision memo (perf 2026-12-19; see BotEvaluator.php SWUBotMemo): ~226k calls a game
+        $key = 'sid|' . $uid . '|' . strval($obj->CardID ?? '');
+        if (!empty($GLOBALS['SWUBotMemoFast'])) return $GLOBALS['SWUBotMemo'][$key] ?? SWUBotMemoStore($key, _SWUStatIdentitiesNow($obj));
+        if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo($key, fn() => _SWUStatIdentitiesNow($obj));
+    }
+    return _SWUStatIdentitiesNow($obj);
+}
+function _SWUStatIdentitiesNow($obj): array {
     $out = [(string)($obj->CardID ?? '')];
     if (function_exists('_SWUSupportGrant')) {
         $sg = _SWUSupportGrant($obj);
@@ -2917,19 +2926,23 @@ function _SWUChosenUnitLinkCount($obj, string $prefix): int {
     if ($obj === null) return 0;
     $tgtUID = intval($obj->UniqueID ?? -1);
     if ($tgtUID <= 0) return 0;
-    return _SWUEngineMemo('cul|' . $prefix . $tgtUID, function() use ($prefix, $tgtUID) {
-        $count = 0;
-        for ($s = 1; $s <= SeatCountForGame(); $s++) {
-            foreach (GetGlobalEffects($s) as $ge) {
-                $id = (string)($ge->CardID ?? '');
-                if (strncmp($id, $prefix, strlen($prefix)) !== 0) continue;
-                $ends = explode('_', substr($id, strlen($prefix)));
-                if (count($ends) !== 2 || intval($ends[1]) !== $tgtUID) continue;
-                if (_SWUUnitUIDInPlay(intval($ends[0]))) $count++;
-            }
+    $key = 'cul|' . $prefix . $tgtUID;
+    if (!empty($GLOBALS['SWUBotMemoFast'])) return $GLOBALS['SWUBotMemo'][$key] ?? SWUBotMemoStore($key, _SWUChosenUnitLinkCountNow($prefix, $tgtUID));
+    if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo($key, fn() => _SWUChosenUnitLinkCountNow($prefix, $tgtUID));   // verify mode: the legacy path carries the hit check
+    return _SWUChosenUnitLinkCountNow($prefix, $tgtUID);
+}
+function _SWUChosenUnitLinkCountNow(string $prefix, int $tgtUID): int {
+    $count = 0;
+    for ($s = 1; $s <= SeatCountForGame(); $s++) {
+        foreach (GetGlobalEffects($s) as $ge) {
+            $id = (string)($ge->CardID ?? '');
+            if (strncmp($id, $prefix, strlen($prefix)) !== 0) continue;
+            $ends = explode('_', substr($id, strlen($prefix)));
+            if (count($ends) !== 2 || intval($ends[1]) !== $tgtUID) continue;
+            if (_SWUUnitUIDInPlay(intval($ends[0]))) $count++;
         }
-        return $count;
-    });
+    }
+    return $count;
 }
 
 // True when a unit with this UniqueID is in play on any seat.
@@ -9998,6 +10011,11 @@ function SWUSeatsInPlayerOrder(int $from): array {
 }
 
 function OpponentsOf(int $player): array {
+    if (!empty($GLOBALS['SWUBotMemoFast'])) return $GLOBALS['SWUBotMemo']['opp|' . $player] ?? SWUBotMemoStore('opp|' . $player, _SWUOpponentsOfNow($player));   // per-decision memo (perf 2026-12-19)
+    if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo('opp|' . $player, fn() => _SWUOpponentsOfNow($player));
+    return _SWUOpponentsOfNow($player);
+}
+function _SWUOpponentsOfNow(int $player): array {
     $out = [];
     foreach (GetLiveSeatsArray() as $seat) {
         if ($seat === $player) continue;
@@ -29647,7 +29665,11 @@ $foreverEffects["AXE6sCzjZU_IGNORE_HORSE_ELEMENT"] = true;
 
 function GlobalEffectCount($player, $effectID) {
     // Bot-decision memo (perf 2026-10-13, _SWUEngineMemo in KeywordEffects.php): fresh everywhere but a bot decision's fixed board.
-    if (function_exists('_SWUEngineMemo')) return _SWUEngineMemo('gec|' . $player . '|' . $effectID, fn() => _SWUGlobalEffectCountNow($player, $effectID));
+    if (!empty($GLOBALS['SWUBotMemoFast'])) {
+        $key = 'gec|' . $player . '|' . $effectID;
+        return $GLOBALS['SWUBotMemo'][$key] ?? SWUBotMemoStore($key, _SWUGlobalEffectCountNow($player, $effectID));
+    }
+    if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo('gec|' . $player . '|' . $effectID, fn() => _SWUGlobalEffectCountNow($player, $effectID));   // verify mode
     return _SWUGlobalEffectCountNow($player, $effectID);
 }
 function _SWUGlobalEffectCountNow($player, $effectID) {
@@ -29753,6 +29775,8 @@ function SWUMarkBotSeats(array $profilesBySeat): void {
 // player their own team, so every downstream comparison degenerates to current behaviour and Twin
 // Suns / Premier stay byte-identical.
 function SWUIsTeamGame(): bool {
+    if (!empty($GLOBALS['SWUBotMemoFast'])) return $GLOBALS['SWUBotMemo']['team'] ?? SWUBotMemoStore('team', GlobalEffectCount(1, 'SWU_MODE_TEAMS') > 0);   // per-decision memo (perf 2026-12-19)
+    if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo('team', fn() => GlobalEffectCount(1, 'SWU_MODE_TEAMS') > 0);
     return GlobalEffectCount(1, 'SWU_MODE_TEAMS') > 0;
 }
 

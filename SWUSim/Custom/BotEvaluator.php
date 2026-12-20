@@ -90,14 +90,32 @@ function SWUBotMostDangerousOpponent(int $seat): int {
 // every unit's power/HP/keywords each time (62% of bot time in the 2026-10-13 profile). SWUBotMemo() caches a read for
 // the current board: SWUBotMemoBegin/End bracket a decision, SWUBotLookahead() suspends it while its action runs and
 // resets it on both sides of the action and after the restore. Outside a decision (tests, engine code) it computes fresh.
-function SWUBotMemoBegin(): void { $GLOBALS['SWUBotMemoDepth'] = intval($GLOBALS['SWUBotMemoDepth'] ?? 0) + 1; $GLOBALS['SWUBotMemo'] = []; }
-function SWUBotMemoEnd(): void { $GLOBALS['SWUBotMemoDepth'] = max(0, intval($GLOBALS['SWUBotMemoDepth'] ?? 0) - 1); $GLOBALS['SWUBotMemo'] = []; }
+// Fast flag (perf 2026-12-19): $GLOBALS['SWUBotMemoFast'] is true exactly while the memo is active (depth>0), not suspended, and verify mode is off.
+// Hot read sites test it directly and probe $GLOBALS['SWUBotMemo'] without building a closure or going through the layered calls; with it
+// false they take the legacy _SWUEngineMemo -> SWUBotMemo path (which carries the verify check). Both paths use the SAME keys. This is the
+// ONLY place it is set: every change of depth/suspension below calls it.
+function _SWUBotMemoSyncFast(): void {
+    $GLOBALS['SWUBotMemoFast'] = intval($GLOBALS['SWUBotMemoDepth'] ?? 0) > 0 && intval($GLOBALS['SWUBotMemoSuspended'] ?? 0) <= 0 && !SWUBotMemoVerifyOn();
+}
+// Store a value a fast site computed on a miss; returns it.
+function SWUBotMemoStore(string $key, $value) { return $GLOBALS['SWUBotMemo'][$key] = $value; }
+function SWUBotMemoBegin(): void { $GLOBALS['SWUBotMemoDepth'] = intval($GLOBALS['SWUBotMemoDepth'] ?? 0) + 1; $GLOBALS['SWUBotMemo'] = []; _SWUBotMemoSyncFast(); }
+function SWUBotMemoEnd(): void { $GLOBALS['SWUBotMemoDepth'] = max(0, intval($GLOBALS['SWUBotMemoDepth'] ?? 0) - 1); $GLOBALS['SWUBotMemo'] = []; _SWUBotMemoSyncFast(); }
 function SWUBotMemoReset(): void { $GLOBALS['SWUBotMemo'] = []; }
-function SWUBotMemoSuspend(): void { $GLOBALS['SWUBotMemoSuspended'] = intval($GLOBALS['SWUBotMemoSuspended'] ?? 0) + 1; $GLOBALS['SWUBotMemo'] = []; }
-function SWUBotMemoResume(): void { $GLOBALS['SWUBotMemoSuspended'] = max(0, intval($GLOBALS['SWUBotMemoSuspended'] ?? 0) - 1); $GLOBALS['SWUBotMemo'] = []; }
+function SWUBotMemoSuspend(): void { $GLOBALS['SWUBotMemoSuspended'] = intval($GLOBALS['SWUBotMemoSuspended'] ?? 0) + 1; $GLOBALS['SWUBotMemo'] = []; _SWUBotMemoSyncFast(); }
+function SWUBotMemoResume(): void { $GLOBALS['SWUBotMemoSuspended'] = max(0, intval($GLOBALS['SWUBotMemoSuspended'] ?? 0) - 1); $GLOBALS['SWUBotMemo'] = []; _SWUBotMemoSyncFast(); }
+// Verify mode (env SWU_BOT_MEMO_VERIFY=1; perf work 2026-12-19): every cache HIT is recomputed and compared, and a difference throws
+// "memo stale: <key>". Off by default, never on in production; a sweep run with it on proves the memo (and any cheaper path to it)
+// returns what a fresh read would.
+function SWUBotMemoVerifyOn(): bool {
+    return ($GLOBALS['SWUBotMemoVerify'] ??= (getenv('SWU_BOT_MEMO_VERIFY') === '1'));
+}
 function SWUBotMemo(string $key, callable $compute) {
     if (intval($GLOBALS['SWUBotMemoDepth'] ?? 0) <= 0 || intval($GLOBALS['SWUBotMemoSuspended'] ?? 0) > 0) return $compute();
-    if (isset($GLOBALS['SWUBotMemo'][$key]) || array_key_exists($key, $GLOBALS['SWUBotMemo'] ?? [])) return $GLOBALS['SWUBotMemo'][$key];
+    if (isset($GLOBALS['SWUBotMemo'][$key]) || array_key_exists($key, $GLOBALS['SWUBotMemo'] ?? [])) {
+        if (SWUBotMemoVerifyOn() && serialize($compute()) !== serialize($GLOBALS['SWUBotMemo'][$key])) throw new RuntimeException('memo stale: ' . $key);
+        return $GLOBALS['SWUBotMemo'][$key];
+    }
     return $GLOBALS['SWUBotMemo'][$key] = $compute();
 }
 

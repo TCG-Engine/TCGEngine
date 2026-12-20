@@ -50,7 +50,10 @@ function _SWUEngineMemo(string $key, callable $compute) {
 function SWUKeywordSuppressed($obj, string $keyword): bool {
     $uid = is_object($obj) ? intval($obj->UniqueID ?? 0) : 0;
     if ($uid <= 0) return _SWUKeywordSuppressedNow($obj, $keyword);
-    return _SWUEngineMemo('kwsup|' . $uid . '|' . strval($obj->CardID ?? '') . '|' . $keyword, fn() => _SWUKeywordSuppressedNow($obj, $keyword));
+    $key = 'kwsup|' . $uid . '|' . strval($obj->CardID ?? '') . '|' . $keyword;
+    if (!empty($GLOBALS['SWUBotMemoFast'])) return $GLOBALS['SWUBotMemo'][$key] ?? SWUBotMemoStore($key, _SWUKeywordSuppressedNow($obj, $keyword));
+    if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo($key, fn() => _SWUKeywordSuppressedNow($obj, $keyword));   // verify mode: the legacy path carries the hit check
+    return _SWUKeywordSuppressedNow($obj, $keyword);
 }
 function _SWUKeywordSuppressedNow($obj, string $keyword): bool {
     global $keywordSuppressors;
@@ -117,7 +120,10 @@ function LostAbilities($obj, string $ignoreUpgradeCardID = ''): bool {
     if ($obj === null) return false;
     $uid = is_object($obj) ? intval($obj->UniqueID ?? 0) : 0;
     if ($uid <= 0) return _SWULostAbilitiesNow($obj, $ignoreUpgradeCardID);
-    return _SWUEngineMemo('lost|' . $uid . '|' . strval($obj->CardID ?? '') . '|' . $ignoreUpgradeCardID, fn() => _SWULostAbilitiesNow($obj, $ignoreUpgradeCardID));
+    $key = 'lost|' . $uid . '|' . strval($obj->CardID ?? '') . '|' . $ignoreUpgradeCardID;
+    if (!empty($GLOBALS['SWUBotMemoFast'])) return $GLOBALS['SWUBotMemo'][$key] ?? SWUBotMemoStore($key, _SWULostAbilitiesNow($obj, $ignoreUpgradeCardID));
+    if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo($key, fn() => _SWULostAbilitiesNow($obj, $ignoreUpgradeCardID));   // verify mode: the legacy path carries the hit check
+    return _SWULostAbilitiesNow($obj, $ignoreUpgradeCardID);
 }
 function _SWULostAbilitiesNow($obj, string $ignoreUpgradeCardID = ''): bool {
     // TWI_255 Brain Invaders — "Each leader loses all abilities except for epic actions and can't gain
@@ -167,7 +173,10 @@ function _SWUCheckDefeatAfterAbilityLoss(string $mzID): void {
 // (by CardID + owner) — used at every ability surface that keys on a card title rather than an object.
 function _SWUGalenSuppressesCard(int $owner, string $cardID): bool {
     if ($owner <= 0 || $cardID === '') return false;
-    return _SWUEngineMemo("galen|$owner|$cardID", fn() => _SWUGalenSuppressesCardNow($owner, $cardID));
+    $key = "galen|$owner|$cardID";
+    if (!empty($GLOBALS['SWUBotMemoFast'])) return $GLOBALS['SWUBotMemo'][$key] ?? SWUBotMemoStore($key, _SWUGalenSuppressesCardNow($owner, $cardID));
+    if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo($key, fn() => _SWUGalenSuppressesCardNow($owner, $cardID));   // verify mode: the legacy path carries the hit check
+    return _SWUGalenSuppressesCardNow($owner, $cardID);
 }
 function _SWUGalenSuppressesCardNow(int $owner, string $cardID): bool {
     if (CardType($cardID) === 'Leader') return false;             // "non-leader card" — excludes leaders
@@ -244,7 +253,10 @@ function GetUnitsInArena(int $player, string $arena): array {
 
 // Returns all non-removed units in both arenas for a player.
 function GetUnitsInPlay(int $player): array {
-    return _SWUEngineMemo('uip|' . $player, fn() => array_merge(GetUnitsInArena($player, 'Ground'), GetUnitsInArena($player, 'Space')));
+    $key = 'uip|' . $player;
+    if (!empty($GLOBALS['SWUBotMemoFast'])) return $GLOBALS['SWUBotMemo'][$key] ?? SWUBotMemoStore($key, array_merge(GetUnitsInArena($player, 'Ground'), GetUnitsInArena($player, 'Space')));
+    if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo($key, fn() => array_merge(GetUnitsInArena($player, 'Ground'), GetUnitsInArena($player, 'Space')));   // verify mode: the legacy path carries the hit check
+    return array_merge(GetUnitsInArena($player, 'Ground'), GetUnitsInArena($player, 'Space'));
 }
 
 // Returns all non-removed, non-captive upgrade objects attached to a unit.
@@ -265,6 +277,15 @@ function GetUpgradesOnUnit($obj): array {
 }
 
 function IsLeaderUnit($obj): bool {
+    $uid = is_object($obj) ? intval($obj->UniqueID ?? 0) : 0;
+    if ($uid > 0) {   // per-decision memo (perf 2026-12-19; BotEvaluator.php SWUBotMemo): ~137k calls a game. Location is in the key: a hand card and an arena unit may share an id.
+        $key = 'ldr|' . $uid . '|' . strval($obj->CardID ?? '') . '|' . strval($obj->Location ?? '');
+        if (!empty($GLOBALS['SWUBotMemoFast'])) return $GLOBALS['SWUBotMemo'][$key] ?? SWUBotMemoStore($key, _SWUIsLeaderUnitNow($obj));
+        if (!empty($GLOBALS['SWUBotMemoVerify'])) return _SWUEngineMemo($key, fn() => _SWUIsLeaderUnitNow($obj));
+    }
+    return _SWUIsLeaderUnitNow($obj);
+}
+function _SWUIsLeaderUnitNow($obj): bool {
     // ⚠ `?? ''` is load-bearing, not defensive noise. CardType() returns NULL for any id that is not
     // in $typeData — which includes the literal 'CardBack' entries an OPPONENT's hidden zones are
     // serialized as. strpos(null, ...) is deprecated in PHP 8, and because this runs during zone

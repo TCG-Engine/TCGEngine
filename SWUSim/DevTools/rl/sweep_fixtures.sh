@@ -93,6 +93,20 @@ fi
 echo "[sweep] $(wc -l < "$OUT/jobs.txt") games, $WORKERS workers, arm $ARM, output $OUT — $(date -u +%H:%M:%S)"
 [ -n "${JOBS_ONLY:-}" ] && exit 0   # write jobs.txt and stop: a dry check of the job list without playing a game
 
+# FORK=1 (env, 2026-12-20): play the whole job list from ONE engine boot — the harness's --jobs-file mode pcntl_fork()s a child per game instead of
+# starting a PHP process per game (which spends ~0.4 s of CPU and thousands of virtiofs round-trips loading the engine each time). Same games (metrics and
+# game logs byte-identical to the one-process-per-game run, 72/72 on 2026-12-20) and the same results.tsv / games / logs / traces layout, ~1.5-2x faster.
+# MEMORY_ONLY=1 (with FORK=1) keeps each game's state in RAM instead of SWUSim/Games/<id> (no per-game folder on the virtiofs mount; the log is written by the child).
+# SUPERSET / SUPERSET_DECKS are not supported there (the harness's per-game --superset flag): use the default path for those.
+if [ -n "${FORK:-}" ]; then
+  if [ -n "$(echo $FOLD)" ]; then echo "[sweep] FORK=1 does not support SUPERSET / SUPERSET_DECKS; run without FORK" >&2; exit 1; fi
+  php -d apc.enable_cli=1 -d xdebug.mode=off -d memory_limit=1G -d opcache.file_cache=/tmp/swusim-opcache DevTools/SWUSimBotSelfPlayTest.php \
+    --jobs-file="$OUT/jobs.txt" --jobs-dir="$DIR" --out="$OUT" --workers="$WORKERS" --game-timeout="${GAME_TIMEOUT:-90}" ${VARIANT:+--variant="$VARIANT"} ${MEMORY_ONLY:+--memory-only}
+  rc=$?
+  echo "[sweep] done (fork) — $(wc -l < "$OUT/results.tsv") results — $(date -u +%H:%M:%S)"
+  exit $rc
+fi
+
 run_one() {
   local a=$1 b=$2 s=$3 f="$OUT/games/$1.$2.$3.tsv"
   [ -s "$f" ] && return 0

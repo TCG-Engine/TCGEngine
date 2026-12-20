@@ -188,11 +188,43 @@ const SWU_BOT_LOOKAHEAD_DEPTH  = 3;
 const SWU_BOT_LOOKAHEAD_BRANCH = 8;
 const SWU_BOT_LOOKAHEAD_BUDGET = 32;   // per rule decision, shared across its candidates (_SWUBotBestLine)
 
+// ── Tuning caps (2026-12-20): a CHEAPER lookahead for training-data and measurement runs ───────────────────────────────────────────
+// Env, read once per seat per process (SWUBotLookaheadTuningReset() re-reads): SWU_BOT_LA_DEPTH_CAP (0-9: follow-up decisions per line, min'd with the
+// call's depth), SWU_BOT_LA_BUDGET_PCT (1-100: scales every call's budget, never below 1 — 0 would switch the lookahead off, which is a different bot),
+// SWU_BOT_LA_BRANCH_CAP (1-99: answers tried per prompt, never above SWU_BOT_LOOKAHEAD_BRANCH). Each also takes a per-seat form (…_P1, …_P2) that beats the
+// global one, so a reduced seat can be played against a full one. A missing or malformed value is ignored. Unset, the shipped bot is byte-identical.
+function SWUBotLookaheadTuningReset(): void { $GLOBALS['SWUBotLaTuning'] = []; }
+function _SWUBotLaEnvInt(string $name, int $seat, int $min, int $max): ?int {
+    foreach (["{$name}_P{$seat}", $name] as $k) {
+        $v = getenv($k);
+        if ($v !== false && preg_match('/^\d+$/', $v) && intval($v) >= $min && intval($v) <= $max) return intval($v);
+    }
+    return null;
+}
+function _SWUBotLookaheadTuning(int $seat): array {
+    return $GLOBALS['SWUBotLaTuning'][$seat] ??= [
+        'depth'  => _SWUBotLaEnvInt('SWU_BOT_LA_DEPTH_CAP', $seat, 0, 9),
+        'pct'    => _SWUBotLaEnvInt('SWU_BOT_LA_BUDGET_PCT', $seat, 1, 100),
+        'branch' => _SWUBotLaEnvInt('SWU_BOT_LA_BRANCH_CAP', $seat, 1, 99),
+    ];
+}
+function SWUBotLookaheadEffective(int $seat, int $depth, int $budget): array {
+    $t = _SWUBotLookaheadTuning($seat);
+    if ($t['depth'] !== null) $depth = min($depth, $t['depth']);
+    if ($t['pct'] !== null && $budget >= 1) $budget = max(1, intdiv($budget * $t['pct'], 100));
+    return [$depth, $budget];
+}
+function SWUBotLookaheadBranchCap(int $seat): int {
+    $c = _SWUBotLookaheadTuning($seat)['branch'];
+    return $c === null ? SWU_BOT_LOOKAHEAD_BRANCH : min(SWU_BOT_LOOKAHEAD_BRANCH, $c);
+}
+
 // $read(): array — the board read at a line's end. $score(array $read): float — higher is better. $budget —
 // the most SWUBotLookahead() calls this line may make, the move included. Returns the best line's read plus
 // '_score' and '_path' ([['tooltip' => …, 'answer' => cardID], …] after the move); null if the move could not
 // be applied.
 function SWUBotLookaheadBest(int $seat, array $action, callable $read, callable $score, int $depth = SWU_BOT_LOOKAHEAD_DEPTH, int $budget = SWU_BOT_LOOKAHEAD_BUDGET): ?array {
+    [$depth, $budget] = SWUBotLookaheadEffective($seat, $depth, $budget);   // env caps for training / measurement runs; unset = unchanged
     if ($budget < 1) return null;
     return SWUBotLookahead($seat, $action, function () use ($seat, $read, $score, $depth, $budget) {
         $spent = 0;
@@ -213,7 +245,7 @@ function _SWUBotLookaheadContinue(int $seat, callable $read, callable $score, in
     $legal = SWUBotLegalActions(strval($GLOBALS['gameName'] ?? ''), $seat);
     // Answers a proposal gates (SWUBotStripGatedAnswers, BotLegalActions.php) leave unless that proposal is on for this decision.
     if (function_exists('SWUBotStripGatedAnswers')) $legal['actions'] = SWUBotStripGatedAnswers((array)($legal['actions'] ?? []));
-    $answers = array_slice((array)($legal['actions'] ?? []), 0, min(SWU_BOT_LOOKAHEAD_BRANCH, $budget));
+    $answers = array_slice((array)($legal['actions'] ?? []), 0, min(SWUBotLookaheadBranchCap($seat), $budget));
     $truncated = count($answers) < count((array)($legal['actions'] ?? []));
     if (($legal['kind'] ?? '') !== 'decision' || empty($answers)) return $leaf();
     $tooltip = strval($legal['decisionTooltip'] ?? '');
