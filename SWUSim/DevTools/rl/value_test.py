@@ -28,13 +28,16 @@ try:
     write_game(pos, 'g2.jsonl', [[1, 2, 10, 25, 1.0]], winner=2, seed='v0002')
     write_game(pos, 'g3.jsonl', [[1, 3, 5, 5, 0.0]], winner=1, capped=True)
     write_game(pos, 'g4.jsonl', [[1, 3, 5, 5, 0.0]], winner=None)
+    # A game that logged NO positions (sampling rate < 1 on a very short game) has no header line: its file is just the result record. Dropped and counted, not a crash.
+    with open(os.path.join(pos, 'g5.jsonl'), 'w') as f:
+        f.write(json.dumps({'result': {'winner': 1, 'capped': False, 'rounds': 2}, 'deckA': 'a', 'deckB': 'b', 'styleA': 'softcontrol', 'styleB': 'softaggro', 'seed': 'v0005'}) + '\n')
     out = os.path.join(tmp, 'chunks')
     value_pack.pack(pos, out, chunk_rows=2)
     man, games, chunks = value_train.load_chunks(out)
     X = np.concatenate([c[0] for c in chunks]); M = np.concatenate([c[1] for c in chunks])
     check(man['names'] == NAMES and man['featureVersion'] == 'abc123abc123', 'manifest carries names + version')
     check(man['rows'] == 3 and len(chunks) == 2, 'capped + no-result games dropped; 3 rows in 2 chunks of <= 2')
-    check(man['dropped'] == {'capped': 1, 'failed': 0, 'noResult': 1}, 'drop counts: %r' % man['dropped'])
+    check(man['dropped'] == {'capped': 1, 'failed': 0, 'noResult': 1, 'noRows': 1}, 'drop counts (incl. a game with no logged rows): %r' % man['dropped'])
     check(np.allclose(X[0], [1, 30, 20, 0.5]) and X.dtype == np.float32, 'round-trip: first row features exact')
     check(M[:, 3].tolist() == [1, 0, 0], 'labels: seat 1 won g1 (1), seat 2 lost g1 (0), seat 1 lost g2 (0)')
     check(games[M[2, 0]]['seed'] == 'v0002', 'game index resolves to its seed')

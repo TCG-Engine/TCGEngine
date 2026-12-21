@@ -11294,6 +11294,7 @@ function SWUPrepareLivingWhenDefeatedUse(string $mzID): void {
     $o = GetZoneObject($mzID);
     if ($o === null || !empty($o->removed)) return;
     unset($GLOBALS['gWDPowerSnapshot'][$mzID]);
+    SetSWUVar('SWU_WDSELF_UID_' . str_replace('-', '_', $mzID), strval(intval($o->UniqueID ?? 0))); // SEC_119 — a living replay's "self" is the unit in this slot
     SetSWUVar('SWU_WDPOWER_MZ_' . str_replace('-', '_', $mzID), strval(intval(ObjectCurrentPower($o))));
 }
 function SWUDefeatedByCombat(string $mzID): bool {
@@ -14646,6 +14647,13 @@ function CollectWhenDefeatedTriggers($activePlayer, array $defeatedCards): void 
                     // read off whatever unit had compacted into Raddus's vacated slot).
                     SetSWUVar('SWU_WDPOWER_MZ_' . str_replace('-', '_', $d['mzID']), strval($rdPw));
                 }
+            }
+            // SEC_119 Crucible — "each OTHER friendly unit": the handler must know WHICH unit is itself, but an mzID is a
+            // SLOT. By resolution time CleanupRemovedCards has compacted the arena, so the slot holds whichever unit slid
+            // into it and that innocent unit was excluded as "self" (P-72: Dooku's Solar Sailer never got its token).
+            // Snapshot the defeated unit's UID now, persisted like the JTL_104 power above (a later request may resolve it).
+            if (($d['cardID'] ?? '') === 'SEC_119' && !empty($d['mzID']) && $wdObj !== null) {
+                SetSWUVar('SWU_WDSELF_UID_' . str_replace('-', '_', $d['mzID']), strval(intval($wdObj->UniqueID ?? 0)));
             }
             // IC27_045 Qi'ra — "for each Experience token that WAS on this unit": count them now, while the
             // subcards are still attached (same window and same persistence as the JTL_104 snapshot above).

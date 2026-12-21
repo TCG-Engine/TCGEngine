@@ -18,7 +18,12 @@ $cmd = 'php -d apc.enable_cli=1 -d apc.shm_size=6M -d xdebug.mode=off -d memory_
 $out = shell_exec($cmd) ?? '';
 preg_match('/\[SWEEP SUMMARY\] (\d+)\/(\d+) games passed/', $out, $m);
 $check(isset($m[1]) && intval($m[1]) === $games && intval($m[2]) === $games, "6 MB APCu, fork + memory-only, $games games: every game passes (got " . ($m[1] ?? '?') . '/' . ($m[2] ?? '?') . ')');
-preg_match('/\[SWEEP APCU\] used=([\d.]+) MB of ([\d.]+) MB/', $out, $a);
-$check(isset($a[1]) && floatval($a[1]) < 1.5, 'finished games release their APCu entries: the cache holds < 1.5 MB after the sweep (got ' . ($a[1] ?? 'no [SWEEP APCU] line') . ' MB)');
+preg_match('/\[SWEEP APCU\] used=([\d.]+) MB of ([\d.]+) MB entries=(\d+)/', $out, $a);
+// ENTRIES, not megabytes: a leak of 2 keys a game is ~1 KB, invisible in MB at 100 games but fatal at 28,000 (2026-12-20: a 100k-game pilot lost 29% of its games
+// to it). After the sweep only shared, non-game entries (the active-games index) may remain.
+$check(isset($a[3]) && intval($a[3]) <= 5, 'finished games leave no APCu entries behind: <= 5 entries after the sweep (got ' . ($a[3] ?? 'no [SWEEP APCU] line') . ')');
+// Fragmentation is what decides whether a big store fits, so the report carries it: the largest free block and the number of free blocks.
+preg_match('/\[SWEEP APCU\] .*largest_free=([\d.]+) MB free_blocks=(\d+)/', $out, $fb);
+$check(isset($fb[1]) && floatval($fb[1]) > 4 && intval($fb[2]) >= 1, 'the APCu report carries the largest free block and the free-block count (got ' . ($fb[1] ?? 'none') . ' MB, ' . ($fb[2] ?? 'none') . ' blocks)');
 echo $fails ? "\n$fails FAILED\n" : "\nALL PASS\n";
 exit($fails ? 1 : 0);

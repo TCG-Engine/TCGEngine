@@ -61,6 +61,58 @@ foreach ($jobs as [$a, $b, $seed]) {
 foreach (glob("$tmp/outm/*/*") ?: [] as $f) @unlink($f);
 foreach (glob("$tmp/outm/*") ?: [] as $f) @rmdir($f);
 @rmdir("$tmp/outm");
+// --value-log-rate=<0..1>: each child logs positions to <out>/pos/<key>.jsonl (SWU_VALUE_LOG, SwuValueFeatures.php) and the parent appends the result line
+// value_pack.py expects: {"result":<SWUBOT_METRICS>,"deckA","deckB","styleA","styleB","seed"} — the format value_collect.sh wrote.
+shell_exec("SWUBOT_TRACE=/dev/null $php --jobs-file=" . escapeshellarg("$tmp/jobs.txt") . ' --jobs-dir=' . escapeshellarg($dir) . ' --out=' . escapeshellarg("$tmp/outv") . ' --workers=6 --memory-only --value-log-rate=1 2>&1');
+foreach (array_slice($jobs, 0, 2) as [$a, $b, $seed]) {
+    $key = "$a.$b.$seed"; $f = "$tmp/outv/pos/$key.jsonl";
+    $ls = is_file($f) ? file($f, FILE_IGNORE_NEW_LINES) : [];
+    $head = json_decode($ls[0] ?? 'null', true); $last = json_decode($ls[count($ls) - 1] ?? 'null', true);
+    $tsv = is_file("$tmp/outv/games/$key.tsv") ? explode("\t", rtrim(file_get_contents("$tmp/outv/games/$key.tsv"), "\n")) : [];
+    $metrics = json_decode(substr($tsv[3] ?? 'SWUBOT_METRICS null', 15), true);
+    $check(count($ls) > 3 && ($head['h'] ?? 0) === 1 && !empty($head['featureVersion']), "$key: position log has a header line and rows (" . count($ls) . ' lines)');
+    $check(isset($last['result']) && ($last['result']['winner'] ?? -1) === ($metrics['winner'] ?? -2) && ($last['deckA'] ?? '') === $a && ($last['deckB'] ?? '') === $b
+        && ($last['styleA'] ?? '') === $style($a) && ($last['styleB'] ?? '') === $style($b) && ($last['seed'] ?? '') === $seed, "$key: the last line is the result record (winner, decks, styles, seed)");
+    $row = json_decode($ls[1] ?? 'null', true);
+    $check(is_array($row) && in_array($row[0] ?? 0, [1, 2], true) && count($row) === count($head['names'] ?? []) + 1, "$key: a position row is [seat, one value per feature name]");
+}
+foreach (glob("$tmp/outv/*/*") ?: [] as $f) @unlink($f);
+foreach (glob("$tmp/outv/*") ?: [] as $f) @rmdir($f);
+@rmdir("$tmp/outv");
+// --retries=N: a failed job (fail != 0 or timeout) is replayed up to N more times, each with a doubled timeout; only the FINAL outcome is written to
+// games/<key>.tsv. <out>/retries.log records every failed attempt ("<key> attempt <k> failed: <signal>") and every recovery ("<key> recovered on attempt <k>");
+// a job that still fails after the last retry is listed in <out>/failed_final.tsv (key, signal, game id) so a real engine bug is visible, never hidden.
+// SWU_JOBS_FAIL_FIRST_ATTEMPT=1 is a TEST HOOK: the child of attempt 1 dies at once, a transient failure that attempt 2 does not repeat.
+file_put_contents("$tmp/jobs3.txt", "{$decks[0]} {$decks[1]} s001\n");
+shell_exec("SWUBOT_TRACE=/dev/null SWU_JOBS_FAIL_FIRST_ATTEMPT=1 $php --jobs-file=" . escapeshellarg("$tmp/jobs3.txt") . ' --jobs-dir=' . escapeshellarg($dir) . ' --out=' . escapeshellarg("$tmp/out3") . ' --workers=2 --memory-only --retries=2 2>&1');
+$k3 = "{$decks[0]}.{$decks[1]}.s001";
+$t3 = @file_get_contents("$tmp/out3/games/$k3.tsv") ?: ''; $rl3 = @file_get_contents("$tmp/out3/retries.log") ?: '';
+$check(str_contains($t3, '"fail":0'), 'retry: a transient failure is replayed and the job ends as a pass');
+$check(str_contains($rl3, "$k3 attempt 1 failed") && str_contains($rl3, "$k3 recovered on attempt 2"), 'retry: retries.log has the failed attempt and the recovery');
+$check(!is_file("$tmp/out3/failed_final.tsv") || trim(file_get_contents("$tmp/out3/failed_final.tsv")) === '', 'retry: a recovered job is not in failed_final.tsv');
+file_put_contents("$tmp/jobs4.txt", "{$decks[0]} {$decks[1]} s001\n");
+shell_exec("SWUBOT_TRACE=/dev/null $php --jobs-file=" . escapeshellarg("$tmp/jobs4.txt") . ' --jobs-dir=' . escapeshellarg($dir) . ' --out=' . escapeshellarg("$tmp/out4") . ' --workers=2 --memory-only --game-timeout=0.2 --retries=1 2>&1');
+$t4 = @file_get_contents("$tmp/out4/games/$k3.tsv") ?: ''; $ff4 = @file_get_contents("$tmp/out4/failed_final.tsv") ?: '';
+$check(str_contains($t4, '"failureSignal":"timeout"'), 'retry: a job that fails every attempt keeps its failure row');
+$check(str_contains($ff4, $k3) && str_contains($ff4, 'timeout'), 'retry: a persistent failure is listed in failed_final.tsv with its signal');
+$check(substr_count(@file_get_contents("$tmp/out4/retries.log") ?: '', 'failed') === 2, 'retry: --retries=1 means two attempts in all (two failed lines)');
+foreach (['out3', 'out4'] as $o) { foreach (glob("$tmp/$o/*/*") ?: [] as $f) @unlink($f); foreach (glob("$tmp/$o/*") ?: [] as $f) { if (is_file($f)) @unlink($f); else @rmdir($f); } @rmdir("$tmp/$o"); }
+@unlink("$tmp/jobs3.txt"); @unlink("$tmp/jobs4.txt");
+// --slice=<i>/<W>: this process takes jobs whose 0-based index mod W == i (and, with --no-results-file, leaves results.tsv to the caller). W independent slice processes,
+// each with --workers=1, each have a PRIVATE APCu segment and one live game at a time: the shared-cache failures of one forked parent (10 live games in one segment)
+// cannot happen. Together the slices play every job exactly once.
+$keysAll = array_map(fn($j) => implode('.', $j), $jobs);
+foreach ([0, 1, 2] as $i) {
+    shell_exec("SWUBOT_TRACE=/dev/null $php --jobs-file=" . escapeshellarg("$tmp/jobs.txt") . ' --jobs-dir=' . escapeshellarg($dir) . ' --out=' . escapeshellarg("$tmp/outs") . " --workers=1 --memory-only --slice=$i/3 --no-results-file 2>&1");
+}
+$got = array_map(fn($f) => basename($f, '.tsv'), glob("$tmp/outs/games/*.tsv") ?: []); sort($got); $want = $keysAll; sort($want);
+$check($got === $want, 'three slices together play every job exactly once (' . count($got) . '/' . count($want) . ')');
+$check(!is_file("$tmp/outs/results.tsv"), '--no-results-file: a slice leaves results.tsv to the caller');
+$expect0 = [$keysAll[0], $keysAll[3]];   // indexes 0 and 3 of 6: slice 0/3
+shell_exec("SWUBOT_TRACE=/dev/null $php --jobs-file=" . escapeshellarg("$tmp/jobs.txt") . ' --jobs-dir=' . escapeshellarg($dir) . ' --out=' . escapeshellarg("$tmp/outs0") . ' --workers=1 --memory-only --slice=0/3 --no-results-file 2>&1');
+$got0 = array_map(fn($f) => basename($f, '.tsv'), glob("$tmp/outs0/games/*.tsv") ?: []); sort($got0); sort($expect0);
+$check($got0 === $expect0, 'slice 0/3 takes exactly job indexes 0 and 3');
+foreach (['outs', 'outs0'] as $o) { foreach (glob("$tmp/$o/*/*") ?: [] as $f) @unlink($f); foreach (glob("$tmp/$o/*") ?: [] as $f) { if (is_file($f)) @unlink($f); else @rmdir($f); } @rmdir("$tmp/$o"); }
 foreach (glob("$tmp/out/*/*") ?: [] as $f) @unlink($f);
 foreach (glob("$tmp/out/*") ?: [] as $f) @rmdir($f);
 @rmdir("$tmp/out"); @unlink("$tmp/jobs.txt"); @rmdir($tmp);

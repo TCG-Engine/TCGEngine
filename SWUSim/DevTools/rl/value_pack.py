@@ -11,7 +11,7 @@ def pack(indir, outdir, chunk_rows=500000):
     os.makedirs(outdir, exist_ok=True)
     names = ver = None
     games, X, M = [], [], []
-    dropped = {'capped': 0, 'failed': 0, 'noResult': 0}
+    dropped = {'capped': 0, 'failed': 0, 'noResult': 0, 'noRows': 0}
     chunk = 0; rows = 0
 
     def flush():
@@ -29,6 +29,8 @@ def pack(indir, outdir, chunk_rows=500000):
         if not lines:
             dropped['noResult'] += 1; continue
         head, last = json.loads(lines[0]), json.loads(lines[-1])
+        if 'names' not in head:   # no position was logged (sampling rate < 1 on a very short game): the file is only the result record
+            dropped['noRows'] += 1; continue
         if 'result' not in last:
             dropped['noResult'] += 1; continue
         if names is None:

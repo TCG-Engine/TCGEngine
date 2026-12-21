@@ -1614,6 +1614,22 @@ if (($_GET['folderPath'] ?? '') === 'SWUSim' && !isset($_GET['swuEmbed'])) {
               }
             }
           } catch (e) {}
+        } else if (window._gameOverShown && window.DecisionQueueVariablesData) {
+          // The game was UN-ENDED: Undo (or a bookmark load) rewound a finished game, so the gamestate no longer carries
+          // GAMEOVER_WINNER. The flag above is one-shot, so without this re-arm the NEXT ending never raised the overlay
+          // and the winner sat on "Waiting for the other player" (bug report P-73: win → Undo → win again).
+          // Only a payload that parses AND lacks the winner counts, so a half-delivered poll cannot dismiss a real result.
+          try {
+            var _ugVars = JSON.parse(window.DecisionQueueVariablesData);
+            if (_ugVars && typeof _ugVars === 'object' && !_ugVars.GAMEOVER_WINNER) {
+              var _ugOv = document.getElementById('game-over-overlay');
+              if (_ugOv && _ugOv.parentNode) _ugOv.parentNode.removeChild(_ugOv);
+              var _ugBanner = document.getElementById('swuGameOverBanner');
+              if (_ugBanner && _ugBanner.parentNode) _ugBanner.parentNode.removeChild(_ugBanner);
+              if (window._swuEndGamePollTimer) { clearInterval(window._swuEndGamePollTimer); window._swuEndGamePollTimer = null; }
+              window._gameOverShown = false;
+            }
+          } catch (e) {}
         }
         if (typeof UpdateVersionDropdown === 'function' && typeof window.myVersionsData !== 'undefined') {
           UpdateVersionDropdown(window.myVersionsData);
