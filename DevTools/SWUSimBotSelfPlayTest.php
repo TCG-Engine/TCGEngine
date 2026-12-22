@@ -160,7 +160,7 @@ function SWUBotTestParseArgs($argv) {
   $args = ['deck' => null, 'deck2' => null, 'maxSteps' => 3000, 'maxRounds' => 0, 'verbose' => false, 'firstPlayer' => 1,
            'seed' => 'swusimbotselfplay00000000000000', 'games' => 1, 'chooser' => 'first-legal', 'chooser2' => null,
            'memoryOnly' => false, 'workers' => 2, 'superset' => [], 'fork' => false, 'swupgn' => false, 'cardPool' => null,
-           'jobsFile' => null, 'jobsDir' => null, 'out' => null, 'variant' => '', 'gameTimeout' => 90, 'logOut' => null, 'valueLogRate' => null, 'retries' => 0, 'slice' => null, 'noResultsFile' => false];
+           'jobsFile' => null, 'jobsDir' => null, 'out' => null, 'variant' => '', 'gameTimeout' => 90, 'logOut' => null, 'valueLogRate' => null, 'retries' => 0, 'slice' => null, 'noResultsFile' => false, 'variantSeat' => null, 'valueLogCards' => false];
   foreach (array_slice($argv, 1) as $arg) {
     if (str_starts_with($arg, '--deck=')) $args['deck'] = substr($arg, 7);
     elseif (str_starts_with($arg, '--deck2=')) $args['deck2'] = substr($arg, 8);
@@ -194,8 +194,11 @@ function SWUBotTestParseArgs($argv) {
     elseif (str_starts_with($arg, '--jobs-dir=')) $args['jobsDir'] = rtrim(substr($arg, 11), '/');
     elseif (str_starts_with($arg, '--out=')) $args['out'] = rtrim(substr($arg, 6), '/');
     elseif (str_starts_with($arg, '--variant=')) $args['variant'] = substr($arg, 10);
+    // Jobs mode: put the variant on this seat ONLY (the other plays the plain profile): the paired A/B design, one treated seat against an untreated one.
+    elseif (preg_match('/^--variant-seat=([12])$/', $arg, $vm)) $args['variantSeat'] = intval($vm[1]);
     // Value-model data (SwuValueFeatures.php): each job's children log positions to <out>/pos/<key>.jsonl at this sampling rate (0-1), and the
     // parent appends the result record value_pack.py expects.
+    elseif ($arg === '--value-log-cards') $args['valueLogCards'] = true;   // with --value-log-rate: card-aware rows (SwuValueFeatures.php SWUValueCards)
     elseif (str_starts_with($arg, '--value-log-rate=')) $args['valueLogRate'] = min(1.0, max(0.0, floatval(substr($arg, 17))));
     // Jobs mode: replay a failed job up to N more times (timeout doubled each attempt); see SWUBotTestRunJobs.
     // Jobs mode SLICES: W independent processes (each --workers=1, each with its OWN APCu segment and one live game at a time) take jobs whose index mod W == i.
@@ -591,12 +594,13 @@ function SWUBotTestRunJobs(array $args) {
   foreach (['games', 'logs', 'traces'] as $sub) if (!is_dir("$out/$sub")) @mkdir("$out/$sub", 0777, true);
   if ($args['valueLogRate'] !== null && !is_dir("$out/pos")) @mkdir("$out/pos", 0777, true);
   $style = [];
-  $chooserFor = function (string $deck) use (&$style, $dir, $args) {
+  $chooserFor = function (string $deck, int $seat) use (&$style, $dir, $args) {
     if (!isset($style[$deck])) {
       if (!is_file("$dir/$deck.txt")) { fwrite(STDERR, "jobs: no deck $dir/$deck.txt\n"); exit(1); }
       $style[$deck] = preg_match('/^# Style:\s*(\S+)/m', file_get_contents("$dir/$deck.txt"), $m) ? $m[1] : 'midrange';
     }
-    return 'heuristic-' . $style[$deck] . ($args['variant'] !== '' ? '@' . $args['variant'] : '');
+    $variant = ($args['variantSeat'] === null || $args['variantSeat'] === $seat) ? $args['variant'] : '';
+    return 'heuristic-' . $style[$deck] . ($variant !== '' ? '@' . $variant : '');
   };
   $queue = [];
   foreach (file($args['jobsFile'], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
@@ -649,7 +653,7 @@ function SWUBotTestRunJobs(array $args) {
     while (!empty($queue) && count($running) < $workers) {
       $job = array_shift($queue);
       if (is_file("$out/games/{$job['key']}.tsv") && filesize("$out/games/{$job['key']}.tsv") > 0) { $done++; continue; }   // resumable, like run_one
-      $chooserFor($job['a']); $chooserFor($job['b']);   // fills $style in the PARENT too (the result record below reads it)
+      $chooserFor($job['a'], 1); $chooserFor($job['b'], 2);   // fills $style in the PARENT too (the result record below reads it)
       if ($workers === 1 && empty($running) && function_exists('apcu_clear_cache')) apcu_clear_cache();   // one live game in this private segment: start each from an empty cache, so nothing can pile up or fragment
       $outPath = tempnam(sys_get_temp_dir(), 'swujob-out-');
       $pid = pcntl_fork();
@@ -661,10 +665,11 @@ function SWUBotTestRunJobs(array $args) {
         if ($args['valueLogRate'] !== null) {
           @unlink("$out/pos/{$job['key']}.jsonl");
           putenv('SWU_VALUE_LOG=' . "$out/pos/{$job['key']}.jsonl"); putenv('SWU_VALUE_SEED=' . $job['key']); putenv('SWU_VALUE_LOG_RATE=' . $args['valueLogRate']);
+          if ($args['valueLogCards']) putenv('SWU_VALUE_LOG_CARDS=1');
         }
         if (getenv('SWUBOT_TRACE_OVERRIDE') !== false) putenv('SWUBOT_TRACE=' . getenv('SWUBOT_TRACE_OVERRIDE'));   // e.g. /dev/null: data runs that need no traces
         $GLOBALS['SWUBotForkChildArgs'] = array_merge($args, ['games' => 1, 'jobsFile' => null, 'deck' => "$dir/{$job['a']}.txt", 'deck2' => "$dir/{$job['b']}.txt",
-          'chooser' => $chooserFor($job['a']), 'chooser2' => $chooserFor($job['b']), 'seed' => $job['seed'], 'firstPlayer' => 1, 'verbose' => true,
+          'chooser' => $chooserFor($job['a'], 1), 'chooser2' => $chooserFor($job['b'], 2), 'seed' => $job['seed'], 'firstPlayer' => 1, 'verbose' => true,
           'logOut' => !empty($args['memoryOnly']) ? "$out/logs/{$job['key']}.log" : null]);   // memory-only: no Gamestate.txt, the child writes its own log
         ob_start(function ($buf) use ($outPath) { if ($buf !== '') file_put_contents($outPath, $buf, FILE_APPEND); return ''; }, 65536);
         return null;

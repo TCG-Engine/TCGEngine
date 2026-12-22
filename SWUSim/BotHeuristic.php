@@ -28,6 +28,7 @@ require_once __DIR__ . '/Rl/SwuKeys.php';            // RL Phase 3: swu-v1 state
 require_once __DIR__ . '/Rl/SwuPolicy.php';          // RL Phase 3: the learned layer ('@rl' variant)
 require_once __DIR__ . '/Rl/SwuValueFeatures.php';  // the learned value model's features (spec 2026-09-19)
 require_once __DIR__ . '/Rl/SwuValue.php';            // the @value chooser
+require_once __DIR__ . '/Rl/SwuValueNet.php';         // the @valuenet evaluator (MLP win probability, 2026-12-21)
 
 if (!isset($GLOBALS['SWUBotChoosers'])) $GLOBALS['SWUBotChoosers'] = [];
 
@@ -162,6 +163,8 @@ function SWUBotHeuristicChoose(string $style, array $actions, array $legal, stri
     $GLOBALS['SWURlOn'] = ($variant === 'rl');   // the learned layer (SWUSim/Rl/SwuPolicy.php), fallback decisions only
     $prevValue = $GLOBALS['SWUValueOn'] ?? false;
     $GLOBALS['SWUValueOn'] = ($variant === 'value');   // the learned value model (SWUSim/Rl/SwuValue.php)
+    $prevValueNet = $GLOBALS['SWUValueNetOn'] ?? false;
+    $GLOBALS['SWUValueNetOn'] = ($variant === 'valuenet');   // the MLP value model re-ranking the heuristic's shortlist (SWUSim/Rl/SwuValueNet.php)
     // The deciding seat, for valuations that read a hand: feature 'lockpiece' (p35) prices a name-lock only from the locked seat.
     $prevViewer = $GLOBALS['SWUBotViewerSeat'] ?? null;
     $GLOBALS['SWUBotViewerSeat'] = intval($legal['playerID'] ?? 0);
@@ -173,6 +176,7 @@ function SWUBotHeuristicChoose(string $style, array $actions, array $legal, stri
         SWUBotSetDisabledFeatures($prev);
         $GLOBALS['SWURlOn'] = $prevRl;
         $GLOBALS['SWUValueOn'] = $prevValue;
+        $GLOBALS['SWUValueNetOn'] = $prevValueNet;
         if ($prevViewer === null) unset($GLOBALS['SWUBotViewerSeat']); else $GLOBALS['SWUBotViewerSeat'] = $prevViewer;
     }
 }
@@ -229,6 +233,7 @@ function _SWUBotHeuristicChooseStack(string $style, array $actions, array $legal
     // Layer 3 — the learned layer replaces ONLY the fallback's choice (spec Section 2).
     if (!empty($GLOBALS['SWURlOn'])) $pick = SWURlChoose($ctx, $pick);
     if (!empty($GLOBALS['SWUValueOn'])) $pick = SWUValueChoose($ctx, $pick);
+    if (!empty($GLOBALS['SWUValueNetOn'])) $pick = SWUValueNetChoose($ctx, $pick);
     // Which guide (BotGuides.php) favoured the pick, if any — so sweeps can report how often each one decides.
     $g = _SWUBotGuides($ctx); $pc = strval($pick['cardID'] ?? '');
     if (in_array($pc, $g['attackFirst'], true)) SWUBotRecordCoverage($seat, 'guide:attack-first');
@@ -349,4 +354,6 @@ foreach (array_merge(SWU_BOT_ARCHETYPES, array_keys(SWU_BOT_STYLE_ALIASES)) as $
     SWUBotRegisterChooser("heuristic-$style@rl", fn(array $actions, array $legal) => SWUBotHeuristicChoose($style, $actions, $legal, 'rl'));
     // The learned value model (spec 2026-09-19): "heuristic-<style>@value", configured by SWU_VALUE_MODEL.
     SWUBotRegisterChooser("heuristic-$style@value", fn(array $actions, array $legal) => SWUBotHeuristicChoose($style, $actions, $legal, 'value'));
+    // The MLP value model on the heuristic's shortlist (2026-12-21): "heuristic-<style>@valuenet", configured by SWU_VALUE_MODEL / SWU_VALUENET_K / SWU_VALUENET_DELTA.
+    SWUBotRegisterChooser("heuristic-$style@valuenet", fn(array $actions, array $legal) => SWUBotHeuristicChoose($style, $actions, $legal, 'valuenet'));
 }

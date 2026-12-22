@@ -113,6 +113,27 @@ shell_exec("SWUBOT_TRACE=/dev/null $php --jobs-file=" . escapeshellarg("$tmp/job
 $got0 = array_map(fn($f) => basename($f, '.tsv'), glob("$tmp/outs0/games/*.tsv") ?: []); sort($got0); sort($expect0);
 $check($got0 === $expect0, 'slice 0/3 takes exactly job indexes 0 and 3');
 foreach (['outs', 'outs0'] as $o) { foreach (glob("$tmp/$o/*/*") ?: [] as $f) @unlink($f); foreach (glob("$tmp/$o/*") ?: [] as $f) { if (is_file($f)) @unlink($f); else @rmdir($f); } @rmdir("$tmp/$o"); }
+// --variant=<v> --variant-seat=<N>: the variant profile ("heuristic-<style>@<v>") goes on seat N ONLY (the other seat plays the plain profile) — the paired A/B design:
+// one treated seat against an untreated one. @valuenet with SWU_VALUE_MODEL=off (no model; unset or empty would load the shipped one) records the coverage key valuenet:off, so it shows which seat ran the variant.
+file_put_contents("$tmp/jobs5.txt", "{$decks[0]} {$decks[1]} s001\n");
+foreach ([1, 2] as $seatN) {
+    shell_exec("SWUBOT_TRACE=/dev/null SWU_VALUE_MODEL=off $php --jobs-file=" . escapeshellarg("$tmp/jobs5.txt") . ' --jobs-dir=' . escapeshellarg($dir) . ' --out=' . escapeshellarg("$tmp/outv$seatN") . " --workers=1 --memory-only --variant=valuenet --variant-seat=$seatN 2>&1");
+    $row5 = @file_get_contents("$tmp/outv$seatN/games/{$decks[0]}.{$decks[1]}.s001.tsv") ?: '';
+    $metrics5 = json_decode(substr(explode("\t", $row5)[3] ?? 'SWUBOT_METRICS null', 15), true);
+    $cov = $metrics5['coverage'] ?? [];
+    $other = $seatN === 1 ? 2 : 1;
+    $check(!empty($cov[$seatN]['valuenet:off']) && empty($cov[$other]['valuenet:off']), "--variant-seat=$seatN: only seat $seatN runs the variant");
+}
+foreach ([1, 2] as $seatN) { $o = "outv$seatN"; foreach (glob("$tmp/$o/*/*") ?: [] as $f) @unlink($f); foreach (glob("$tmp/$o/*") ?: [] as $f) { if (is_file($f)) @unlink($f); else @rmdir($f); } @rmdir("$tmp/$o"); }
+@unlink("$tmp/jobs5.txt");
+// --value-log-cards (with --value-log-rate): the position log is card-aware — header names the groups, rows are {"s","f","c"} (SwuValueFeatures.php SWUValueCards).
+file_put_contents("$tmp/jobs6.txt", "{$decks[0]} {$decks[1]} s001\n");
+shell_exec("SWUBOT_TRACE=/dev/null $php --jobs-file=" . escapeshellarg("$tmp/jobs6.txt") . ' --jobs-dir=' . escapeshellarg($dir) . ' --out=' . escapeshellarg("$tmp/outc") . ' --workers=1 --memory-only --value-log-rate=1 --value-log-cards 2>&1');
+$lc = @file("$tmp/outc/pos/{$decks[0]}.{$decks[1]}.s001.jsonl", FILE_IGNORE_NEW_LINES) ?: [];
+$hc = json_decode($lc[0] ?? 'null', true); $rc = json_decode($lc[1] ?? 'null', true); $lastc = json_decode($lc[count($lc) - 1] ?? 'null', true);
+$check(!empty($hc['groups']) && is_array($rc) && isset($rc['s'], $rc['f'], $rc['c']) && count($rc['f']) === count($hc['names'] ?? []), 'card-aware log: a header with groups and rows {s, f, c}');
+$check(isset($lastc['result']['winner']) && ($lastc['deckA'] ?? '') === $decks[0], 'card-aware log: the result record is still the last line');
+foreach (glob("$tmp/outc/*/*") ?: [] as $f) @unlink($f); foreach (glob("$tmp/outc/*") ?: [] as $f) { if (is_file($f)) @unlink($f); else @rmdir($f); } @rmdir("$tmp/outc"); @unlink("$tmp/jobs6.txt");
 foreach (glob("$tmp/out/*/*") ?: [] as $f) @unlink($f);
 foreach (glob("$tmp/out/*") ?: [] as $f) @rmdir($f);
 @rmdir("$tmp/out"); @unlink("$tmp/jobs.txt"); @rmdir($tmp);

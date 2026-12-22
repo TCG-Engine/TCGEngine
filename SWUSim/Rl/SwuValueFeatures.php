@@ -124,6 +124,33 @@ function SWUValueFeatures(int $seat, array $hand, string $style): array {
     return $out;
 }
 
+// ── CARD-AWARE features (2026-12-21) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// WHICH cards are in play, from $seat's view: my units, their units, upgrades on each, my hand, and each side's leader + base. The aggregate features above (power and
+// HP sums, counts, resources) cannot tell a removal spell from a vanilla body, and an @valuenet built on them lost every A/B; these lists carry card identity for a
+// learned embedding. Same hidden-information rule as SWUValueFeatures: MY hand comes from $hand (the hand BEFORE the move minus the card played), the opponent's hand is
+// never listed, and decks are not listed. Each list is sorted, so it is a bag (order carries nothing). Groups, in order:
+//   mb my units · tb their units · mu upgrades on my units · tu upgrades on their units · mh my hand · mlb my leader + base · tlb their leader + base
+const SWU_VALUE_CARD_GROUPS = ['mb', 'tb', 'mu', 'tu', 'mh', 'mlb', 'tlb'];
+
+function SWUValueCards(int $seat, array $hand): array {
+    $opp = SWUBotOpponent($seat);
+    $side = function (int $p): array {
+        $units = []; $ups = [];
+        foreach (SWUBotUnits($p) as $v) {
+            $units[] = strval($v['cardID']);
+            foreach (GetUpgradesOnUnit($v['obj']) as $sub) $ups[] = strval($sub->CardID ?? '');
+        }
+        $lb = [];
+        $leader = GetLeader($p)[0] ?? null; if ($leader !== null) $lb[] = strval($leader->CardID ?? '');
+        $base = GetBase($p)[0] ?? null; if ($base !== null) $lb[] = strval($base->CardID ?? '');
+        sort($units); sort($ups); sort($lb);
+        return [$units, $ups, $lb];
+    };
+    [$mb, $mu, $mlb] = $side($seat); [$tb, $tu, $tlb] = $side($opp);
+    $mh = array_map(fn($h) => strval($h['cid']), $hand); sort($mh);
+    return ['mb' => $mb, 'tb' => $tb, 'mu' => $mu, 'tu' => $tu, 'mh' => $mh, 'mlb' => $mlb, 'tlb' => $tlb];
+}
+
 function SWUValueVector(array $features): array {
     return array_values($features);
 }
@@ -156,13 +183,16 @@ function SWUValueLogPosition(array $ctx): void {
     $rate = ($rate === false || $rate === '') ? 1.0 : floatval($rate);
     if ($rate < 1.0 && (crc32(strval(getenv('SWU_VALUE_SEED') ?: '') . '|' . $n) % 1000000) / 1000000.0 >= $rate) return;
     $lines = '';
+    $cards = getenv('SWU_VALUE_LOG_CARDS') === '1';   // card-aware rows {"s","f","c"} (SWUValueCards); unset = the old [seat, features…] rows
     if (!is_file($path) || filesize($path) === 0) {
-        $lines .= json_encode(['h' => 1, 'names' => SWUValueFeatureNames(), 'featureVersion' => SWUValueFeatureVersion()]) . "\n";
+        $lines .= json_encode(['h' => 1, 'names' => SWUValueFeatureNames(), 'featureVersion' => SWUValueFeatureVersion()] + ($cards ? ['groups' => SWU_VALUE_CARD_GROUPS] : [])) . "\n";
     }
     $styles = $GLOBALS['SWUValueLogStyles'] ?? [];
     foreach ([1, 2] as $s) {
         $style = strval($styles[$s] ?? ($s === intval($ctx['seat']) ? $ctx['style'] : 'midrange'));
-        $lines .= json_encode(array_merge([$s], SWUValueVector(SWUValueFeatures($s, SWUValueHandSnapshot($s), $style)))) . "\n";
+        $hand = SWUValueHandSnapshot($s);
+        $vec = SWUValueVector(SWUValueFeatures($s, $hand, $style));
+        $lines .= ($cards ? json_encode(['s' => $s, 'f' => $vec, 'c' => SWUValueCards($s, $hand)]) : json_encode(array_merge([$s], $vec))) . "\n";
     }
     // A live game's write is silenced and locked (an overlapping bot poll and human action share the
     // file); a CLI sweep keeps the original bare call so a broken --out path still fails loudly there.

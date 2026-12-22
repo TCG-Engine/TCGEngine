@@ -5750,8 +5750,10 @@ function _SWUBotGuides(array $ctx): array {
 function SWUBotFallbackChoose(array $ctx): ?array {
     $ctx['_guides'] = _SWUBotGuides($ctx);
     $best = null; $bestScore = 0.0;
+    $keep = !empty($GLOBALS['SWUValueNetOn']); if ($keep) $GLOBALS['SWUBotFallbackScores'] = [];   // @valuenet re-ranks the shortlist: it needs every candidate's heuristic score
     foreach (array_values($ctx['actions']) as $i => $a) {
         $s = SWUBotScoreAction($ctx, $a, $i);
+        if ($keep) $GLOBALS['SWUBotFallbackScores'][$i] = $s;
         if ($best === null || $s > $bestScore) { $best = $a; $bestScore = $s; }
     }
     return $best;

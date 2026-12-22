@@ -25,7 +25,7 @@ for f in "$OUT"/shards/jobs_*; do
   pids=()
   for i in $(seq 0 $((WORKERS - 1))); do
     php -d apc.enable_cli=1 -d xdebug.mode=off -d memory_limit=1G -d opcache.file_cache=/tmp/swusim-opcache DevTools/SWUSimBotSelfPlayTest.php \
-      --jobs-file="$f" --jobs-dir="$DIR" --out="$S" --workers=1 --slice=$i/$WORKERS --no-results-file --memory-only --retries=2 --game-timeout=90 \
+      --jobs-file="$f" --jobs-dir="$DIR" --out="$S" --workers=1 --slice=$i/$WORKERS --no-results-file --memory-only --retries=2 --game-timeout=90 ${VALUE_LOG_CARDS:+--value-log-cards} \
       ${VALUE_LOG_RATE:+--value-log-rate=$VALUE_LOG_RATE} > "$S/run_$i.log" 2>&1 &
     pids+=($!)
   done

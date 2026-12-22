@@ -26,6 +26,10 @@ $ttl = 600;
  *   $opts['resolvedDecks']     : [seat => SWUResolveDeckInput-shaped array] to inject
  *                                already-resolved decks (e.g. sideboarded Bo3 games)
  */
+// Every Arenabot seat plays the learned-value stack (SWUSim/Rl/SwuValueNet.php): its chooser profile is "heuristic-<style>@valuenet", on ALWAYS and not selectable (2026-12-22).
+// Composed inline on purpose — this file must not pull the bot files into game creation. tests/live_bot_profile_test.php guards that every style below has that profile registered
+// (an unregistered name would silently fall back to first-legal play). A game keeps the profile it was created with, so games already in progress are unaffected.
+const SWU_LIVE_BOT_SUFFIX = '@valuenet';
 function SWUSetupGame($lobby, $opts = []) {
     global $gameName;
     // ⚠ SWUSim ALWAYS needs its game directory, even though it is apcu-mode. Unlike the other sims,
@@ -79,7 +83,7 @@ function SWUSetupGame($lobby, $opts = []) {
         // chooser, "heuristic-<style>" (SWUSim/BotHeuristic.php).
         $botStyle = strtolower(strval($lobby->botStyle ?? ''));
         if (!in_array($botStyle, ['hyperaggro', 'softaggro', 'midrange', 'softcontrol', 'hardcontrol', 'aggro', 'normal', 'control'], true)) $botStyle = 'normal';
-        DecisionQueueController::StoreVariable('SWUBotProfile', 'heuristic-' . $botStyle);
+        DecisionQueueController::StoreVariable('SWUBotProfile', 'heuristic-' . $botStyle . SWU_LIVE_BOT_SUFFIX);
     }
     // Room games with BOT SEATS (Twin Suns "Fill Seat with Bot", SWUSim/docs/todo-twinsuns-fill-bot.md): a lobby seat
     // with a botProfile is driven by the bot. Its GAME seat is its array position, the same mapping the deck loop
@@ -93,7 +97,7 @@ function SWUSetupGame($lobby, $opts = []) {
             if (is_object($p) && method_exists($p, 'getBotProfile') && $p->getBotProfile() !== '') {
                 // A Limited bot plays the style the deck-style classifier gave its deck ('limited-<style>', Plan 5).
                 $lim = preg_match('/^limited-(hyperaggro|softaggro|midrange|softcontrol|hardcontrol)$/', $p->getBotProfile(), $mm) ? $mm[1] : '';
-                $botSeats[$seat] = $lim !== '' ? 'heuristic-' . $lim : 'heuristic-normal';
+                $botSeats[$seat] = ($lim !== '' ? 'heuristic-' . $lim : 'heuristic-normal') . SWU_LIVE_BOT_SUFFIX;
                 $botNames[$seat] = method_exists($p, 'getUsername') ? strval($p->getUsername()) : '';   // "Arenabot Gamma"
             }
             ++$seat;
