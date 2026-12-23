@@ -36,6 +36,11 @@ function FaBMaxxPlayScore(int $p, object $o, string $zone): float {
 }
 function FaBMaxxAbilityScore(int $p, object $o): float {
     if ($p !== intval(GetTurnPlayer())) return -100;
+    // Dash uses the Mechanologist profile in campaign simulations. Finish a boost
+    // chain with the gun, or pitch spare cards to load it when attacks run out.
+    if (in_array($o->CardID, ['plasma_barrel_shot', 'teklo_plasma_pistol', 'symbiosis_shot'], true)) {
+        return intval(FaBObjectCounters($o)['STEAM'] ?? 0) > 0 ? 24 : 12;
+    }
     if (in_array($o->CardID, ['maxx_nitro','maxx_the_hype_nitro'], true)) return FaBMaxxDrivers($p) < 3 || !FaBEVOEffect($p, 'CRANKED') ? 70 : 15;
     if ($o->CardID === 'bank_breaker') return FaBEVOUnder($o) ? 80 : (FaBMaxxFollowup($p) ? 5 : 40);
     if ($o->CardID === 'banksy') return FaBMaxxFollowup($p) && intval(GetActionPoints($p)) < 2 ? 5 : 40;

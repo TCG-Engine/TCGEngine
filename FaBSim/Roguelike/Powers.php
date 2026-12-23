@@ -197,15 +197,33 @@ function FaBRoguelikeAttackKeywords(object $attack): int {
     return $keywords ? count(array_unique($keywords)) : 0;
 }
 
+function FaBRoguelikeApplyWard(int $defender, object $attack): void {
+    $ward = FaBRoguelikePowerCount($defender, 'rogue709');
+    if (!$ward || FaBARCEffect($defender, 'ROGUE_WARD_USED')) return;
+    $state = FaBGetState();
+    if (($state['attackTarget']['type'] ?? 'HERO') !== 'HERO') return;
+
+    // Copies strengthen a charge without extending its duration. Other acts keep the printed rule.
+    if (($state['roguelikeEncounter']['act'] ?? '') === 'savage_lands') {
+        $limit = FaBRoguelikeWorldData()['regions']['savage_lands']['act']['wardUsesPerFight'];
+        $uses = $state['roguelikeEncounter']['wardUses'][$defender] ?? 0;
+        if ($uses >= $limit) return;
+        $state['roguelikeEncounter']['wardUses'][$defender] = $uses + 1;
+        FaBSetState($state);
+        if (function_exists('SetFlashMessage')) {
+            $left = $limit - $uses - 1;
+            SetFlashMessage("Ward of Protection reduced the attack. Uses left this fight: $left.");
+        }
+    }
+    FaBWTRAddEffect($defender, 'ROGUE_WARD_USED', 1);
+    FaBWTRTag($attack, 'WTR_POWER:' . (-2 * $ward));
+}
+
 function FaBRoguelikePowersAttack(int $player, object $attack, int $defender): void {
     $ordinal = FaBCRUCount($player, 'ATTACKS');
     $rose = FaBRoguelikePowerCount($player, 'rogue605');
     if ($rose && ($ordinal === 1 || $ordinal === 2)) FaBWTRTag($attack, 'WTR_POWER:' . ($rose * ($ordinal === 1 ? 2 : -2)));
-    $ward = FaBRoguelikePowerCount($defender, 'rogue709');
-    if ($ward && (FaBGetState()['attackTarget']['type'] ?? 'HERO') === 'HERO' && !FaBARCEffect($defender, 'ROGUE_WARD_USED')) {
-        FaBWTRAddEffect($defender, 'ROGUE_WARD_USED', 1);
-        FaBWTRTag($attack, 'WTR_POWER:' . (-2 * $ward));
-    }
+    FaBRoguelikeApplyWard($defender, $attack);
     if (FaBWTRIsAttackAction($attack) && FaBRoguelikePowerCount($player, 'rogue710')) {
         FaBWTRTag($attack, intval(CardCost($attack->CardID)) < 2 ? 'GO_AGAIN' : 'DOMINATE');
     }

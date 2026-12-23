@@ -6,9 +6,12 @@ const {test} = require('node:test');
 const {runInNewContext} = require('node:vm');
 
 function loadCatalog(packEnabled) {
+    const env = {...process.env};
+    if (packEnabled === undefined) delete env.FAB_ROGUELIKE_CONTENT_PACK_1;
+    else env.FAB_ROGUELIKE_CONTENT_PACK_1 = packEnabled ? '1' : '0';
     return execFileSync('php', ['-r',
         "require 'FaBSim/GeneratedCode/GeneratedCardDictionaries.php'; require 'FaBSim/Roguelike/Content.php'; echo json_encode(FaBRoguelikeClientContent(), JSON_THROW_ON_ERROR);"],
-    {encoding: 'utf8', env: {...process.env, FAB_ROGUELIKE_CONTENT_PACK_1: packEnabled ? '1' : '0'}});
+    {encoding: 'utf8', env});
 }
 const catalog = loadCatalog(true);
 const content = JSON.parse(catalog);
@@ -99,7 +102,9 @@ test('Savage Lands travel choices change life, gold, decks, and the next fight',
     const choices = id => regionalEvents[id].choices(run);
     assert.equal(choices('forward_camp')[0][1]().gold, 12);
     assert.equal(choices('forward_camp')[0][1]().health, 17);
+    assert.match(choices('forward_camp')[0][3], /above your starting total/);
     assert.equal(choices('forward_camp')[1][1]().scouted, true);
+    assert.equal(choices('forward_camp')[1][1]().rerolls, run.rerolls + 1);
     assert.equal(choices('forward_camp')[1][1]().feedback.scouting, true);
     assert.equal(choices('bloodroot_ford')[0][1]().washedScent, true);
     const foundGold = choices('bloodroot_ford')[1][1]();
@@ -120,6 +125,13 @@ test('Savage Lands travel choices change life, gold, decks, and the next fight',
     const [tribute, blessing] = choices('boneyard_tribute')[1][1]().steps;
     assert.equal(tribute.mode, 'remove');
     assert.equal(tribute.mandatory, true);
+    const larger = {...run, deck: [...run.deck, 'zap_red', 'nimby_red', 'scar_for_a_scar_red']};
+    const sacrifice = regionalEvents.boneyard_tribute.choices(larger)[1][1]().steps[0];
+    assert.equal(sacrifice.stock.length, 4);
+    assert.equal(sacrifice.reroll, null);
+    const tune = choices('hunters_supply')[1][1]();
+    assert.equal(tune.health, run.health + 3);
+    assert.equal(tune.steps[0].mode, 'pitchCard');
     assert.equal(blessing.stock.length, 3);
     assert.ok(blessing.stock.every(id => content.legacy.powers[id].rarity === 'Rare'));
     const [safeRoute, shortcut] = choices('trapped_pathway');
@@ -127,7 +139,135 @@ test('Savage Lands travel choices change life, gold, decks, and the next fight',
     assert.equal(safeRoute[1]().gold, undefined);
     assert.equal(shortcut[1]().health, run.health - 3);
     assert.equal(shortcut[1]().gold, run.gold + 5);
+    assert.equal(shortcut[1]().steps[0].mode, 'pitchCard');
+    assert.match(shortcut[3], /pitch color/);
+    const noPitch = regionalEvents.trapped_pathway.choices({...run, deck: []})[1];
+    assert.equal(noPitch[3], '');
+    assert.equal(noPitch[1]().steps.length, 0);
     assert.equal(regionalEvents.trapped_pathway.choices({...run, health: 3})[1][2], false);
+});
+
+test('Savage trail recovery covers both routes, excludes hunts and caps at starting life', () => {
+    const events = createEvents(content, () => 0.3);
+    const act = content.world.regions.savage_lands.act;
+    for (const [hero, {startHealth}] of Object.entries(content.heroes)) {
+        for (const [round, encounters] of act.rounds.entries()) {
+            const run = {hero, round, act: 'savage_lands', campaign: 'savage_lands'};
+            const amount = [0, 0, 0, 4, 6, 4, 0][round];
+            for (const id of Object.keys(encounters)) {
+                assert.equal(events.trailRecovery(run, 1, id), amount);
+                assert.equal(events.trailRecovery(run, startHealth - 1, id), Math.min(1, amount));
+                assert.equal(events.trailRecovery(run, startHealth + 1, id), 0);
+                assert.equal(events.trailRecovery({...run, campaign: undefined}, 1, id), 0);
+            }
+            for (const id of Object.keys(act.detours[round] ?? {})) {
+                assert.equal(events.trailRecovery(run, 1, id), 0);
+            }
+        }
+    }
+});
+
+test('Savage expedition supplies work with every background and only heal after round one', () => {
+    const events = createEvents(content, () => 0.3);
+    for (const [hero, starter] of Object.entries(content.heroes)) {
+        const expanded = ['dash', 'lexi'].includes(hero);
+        const supplied = expanded || hero === 'kano';
+        for (const [background, build] of Object.entries(starter.backgrounds)) {
+            const base = events.starterLoadout(hero, background, 'solana_frontier');
+            const kit = events.starterLoadout(hero, background, 'savage_lands');
+            assert.deepEqual([...base.deck], [...starter.core, ...build.cards]);
+            assert.equal(kit.deck.length, base.deck.length + (expanded ? 10 : supplied ? 4 : 0));
+            assert.equal(kit.gear.length, base.gear.length + (expanded ? 3 : supplied ? 2 : 0));
+            if (expanded) {
+                assert.ok(kit.gear.includes('ironrot_legs'));
+                assert.equal(kit.deck.slice(base.deck.length).filter(card => card.endsWith('_blue')).length, 3);
+            }
+            assert.ok([...kit.deck, ...kit.gear].every(id => content.cardNames[id]));
+            assert.deepEqual(kit.inventory, kit.gear);
+            const state = {...kit, hero, background, round: 0, campaign: 'savage_lands', act: 'savage_lands'};
+            assert.equal(events.trailRecovery({...state, rations: undefined}, 1), 0);
+            assert.equal(base.rations, undefined);
+            assert.equal(events.trailRecovery(state, 1), supplied ? 4 : 0);
+            assert.equal(events.trailRecovery(state, starter.startHealth - 1), supplied ? 1 : 0);
+            assert.equal(events.trailRecovery(state, starter.startHealth + 1), 0);
+            assert.equal(events.trailRecovery({...state, round: 1}, 1), 0);
+            assert.equal(events.trailRecovery({...state, campaign: undefined}, 1), 0);
+        }
+    }
+    for (const die of [0, .2, .4, .6, .8, .99]) {
+        const offer = createEvents(content, () => die).openingOffer({...starter(), hero: 'kano', campaign: 'savage_lands'});
+        assert.equal(offer.stock.length, 3);
+        assert.ok(offer.stock.every(id => !['rogue601', 'rogue605', 'rogue611'].includes(id)));
+    }
+});
+
+test('Merchants keep purchases across the hunt, cache and reload, with separate final stock', () => {
+    const events = createEvents(content, () => 0);
+    let run = {...starter(), act: 'savage_lands', campaign: 'savage_lands', round: 3, gold: 40, healPrice: 1};
+    assert.equal(events.lastFire(run, 'rogue034').length, 0);
+    assert.equal(events.merchantAt({...run, campaign: undefined}), undefined);
+    assert.equal(events.merchantAt({...run, round: 5}), undefined);
+    run.market = events.merchantMarket(run);
+    const first = run.market;
+    assert.equal(first.stock.length, 8);
+    assert.equal(events.shopPrice(first, first.sale), Math.ceil(content.prices[first.sale] / 2));
+    assert.throws(() => events.purchase({...run, gold: 0}, first.sale));
+    run = events.purchase(run, first.sale);
+    assert.equal(run.gold, 40 - events.shopPrice(first, first.sale));
+    assert.throws(() => events.purchase(run, first.sale));
+    run = events.rerollMarket(run);
+    assert.ok(run.market.stock.every(id => !first.stock.slice(1).includes(id)));
+    assert.equal(run.gold, 38 - events.shopPrice(first, first.sale));
+    assert.equal(run.majesticChance, 1);
+    assert.throws(() => events.rerollMarket({...run, gold: 1}));
+    assert.equal(events.lastFire(run)[0].cost, 6);
+    assert.match(events.lastFire(run)[0].description, /Limited to 4 uses per fight/);
+    assert.doesNotMatch(events.powerText({...run, act: null}, 'rogue709'), /Limited/);
+    run = events.buyAtFire(run, null, 'rogue709');
+    assert.ok(run.powers.includes('rogue709'));
+    assert.throws(() => events.buyAtFire(run, null, 'rogue709'));
+    run = events.healAtMarket(run);
+    assert.equal(run.health, 17);
+    assert.equal(run.healPrice, 2);
+    const saved = JSON.parse(JSON.stringify(events.leaveMarket(run)));
+    assert.deepEqual(events.merchantMarket(saved), saved.savedMerchant);
+    saved.round = 4;
+    assert.deepEqual(events.regionalEvents.hunters_supply.choices(saved)[0][1]().market, saved.savedMerchant);
+    saved.round = 6;
+    saved.market = events.merchantMarket(saved);
+    assert.equal(saved.market.merchant, 6);
+    assert.equal(events.lastFire(saved).length, 3);
+    const bought = events.buyAtFire({...saved, gold: 9}, null, 'rogue701');
+    assert.equal(bought.gold, 6);
+    assert.throws(() => events.buyAtFire(bought, null, 'rogue701'));
+    assert.throws(() => events.buyAtFire({...bought, gold: 1}, null, 'rogue706'));
+    const hunt = events.buyAtFire(bought, null, 'rogue706');
+    assert.equal(hunt.gold, 4);
+    const healed = events.buyAtFire(hunt, null, 'medic');
+    assert.equal(healed.gold, 0);
+    assert.equal(healed.health, 22);
+    assert.equal(events.lastFire({...healed, gold: 99}).length, 0);
+    assert.equal(events.buyAtFire({...saved, health: 98}, null, 'medic').health, 99);
+    assert.equal(events.lastFire({...saved, market: null, campaign: undefined}, 'rogue040').length, 3);
+});
+
+test('Merchant assortment follows every starting build and reserves guaranteed powers', () => {
+    const events = createEvents(content, () => .5);
+    for (const [hero, starter] of Object.entries(content.heroes)) {
+        for (const background of Object.keys(starter.backgrounds)) {
+            const run = {hero, background, ...events.starterLoadout(hero, background, 'savage_lands'),
+                act: 'savage_lands', campaign: 'savage_lands', round: 3, powers: ['rogue605'], majesticChance: 1};
+            const shop = events.merchantMarket(run);
+            assert.equal(shop.sale, null);
+            assert.equal(new Set(shop.stock).size, 8, background);
+            assert.ok(shop.stock.every(id => content.cardNames[id] && events.shopPrice(shop, id) > 0));
+            assert.ok(shop.stock.every(id => !['rogue605','rogue709','rogue701','rogue706'].includes(id)));
+            assert.equal(shop.stock.filter(id => content.gearSlots[id]).length, 2);
+            assert.equal(shop.stock.filter(id => content.legacy.powers[id]).length, 1);
+            const tag = content.legacy.backgroundTags[background];
+            assert.ok(shop.stock.slice(0, 2).every(id => content.legacy.pools.Class.some(row => row[0] === id && row.includes(tag))));
+        }
+    }
 });
 
 test('original shops, rarities, and deck-changing events', () => {
@@ -202,6 +342,12 @@ test("Dash's backgrounds receive Mechanologist rewards and event choices", () =>
             assert(salvage[1]().steps.some(step => step.stock.includes(loadout.gear[0])));
         }
     }
+});
+
+test('Content Pack 1 is available by default without an environment override', () => {
+    const released = JSON.parse(loadCatalog());
+    assert.ok(released.heroes.kano && released.heroes.dash);
+    assert.equal(released.world.regions.savage_lands.act.rounds.length, 7);
 });
 
 test('Content Pack 1 disabled excludes its heroes and their reward and event entries', () => {

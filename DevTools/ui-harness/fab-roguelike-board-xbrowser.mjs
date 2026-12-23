@@ -69,6 +69,20 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             assert.ok(await badge.isVisible());
             assert.equal(await badge.textContent(), `Rubble ${count}/3`);
         }
+        for (const [charge, label] of ['Resting', 'Hit to stop', 'Interrupted', 'Charge +3'].entries()) {
+            await page.evaluate(n => {
+                window.theirHeroData = 'rogue040 0 ' + JSON.stringify({Counters: {CHARGE: n}});
+                window.FaBRefreshOptionalCounters();
+            }, charge);
+            assert.equal(await page.locator('#theirHeroSlot .fab-rubble').textContent(), label);
+        }
+        for (const [id, turn, label] of [['rogue033', 5, 'Dusk 5/6'], ['rogue034', 6, 'Dusk −1']]) {
+            await page.evaluate(([id, turn]) => {
+                window.theirHeroData = id + ' 0 ' + JSON.stringify({Counters: {DUSK: turn}});
+                window.FaBRefreshOptionalCounters();
+            }, [id, turn]);
+            assert.equal(await page.locator('#theirHeroSlot .fab-rubble').textContent(), label);
+        }
         await page.evaluate(() => {
             window.theirHeroData = 'rogue018 0 {}';
             window.FaBRefreshOptionalCounters();
@@ -433,7 +447,8 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
                 const bounds = await box(phone, id);
                 assert.ok(bounds.y + bounds.height <= handBounds.y, `${id} must clear the hand`);
             }
-            await hand.locator('img').last().tap();
+            // FanHand hides the source cards and forwards taps from the visible fan.
+            await phone.locator('#fab-fan-stage .fab-fan-card').nth(3).tap();
             assert.equal(await phone.evaluate(() => window.tappedZones.at(-1)), 'myHand-3');
             await hand.locator('.widget-buttons').evaluate(el => el.remove());
             if (width === 375 && process.env.SHOTS_DIR) {
@@ -449,7 +464,10 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             }
         });
         assert.ok(await enlargedHand.evaluate(el => el.scrollWidth > el.clientWidth), 'a large hand should still scroll');
-        await enlargedHand.locator('img').last().tap();
+        // The center of a ten-card fan overlaps its neighbors. Tap the exposed right edge.
+        const outerCard = phone.locator('#fab-fan-stage .fab-fan-card').nth(9);
+        await outerCard.waitFor();
+        await outerCard.tap({position: await outerCard.evaluate(el => ({x: el.clientWidth - 6, y: 18}))});
         assert.equal(await phone.evaluate(() => window.tappedZones.at(-1)), 'myHand-9');
         for (const [testPage, widths] of [[phone, [320, 430]], [page, [1024, 2560]]]) {
             await testPage.evaluate(() => {

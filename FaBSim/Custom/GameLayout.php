@@ -465,19 +465,26 @@ function FaBRefreshOptionalCounters() {
     if (heroSlot && heroSlot.closest('.fab-roguelike-table')) {
       var badge = heroSlot.querySelector('.fab-rubble');
       var hero = String(window[prefix + 'HeroData'] || '').trim().split('<|>')[0].split(' ');
-      if (hero[0] === 'rogue044') {
+      var dusk = hero[0] === 'rogue033' || hero[0] === 'rogue034';
+      if (hero[0] === 'rogue044' || hero[0] === 'rogue040' || dusk) {
         var counters;
         try { counters = JSON.parse(hero[2]).Counters; } catch { counters = null; }
-        var rubble = Number(counters?.RUBBLE || 0);
+        var alpha = hero[0] === 'rogue040';
+        var count = Number((alpha ? counters?.CHARGE : counters?.RUBBLE) || 0);
+        var label = alpha ? ['Resting', 'Hit to stop', 'Interrupted', 'Charge +3'][count] : 'Rubble ' + count + '/3';
+        if (dusk) {
+          count = Number(counters?.DUSK || 0);
+          label = count < 6 ? 'Dusk ' + count + '/6' : 'Dusk −1';
+        }
         if (!badge) {
           badge = document.createElement('span');
           badge.className = 'fab-rubble';
           badge.setAttribute('role', 'status');
           heroSlot.appendChild(badge);
         }
-        if (badge.dataset.count !== String(rubble)) {
-          badge.dataset.count = String(rubble);
-          badge.textContent = 'Rubble ' + rubble + '/3';
+        if (badge.textContent !== label) {
+          badge.dataset.count = String(count);
+          badge.textContent = label;
         }
       } else if (badge) badge.remove();
     }

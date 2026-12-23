@@ -141,7 +141,7 @@
                 status.textContent = error.message;
             } finally {
                 pending = false;
-                view.querySelectorAll('button').forEach(item => { item.disabled = false; });
+                view.querySelectorAll('button').forEach(item => { item.disabled = item.dataset.unaffordable !== undefined; });
             }
         });
         parent.append(element);
@@ -214,7 +214,9 @@
         }
         const reward = () => enemy.reward ? {mode: 'add', stock: [enemy.reward]} : events.offer(next,
             {slots: detour ? ['Power', 'Power', 'Power'] : events.rewardSlots, rarity: detour ? 'Rare' : ''});
-        next.rewardFrame = won && !finalRound ? {...reward(), cave, detour, opponent} : null;
+        const recovery = won && !run.archiveFight ? events.trailRecovery(run, next.health, opponent) : 0;
+        next.health += recovery;
+        next.rewardFrame = won && !finalRound ? {...reward(), cave, detour, opponent, recovery} : null;
         update(next);
         if (reachedWorld) document.getElementById('fab-world-heading')?.focus();
     }
@@ -346,27 +348,29 @@
         button(worldContent.regions[frontier].name, () => beginRun(hero, background, frontier), parent,
             'Track Ira across the frontier.').classList.add('fab-solana');
         for (const [id, region] of Object.entries(worldContent.regions)) {
-            if (region.act) button(region.name, () => beginRun(hero, background, id), parent,
-                'Follow the missing hunting party and take on optional hunts.').classList.add('fab-savage');
+            if (!region.act) continue;
+            const kit = region.act.starterKits?.[hero];
+            const supplies = kit ? ' Expedition supplies include ' +
+                formatCardList([...kit.gear, ...kit.cards]) + `. Rations restore up to ${region.act.trailRecovery} life after the first victory.` : '';
+            button(region.name, () => beginRun(hero, background, id), parent,
+                'Follow the missing hunting party and take on optional hunts.' + supplies).classList.add('fab-savage');
         }
         paragraph('Choosing a region starts your run. Progress saves in this browser.', 'fab-step-note');
         heading.focus();
     }
 
-    function createRun(hero, background) {
+    function createRun(hero, background, campaign) {
         const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
         const starter = content.heroes[hero];
-        const selected = starter.backgrounds[background];
-        const gear = [...selected.gear, 'ironrot_plate'];
         return {id, hero, background, round: 0, health: starter.startHealth,
-            deck: [...starter.core, ...selected.cards], gear, inventory: [...gear], powers: [], travel: [],
+            ...events.starterLoadout(hero, background, campaign), powers: [], travel: [],
             rewardFrame: null, battle: null, result: '', market: null, majesticChance: 1, cleansed: false,
             archiveFight: null, gold: 3, healPrice: 1, removePrice: 1, rerolls: 2,
             route: content.rounds.map(entries => events.pick(Object.keys(entries), 2))};
     }
 
     function beginRun(hero, background, campaign = 'solana_frontier') {
-        const next = createRun(hero, background);
+        const next = createRun(hero, background, campaign);
         next.campaign = campaign;
         const act = worldContent?.regions[campaign]?.act;
         if (act) {
@@ -410,7 +414,7 @@
         element.classList.add('fab-run-image-choice');
         element.replaceChildren(image);
         enableCardPreview(element, image);
-        if (parent.classList.contains('fab-powers') || card === 'rogue604' || /^rogue61[1-6]$/.test(card)) {
+        if (parent.classList.contains('fab-powers') || card === 'rogue604' || (card === 'rogue709' && run.act === 'savage_lands') || /^rogue61[1-6]$/.test(card)) {
             const rules = document.createElement('span');
             rules.className = 'fab-run-power-rules';
             rules.textContent = description;
@@ -438,8 +442,8 @@
         const stock = frame.stock.filter(card => events.canCollect(run, card));
         for (const card of stock) {
             const select = () => finish(events.choose(run, frame, card), card);
-            const power = content.legacy.powers[card];
-            cardButton(content.cardNames[card] || card, card, select, parent, power?.text || content.gearSlots[card]);
+            const powerText = events.powerText(run, card);
+            cardButton(content.cardNames[card] || card, card, select, parent, powerText || content.gearSlots[card]);
         }
         const canSkip = !frame.mandatory || !stock.length;
         const canReroll = run.rerolls > 0 && frame.reroll && stock.length;
@@ -455,7 +459,8 @@
 
     function showRewards() {
         const frame = run.rewardFrame;
-        narrate(dialogue.combat[frame.opponent]?.victory);
+        narrate(encounterInfo(frame.opponent)?.dialogue?.victory ?? dialogue.combat[frame.opponent]?.victory);
+        if (frame.recovery) paragraph(`Trail rations restored ${frame.recovery} life.`);
         showCardChoice(frame, next => {
             const round = run.round + (frame.cave || frame.detour ? 0 : 1);
             let travel;
@@ -537,7 +542,7 @@
             narrate((run.health <= 1 && info.lowHealthText) || info.text || info.name);
             const parent = choices();
             const options = regional ? [...info.choices(run), ['Leave', () => ({})]] : events.actions(run, frame);
-            for (const [label, resolve, available = true] of options) {
+            for (const [label, resolve, available = true, description] of options) {
                 if (!available) continue;
                 button(label, () => {
                     const {steps = [], feedback, ...changes} = resolve();
@@ -546,7 +551,7 @@
                     if (result) followups.unshift({kind: 'regionalResult', id: frame.id, ...result});
                     update({...run, ...changes, travel: [...followups, ...remaining]});
                     if (result) document.getElementById('fab-regional-result-heading')?.focus();
-                }, parent);
+                }, parent, regional ? description : '');
             }
         }
     }
@@ -563,10 +568,36 @@
         return {text: results.join(' ')};
     }
 
+    function showFireOffers(opponent) {
+        if (run.lastFireUsed) paragraph('The medic has used the last bandage.');
+        const offers = events.lastFire(run, opponent);
+        if (!offers.length) return;
+        paragraph(run.market ? 'Camp supplies · These offers stay when you refresh the stock.' : 'Last fire · Camp supplies');
+        const row = actionRow();
+        for (const item of offers) {
+            const buy = button(`Pay ${item.cost} gold ${item.id === 'medic' ? 'to' : 'for'} ${item.label}`, () =>
+                update(events.buyAtFire(run, opponent, item.id)), row, item.description);
+            if (run.gold < item.cost) {
+                buy.dataset.unaffordable = '';
+                buy.disabled = true;
+            }
+        }
+    }
+
     function showMarket() {
         const id = run.market.id;
-        paragraph(content.legacy.events[id].name);
-        narrate(id === 8 && run.market.removing ? dialogue.travel.marketReflection : content.legacy.events[id].text);
+        const merchant = run.market.merchant && events.merchantAt(run, run.market.merchant);
+        const cache = run.act === 'savage_lands' && id === 8 && (!merchant || run.round === 4);
+        if (merchant && !cache) setupHeading(merchant.name);
+        else paragraph(cache ? events.regionalEvents.hunters_supply.name : content.legacy.events[id].name);
+        if (cache) {
+            narrate(run.market.removing ? '“Leave it here. Someone on the next patrol will have a use for it.”'
+                : 'The quartermaster opens a dented chest. “Take a look. If you need stitches, the healer’s in the next tent.”');
+        } else if (merchant) {
+            if (!run.market.removing) narrate(merchant.text);
+        } else {
+            narrate(id === 8 && run.market.removing ? dialogue.travel.marketReflection : content.legacy.events[id].text);
+        }
         function marketUpdate(changes) {
             update({...run, ...changes});
         }
@@ -576,32 +607,39 @@
             for (const card of new Set(run.deck)) cardButton(content.cardNames[card] || card, card, () =>
                 update({...events.choose(run, {mode: 'remove'}, card), market: {...run.market, removing: false},
                     gold: run.gold - run.removePrice, removePrice: run.removePrice + 1}), parent);
-            button('Back to market', () => marketUpdate({market: {...run.market, removing: false}}), actionRow());
+            button(cache ? 'Back to supplies' : 'Back to market', () => marketUpdate({market: {...run.market, removing: false}}), actionRow());
             return;
         }
+        if (merchant) showFireOffers();
         const parent = cardChoices();
         parent.classList.add('fab-run-market-stock');
         for (const card of run.market.stock) {
             if (!events.canCollect(run, card)) continue;
-            const price = events.price(id, card);
-            const power = content.legacy.powers[card];
-            cardButton(content.cardNames[card] || card, card, () => {
-                if (run.gold < price) throw new Error('You cannot afford this card.');
-                update({...events.take(run, card), market: {...run.market, stock: run.market.stock.filter(item => item !== card)},
-                    gold: run.gold - price});
-            }, parent, power?.text || (content.gearSlots[card] ? 'Equips automatically when the slot is free.' : ''), `${price} gold`);
+            if (merchant && (run.powers.includes(card) || run.inventory.includes(card))) continue;
+            const price = events.shopPrice(run.market, card);
+            const powerText = events.powerText(run, card);
+            const sale = run.market.sale === card;
+            const buy = cardButton(content.cardNames[card] || card, card, () => update(events.purchase(run, card)),
+                parent, powerText || (content.gearSlots[card] ? 'Equips automatically when the slot is free.' : ''),
+                sale ? `Sale · ${price} gold (was ${events.price(id, card)})` : `${price} gold`);
+            if (sale) buy.classList.add('fab-run-sale');
         }
         const actions = actionRow();
+        if (merchant) {
+            const refresh = button(`Refresh stock · ${events.rerollCost} gold`, () => update(events.rerollMarket(run)), actions);
+            if (run.gold < events.rerollCost) {
+                refresh.dataset.unaffordable = '';
+                refresh.disabled = true;
+            }
+        }
         const recovery = Math.max(0, Math.min(5, content.heroes[run.hero].startHealth - run.health));
-        if (id === 8 && recovery > 0) button('Visit the healer', () => {
-            if (run.gold < run.healPrice) throw new Error('You cannot afford healing.');
-            marketUpdate({health: run.health + recovery, gold: run.gold - run.healPrice, healPrice: run.healPrice + 1});
-        }, actions, `${run.healPrice} gold · Recover ${recovery} health`);
-        if (id === 8 && run.deck.length) button('Remove a card', () => {
+        if (id === 8 && recovery > 0) button('Visit the healer', () => update(events.healAtMarket(run)),
+            actions, `${run.healPrice} gold · Recover ${recovery} health`);
+        if (id === 8 && run.deck.length > (merchant ? 1 : 0)) button('Remove a card', () => {
             if (run.gold < run.removePrice) throw new Error('You cannot afford to remove a card.');
             marketUpdate({market: {...run.market, removing: true}});
         }, actions, `${run.removePrice} gold`);
-        button('Leave the market', () => marketUpdate({market: null}), actions);
+        button(cache ? 'Leave the cache' : 'Leave the market', () => update(events.leaveMarket(run)), actions);
     }
 
     function countCards(cards) {
@@ -785,7 +823,7 @@
         powers.append(powerList);
         for (const [id, count] of countCards(run.powers)) {
             const name = content.cardNames[id] || id;
-            inventoryItem(powerList, id, count > 1 ? `${name} ×${count}` : name, content.legacy.powers[id]?.text);
+            inventoryItem(powerList, id, count > 1 ? `${name} ×${count}` : name, events.powerText(run, id));
         }
         if (!run.powers.length) paragraph('No powers collected', 'fab-inventory-muted', powers);
 
@@ -1023,6 +1061,9 @@
             const combat = {ids, round, kind: 'combat', available: active ? ids : [], visited: run.routeHistory?.[round]};
             const stops = act?.travel?.[round];
             const rows = [];
+            if (events.merchantAt(run, round)) {
+                rows.push({ids: ['shop'], round, kind: 'merchant', available: active ? ['shop'] : []});
+            }
             if (stops?.length) {
                 const available = !active ? [] : round === 0 ? (run.openingTravelDone ? [] : stops) : pendingEvents;
                 rows.push({ids: stops, round, kind: 'event', available, visited: run.regionalHistory?.[round]});
@@ -1034,13 +1075,16 @@
             return [...rows, combat];
         });
         if (stages.length > 8) field.style.minHeight = `calc(${stages.length} * var(--route-row-height, 62px))`;
+        // The boss sits directly above the final hunt label, even on short screens.
+        const bossGap = stages.at(-2)?.kind === 'hunt' ? 1.2 : 0;
         const rows = stages.map(({ids, round, kind, available, visited}, row) => ids.map((id, index) => ({
             id,
             round,
             kind,
             active: available.includes(id),
-            x: ids.length === 1 ? 50 : 30 + 40 * index / (ids.length - 1) + (row % 2 ? 4 : -4),
-            y: stages.length === 1 ? 50 : 91 - 82 * row / (stages.length - 1),
+            x: kind === 'hunt' ? 15 + 70 * index / Math.max(1, ids.length - 1)
+                : ids.length === 1 ? 50 : 30 + 40 * index / (ids.length - 1) + (row % 2 ? 4 : -4),
+            y: stages.length === 1 ? 50 : row === stages.length - 1 ? 9 : 91 - 82 * row / (stages.length - 1 + bossGap),
             visited: visited === id
         })));
 
@@ -1066,7 +1110,33 @@
         }
 
         for (const nodes of rows) {
+            if (nodes[0].kind === 'hunt') {
+                const label = document.createElement('span');
+                label.className = 'fab-run-hunt-label';
+                label.textContent = 'Optional hunt';
+                label.style.top = nodes[0].y + '%';
+                label.setAttribute('aria-hidden', 'true');
+                field.append(label);
+            }
             for (const {id, round, kind, x, y, visited, active} of nodes) {
+                if (kind === 'merchant') {
+                    const merchant = events.merchantAt(run, round);
+                    const marker = active
+                        ? button('Shop', () => update({...run, market: events.merchantMarket(run)}), field)
+                        : field.appendChild(document.createElement('span'));
+                    marker.className = 'fab-run-map-marker';
+                    marker.dataset.kind = kind;
+                    marker.dataset.state = active ? 'available' : round < run.round ? 'passed' : 'ahead';
+                    marker.style.left = x + '%';
+                    marker.style.top = y + '%';
+                    if (!active) {
+                        marker.setAttribute('role', 'img');
+                        marker.textContent = 'Shop';
+                    }
+                    marker.title = `${merchant.name} · Round ${round + 1}`;
+                    marker.setAttribute('aria-label', 'Shop · ' + marker.title);
+                    continue;
+                }
                 const isEvent = kind === 'event';
                 const opponent = isEvent ? events.regionalEvents[id] : kind === 'hunt' ? act.detours[round][id] : rounds[round][id];
                 const detail = isEvent ? 'Optional travel event'
@@ -1082,7 +1152,7 @@
                 marker.style.top = y + '%';
                 if (active) {
                     marker.setAttribute('aria-label', isEvent ? opponent.name
-                        : `${opponent.route}: ${opponent.name}, ${opponent.health} life${opponent.gold ? `, ${opponent.gold} gold on victory` : ''}`);
+                        : `${kind === 'hunt' ? 'Optional hunt: ' : ''}${opponent.route}: ${opponent.name}, ${opponent.health} life${opponent.gold ? `, ${opponent.gold} gold on victory` : ''}`);
                 } else {
                     const outcome = isEvent ? 'Visited' : 'Defeated';
                     marker.title = opponent.name + (visited ? ` · ${outcome}` : '');
@@ -1113,7 +1183,7 @@
                     tooltip.style.setProperty('--node-x', x + '%');
                     tooltip.style.top = y + '%';
                     const title = document.createElement('strong');
-                    title.textContent = isEvent ? opponent.name : opponent.route;
+                    title.textContent = isEvent ? opponent.name : kind === 'hunt' ? 'Optional hunt · ' + opponent.route : opponent.route;
                     tooltip.append(title, !active && visited ? (isEvent ? 'Visited' : 'Defeated') : detail);
                     if (active && kind === 'combat' && round === 0 && run.scouted && opponent.threat) {
                         const note = document.createElement('span');
@@ -1142,13 +1212,25 @@
         setupHeading(opponent.name).id = 'fab-encounter-heading';
         if (run.act) {
             paragraph(`${opponent.health} life${opponent.gold ? ` · ${opponent.gold} gold on victory` : ''}`);
+            narrate(opponent.dialogue?.intro ?? dialogue.combat[id]?.intro);
+            if (dialogue.combat[id]?.tip) paragraph(dialogue.combat[id].tip);
             if (opponent.threat) paragraph(opponent.threat);
+            const rations = activeAct()?.recoveryAfterRound?.[run.round + 1];
+            if (run.campaign && rations && activeRounds()[run.round][id]) {
+                paragraph(`Trail rations restore ${rations} life on victory, capped at your starting life total.`);
+            }
             if (activeAct()?.detours?.[run.round]?.[id]) {
+                paragraph('Optional hunt · You can skip this fight. Winning won’t advance the round.');
                 paragraph(opponent.reward ? `Victory reward · ${content.cardNames[opponent.reward]}` : 'Victory reward · A rare power');
             }
-            if (id === 'rogue004' && run.washedScent) paragraph('Bloodroot Ford weakens the Brawnhide’s first attack by 2.');
+            if (['rogue001', 'rogue004'].includes(id) && run.washedScent) {
+                paragraph(`Washing off your scent at Bloodroot Ford weakens the ${id === 'rogue004' ? 'Brawnhide' : 'Woottonhog'}’s first attack by 2.`);
+            }
+            const prize = content.legacy.powers[opponent.reward];
+            if (prize) paragraph(prize.text);
         }
-        narrate(dialogue.combat[id]?.intro);
+        if (!run.act) narrate(dialogue.combat[id]?.intro);
+        if (!run.campaign && id === 'rogue040') showFireOffers(id);
         const actions = actionRow();
         button('Play Encounter', () => startEncounter(id), actions);
         button('Back', () => {

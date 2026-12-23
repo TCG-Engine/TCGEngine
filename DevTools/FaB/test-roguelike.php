@@ -20,6 +20,23 @@ $runId = str_repeat('1', 32);
 $suite = 0;
 
 if (!FaBRoguelikeContentPack1Enabled()) {
+    // The shared combat endpoint can load a regional match without the Adventure page's flag.
+    InitializeGamestate();
+    SetSeatOrder('12');
+    SetLiveSeats('12');
+    SetTurnPlayer(2);
+    SetTurnNumber(2);
+    SetCurrentPhase('MAIN');
+    AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+    AddHero(2, CardID: 'rogue042', Owner: 2, Controller: 2);
+    AddHealth(1, 18);
+    AddHealth(2, 13);
+    FaBSetState(FaBGetState() + ['roguelikeRun' => $runId, 'roguelikeEncounter' => ['act' => 'savage_lands']]);
+    foreach (array_fill(0, 4, 'pack_call_blue') as $card) AddDeck(2, $card);
+    FaBFinishEndTurn(2);
+    checkRoguelike(FaBHandCount(2) === 3 && count(FaBChoiceRefs(2, 'Deck')) === 1,
+        'The Hide Tanner failed to refill in a saved match without the content pack flag');
+
     foreach (['kano' => 'aether_apprentice', 'dash' => 'workshop_tinkerer'] as $hero => $background) {
         try {
             FaBRoguelikeEncounter(['runId' => $runId, 'hero' => $hero, 'background' => $background,
@@ -60,6 +77,18 @@ $encountersByRound[$content['cave']['round']][$content['cave']['id']] = $content
 $groups = [[$encountersByRound, null]];
 if ($content['world'] !== null) {
     $savageLands = $content['world']['regions']['savage_lands']['act'];
+    foreach ($savageLands['starterKits'] as $hero => $kit) {
+        $starter = $content['heroes'][$hero];
+        foreach ($starter['backgrounds'] as $background => $build) {
+            $input = ['runId' => $runId, 'act' => 'savage_lands', 'campaign' => 'savage_lands',
+                'hero' => $hero, 'background' => $background, 'opponent' => 'rogue001', 'round' => 0,
+                'health' => $starter['startHealth'], 'powers' => [],
+                'deck' => [...$starter['core'], ...$build['cards'], ...$kit['cards']],
+                'gear' => [...$build['gear'], 'ironrot_plate', ...$kit['gear']]];
+            $prepared = FaBRoguelikeEncounter($input);
+            checkRoguelike($prepared['deck']['mainDeck'] === $input['deck'], "Invalid starting kit for $background");
+        }
+    }
     $regionalRounds = $savageLands['rounds'];
     checkRoguelike(count($regionalRounds) === count($content['rounds'])
         && array_keys($regionalRounds[6]) === ['rogue040'], 'Savage Lands does not have seven rounds ending in the Alpha');
@@ -91,8 +120,20 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
             : ['act' => $act, 'campaign' => $act, 'deck' => ['head_jab_red'], 'gear' => ['ironrot_plate'], 'powers' => [], 'washedScent' => true];
         $plan = FaBRoguelikeEncounter($loadout + ['runId' => $runId, 'hero' => 'bravo', 'background' => 'everfest_showman',
             'opponent' => $opponent, 'round' => $round, 'health' => 20]);
+        if ($act === 'savage_lands') {
+            foreach ($content['heroes'] as $heroId => $starter) {
+                $variant = FaBRoguelikeEncounter($loadout + ['runId' => $runId, 'hero' => $heroId,
+                    'background' => array_key_first($starter['backgrounds']), 'opponent' => $opponent,
+                    'round' => $round, 'health' => $starter['startHealth']]);
+                checkRoguelike($variant['opponentDeck'] === $plan['opponentDeck']
+                    && $variant['health'][2] === $plan['health'][2]
+                    && $variant['botProfile'] === $plan['botProfile']
+                    && $variant['washedScent'] === $plan['washedScent'],
+                    "Encounter $opponent changed for $heroId");
+            }
+        }
         checkRoguelike($plan['health'][2] === $enemyData['health'], "Wrong health for $opponent");
-        checkRoguelike($plan['washedScent'] === ($act !== null && $opponent === 'rogue004'), "Wrong ford modifier for $opponent");
+        checkRoguelike($plan['washedScent'] === ($act !== null && in_array($opponent, ['rogue001', 'rogue004'], true)), "Wrong ford modifier for $opponent");
         $deck = $plan['opponentDeck'];
         AddHero(2, CardID: $deck['hero'], Owner: 2, Controller: 2);
         AddHealth(2, $enemyData['health']);
@@ -106,6 +147,13 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
         $state['botProfiles'] = [2 => $plan['botProfile']];
         FaBSetState($state);
         FaBRoguelikeSetup(2);
+        if ($opponent === 'rogue048') {
+            checkRoguelike(FaBHandCount(2) === 4 && FaBChoiceRefs(2, 'Hand', ['base' => 'cast_bones']),
+                'Veteran must exchange a card for Cast Bones without drawing an extra card');
+        }
+        if ($opponent === 'rogue044') {
+            checkRoguelike((FaBObjectCounters(GetHero(2)[0])['RUBBLE'] ?? 0) === 1, 'The pass should start with one Rubble');
+        }
         StartOfTurnPhase();
         checkRoguelike(FaBGetState()['roguelikeRun'] === $runId, "Turn start dropped the run ID for $opponent");
         checkRoguelike(CardName($opponent) === $enemyData['name'], "Missing runtime card metadata for $opponent");
@@ -120,26 +168,57 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
             $claw = FaBChoiceRefs(2, 'Weapons', ['base' => 'rogue032'])[0];
             checkRoguelike(FaBWTRCanActivate(2, $claw), 'Azvolai cannot attack with its claw');
         }
-        if ($act !== null && in_array($opponent, ['rogue004', 'rogue033', 'rogue035'], true)) {
+        if ($act !== null && in_array($opponent, ['rogue001', 'rogue004', 'rogue033', 'rogue035'], true)) {
             if ($opponent === 'rogue035') FaBRoguelikeStartTurn(2);
             FaBCRUAdd(2, 'ATTACKS');
             $attack = (object)['CardID' => 'head_jab_red', 'TurnEffects' => []];
             FaBRoguelikeAttack(2, $attack);
-            $expectedTag = $opponent === 'rogue004' ? 'WTR_POWER:-2' : 'ROGUE_BLOODROT';
+            $expectedTag = in_array($opponent, ['rogue001', 'rogue004'], true) ? 'WTR_POWER:-2' : 'ROGUE_BLOODROT';
+            if ($opponent === 'rogue033') {
+                $jab = GetArsenal(2)[0] ?? null;
+                checkRoguelike(($jab->CardID ?? '') === 'head_jab_red' && empty($jab->FaceDown)
+                    && in_array('WTR_POWER:1', $attack->TurnEffects, true), 'Missing raider ambush');
+            }
             checkRoguelike(in_array($expectedTag, $attack->TurnEffects, true), "Missing signature attack for $opponent");
             if ($expectedTag === 'ROGUE_BLOODROT') {
                 FaBRoguelikeHit(2, '', $attack, 1);
                 checkRoguelike(count(FaBChoiceRefs(1, 'Arena', ['base' => 'bloodrot_pox'])) === 1,
                     "Signature hit failed to create Bloodrot for $opponent");
             }
+            FaBCRUAdd(2, 'ATTACKS');
+            $second = (object)['CardID' => 'head_jab_red', 'TurnEffects' => []];
+            FaBRoguelikeAttack(2, $second);
+            checkRoguelike(in_array('ROGUE_BLOODROT', $second->TurnEffects, true) === ($opponent === 'rogue033')
+                && !in_array('WTR_POWER:-2', $second->TurnEffects, true), 'Incorrect follow-up attack for ' . $opponent);
+            if ($opponent === 'rogue033') {
+                checkRoguelike(in_array('WTR_POWER:1', $second->TurnEffects, true), 'Follow-up lacked its bonus');
+                $later = (object)['CardID' => 'head_jab_red', 'TurnEffects' => []];
+                FaBRoguelikeAttack(2, $later);
+                checkRoguelike(!in_array('ROGUE_BLOODROT', $later->TurnEffects, true), 'Raiders used a third dose');
+            }
             $state = FaBGetState();
             unset($state['roguelikeEncounter']['opened']);
             FaBSetState($state);
         }
         if ($opponent === 'rogue034') {
+            FaBRoguelikeDamage(2, 4);
+            checkRoguelike(empty(FaBGetState()['roguelikeEncounter']['strixScattered']), 'The flock scattered before its first attack');
+            FaBCRUAdd(2, 'ATTACKS');
+            $lead = (object)['CardID' => 'ravenous_rabble_red', 'TurnEffects' => []];
+            FaBRoguelikeAttack(2, $lead);
+            checkRoguelike(in_array('WTR_POWER:1', $lead->TurnEffects, true), 'The flock did not buff its opener');
             FaBRoguelikeDamage(2, 3);
             checkRoguelike(empty(FaBGetState()['roguelikeEncounter']['strixScattered']), 'A small hit scattered the strix');
+            $before = FaBGetState();
+            FaBSetState(array_replace($before, ['defender' => 2, 'attackTarget' => ['type' => 'HERO']]));
+            for ($hit = 1; $hit <= 3; ++$hit) {
+                FaBRoguelikeHit(1, '', $lead, 1);
+                checkRoguelike(!empty(FaBGetState()['roguelikeEncounter']['strixScattered']) === ($hit === 3),
+                    'Strix multi-hit threshold was incorrect');
+            }
+            FaBSetState($before);
             FaBRoguelikeDamage(2, 4);
+            checkRoguelike(!empty(FaBGetState()['roguelikeEncounter']['strixScattered']), 'A four-damage blow failed to scatter the flock');
             checkRoguelike(in_array('NO_GO_AGAIN', array_column(FaBWTREffects(2), 'type'), true), 'Strix kept go again after scattering');
         }
         if ($opponent === 'rogue036') {
@@ -159,11 +238,13 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
         }
         checkRoguelike(FaBBotAct(2), "Bot did not take its opening step for $opponent");
         if ($opponent === 'rogue044') {
-            checkRoguelike($enemyData['health'] === 18 && CardIntelligence($opponent) == 4
+            checkRoguelike($enemyData['health'] === 16 && CardIntelligence($opponent) == 3
                 && in_array('Guardian', CardTypes($opponent), true) && $deck['weapons'] === ['anothos'],
                 'Avalanche Caller has the wrong stats or loadout');
-            $pending = FaBFindUID(intval(FaBGetState()['pendingPayment']['uid'] ?? 0));
-            checkRoguelike($pending && FaBWTRIsAttackAction($pending['object']), 'Avalanche Caller failed to open with an attack');
+            $payment = FaBGetState()['pendingPayment'];
+            $pending = FaBFindUID(intval($payment['uid'] ?? 0));
+            checkRoguelike($pending && (FaBWTRIsAttackAction($pending['object']) || !empty($payment['isWeaponAttack'])),
+                'Avalanche Caller failed to open with an attack');
             for ($step = 0; $step < 4 && !empty(FaBGetState()['pendingPayment']); ++$step) {
                 checkRoguelike(FaBBotAct(2), 'Avalanche Caller stalled while paying for its attack');
             }
@@ -175,36 +256,30 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
                 checkRoguelike((FaBObjectCounters(GetHero(2)[0])['RUBBLE'] ?? 0) === $expected,
                     "Incorrect Rubble after $damage damage and $blocked defense against $target");
             };
-            $resolve(0, 7, 0);
-            $resolve(7, 0, 0, 'ALLY');
-            $resolve(4, 3, 1);
-            $resolve(3, 4, 1);
-            $resolve(0, 3, 1); // Prevention is not a full block.
-            $resolve(7, 0, 2);
-            $resolve(0, 8, 1);
-            $resolve(5, 2, 2);
-            checkRoguelike(GetHealth(1) == 20, 'Avalanche fired before three Rubble');
-            // Let the bot's actual opening attack land on two Rubble.
-            $power = FaBAttackPower(FaBGetState());
-            checkRoguelike($power >= 4, 'Avalanche Caller opened below the Rockslide threshold');
-            for ($step = 0; $step < 8 && FaBGetState()['attackUID']; ++$step) {
-                if (intval(GetPriorityPlayer()) === 2) FaBBotAct(2);
-                else FaBPassPriority(1);
-                GameAfterEngineAction([], []);
-            }
-            checkRoguelike(GetHealth(1) == 20 - $power - 3 && empty(FaBObjectCounters(GetHero(2)[0])['RUBBLE']),
-                'Avalanche did not deal three extra damage and clear Rubble');
-            $resolve(7, 0, 1);
+            FaBSetObjectCounter(GetHero(2)[0], 'RUBBLE', 2);
+            $resolve(7, 0, 2); // Hits cannot create Rubble.
+            $resolve(0, 3, 2); // Prevention is not a full block.
+            $resolve(0, 7, 2, 'HERO');
+            $resolve(0, 7, 2, 'ALLY');
         }
         if ($opponent === 'rogue041') {
             $lead = (object)['CardID' => 'fervent_forerunner_red', 'TurnEffects' => []];
             if (!FaBCRUCount(2, 'ATTACKS')) FaBCRUAdd(2, 'ATTACKS');
+            FaBRoguelikeAttack(2, $lead);
+            checkRoguelike(in_array('WTR_POWER:1', $lead->TurnEffects, true), 'The Scarbit Pair did not buff its opener');
             FaBRoguelikeHit(2, '', $lead, 1);
-            FaBRoguelikeHit(2, '', $lead, 1);
+            checkRoguelike(!FaBChoiceRefs(2, 'Hand', ['base' => 'wounding_blow'])
+                && !in_array('GO_AGAIN', $lead->TurnEffects, true), 'One damage triggered the second bite');
+            AddHealth(2, 6);
+            $lead = (object)['CardID' => 'fervent_forerunner_red', 'TurnEffects' => []];
+            FaBRoguelikeAttack(2, $lead);
+            checkRoguelike(!in_array('WTR_POWER:1', $lead->TurnEffects, true), 'The weakened pair kept its bonus');
+            FaBRoguelikeHit(2, '', $lead, 2);
+            FaBRoguelikeHit(2, '', $lead, 2);
             checkRoguelike(count(FaBChoiceRefs(2, 'Hand', ['base' => 'wounding_blow'])) === 1
                 && in_array('GO_AGAIN', $lead->TurnEffects, true), 'The Scarbit Pair did not get exactly one follow-up');
         }
-        if ($opponent === 'rogue042') {
+        if (in_array($opponent, ['rogue042', 'kayo_berserker_runt'], true)) {
             FaBRoguelikeRandomDiscard(2, (object)['CardID' => 'head_jab_red']);
             checkRoguelike(!FaBChoiceRefs(2, 'Arena', ['base' => 'might']), 'A small discard triggered Hide Tanner');
             FaBRoguelikeRandomDiscard(2, (object)['CardID' => 'pack_call_red']);
@@ -258,6 +333,12 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
             FaBRoguelikeChainLinkResolved(2, ['attackPower' => 5, 'defenseValue' => 5]);
             checkRoguelike(count(FaBChoiceRefs(2, 'Arena', ['base' => 'vigor'])) === 1, 'A fully blocked first attack did not give the Guardian Vigor');
         }
+        if ($opponent === 'rogue046') {
+            FaBCRUAdd(2, 'ATTACKS', 2);
+            $claw = (object)['CardID' => 'mandible_claw', 'TurnEffects' => []];
+            FaBRoguelikeAttack(2, $claw);
+            checkRoguelike(in_array('WTR_POWER:1', $claw->TurnEffects, true), 'Collector missed its claw bonus');
+        }
         if ($opponent === 'rogue040') {
             FaBCRUAdd(2, 'ATTACKS');
             $charge = (object)['CardID' => 'headstrong_stampede_red', 'TurnEffects' => []];
@@ -271,6 +352,14 @@ foreach ($groups as [$rounds, $act]) foreach ($rounds as $round => $opponents) {
             FaBRoguelikeHit(1, '', (object)['CardID' => 'head_jab_red', 'TurnEffects' => []], 1);
             FaBRoguelikeStartTurn(2);
             checkRoguelike(empty(FaBGetState()['roguelikeEncounter']['stampedeCharged']), 'A hit did not break the Alpha’s next charge');
+            AddHealth(2, 12);
+            FaBRoguelikeStartTurn(2);
+            checkRoguelike(!empty(FaBGetState()['roguelikeEncounter']['stampedeCharged'])
+                && FaBObjectCounters(GetHero(2)[0])['CHARGE'] === 3, 'Wounded Alpha should charge on its fourth turn');
+            FaBRoguelikeHit(1, '', (object)['CardID' => 'head_jab_red', 'TurnEffects' => []], 1);
+            FaBRoguelikeStartTurn(2);
+            checkRoguelike(empty(FaBGetState()['roguelikeEncounter']['stampedeCharged'])
+                && FaBObjectCounters(GetHero(2)[0])['CHARGE'] === 2, 'Wounded Alpha charge could not be interrupted');
         }
         ++$fights;
     }
@@ -437,6 +526,26 @@ echo "Validated the Swashbuckler bot keeps pitch for its weapon.\n";
 InitializeGamestate();
 SetSeatOrder('12');
 SetLiveSeats('12');
+SetTurnPlayer(1);
+SetPriorityPlayer(1);
+SetTurnNumber(21);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'lexi', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'bravo', Owner: 2, Controller: 2);
+AddHealth(1, 7);
+AddHealth(2, 7);
+AddWeapons(1, CardID: 'voltaire_strike_twice', Owner: 1, Controller: 1);
+AddHand(1, 'fate_foreseen_red');
+AddHand(1, 'boltn_shot_blue');
+FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'botProfiles' => [1 => 'lexi']]));
+checkRoguelike(FaBBotAct(1) && (FaBGetState()['pendingPayment']['fromZone'] ?? '') === 'Weapons',
+    'Lexi did not activate Voltaire with a playable arrow');
+checkRoguelike(FaBBotAct(1) && (GetPitch(1)[0]->CardID ?? '') === 'fate_foreseen_red',
+    'Lexi pitched the last arrow to pay for loading it');
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
 SetTurnPlayer(2);
 SetPriorityPlayer(1);
 SetTurnNumber(2);
@@ -479,3 +588,328 @@ checkRoguelike(FaBGetState()['defenseValue'] === intval(CardDefense('leg_tap_blu
 FaBFinishDefendDeclaration(FaBGetState());
 checkRoguelike(!FaBRemoveBlock(1, $remaining['mzID']), 'A confirmed block could still be removed');
 echo "Validated Bloodstone at different life totals and removal of the first declared block.\n";
+
+foreach (['savage_lands', null] as $wardAct) {
+    InitializeGamestate();
+    SetSeatOrder('12');
+    SetLiveSeats('12');
+    SetTurnPlayer(2);
+    SetTurnNumber(2);
+    SetCurrentPhase('MAIN');
+    AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+    AddHero(2, CardID: 'rogue008', Owner: 2, Controller: 2);
+    AddHealth(1, 20);
+    AddHealth(2, 20);
+    FaBRoguelikeEquipPowers(1, ['rogue709']);
+    $state = FaBGetState();
+    $state['roguelikeRun'] = $runId;
+    $state['roguelikeEncounter'] = ['act' => $wardAct];
+    $state['attackTarget'] = ['type' => 'ALLY'];
+    FaBSetState($state);
+    $wardAttack = static function () {
+        $attack = AddCombatChain(2, CardID: 'head_jab_red', Owner: 2, Controller: 2, Role: 'ATTACK', ChainLink: 1);
+        FaBRoguelikePowersAttack(2, $attack, 1);
+        return in_array('WTR_POWER:-2', (array)$attack->TurnEffects, true);
+    };
+    checkRoguelike(!$wardAttack(), 'Ward protected a non-hero target');
+    $state = FaBGetState();
+    $state['attackTarget'] = ['type' => 'HERO', 'player' => 1];
+    FaBSetState($state);
+    foreach ([2, 4, 6, 8, 10] as $turn) {
+        SetTurnNumber($turn);
+        FaBWTRSetEffects(1, []);
+        checkRoguelike($wardAttack() === ($turn < 10 || !$wardAct), "Wrong Ward effect on turn $turn");
+        checkRoguelike(!$wardAttack(), 'Ward triggered twice in one turn');
+    }
+    if ($wardAct) {
+        $state = FaBGetState();
+        $state['roguelikeEncounter'] = ['act' => $wardAct];
+        FaBSetState($state);
+        checkRoguelike($wardAttack(), 'Ward did not recharge in the next encounter');
+    }
+}
+echo "Validated Savage Lands Ward charges and the original unlimited duration elsewhere.\n";
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(1);
+SetPriorityPlayer(2);
+SetTurnNumber(3);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue044', Owner: 2, Controller: 2);
+AddHealth(1, 20);
+AddHealth(2, 16);
+AddWeapons(2, CardID: 'anothos', Owner: 2, Controller: 2, Status: 2);
+AddArsenal(2, CardID: 'disable_red', Owner: 2, Controller: 2);
+$blue = AddHand(2, CardID: 'thunk_blue', Owner: 2, Controller: 2);
+foreach (array_fill(0, 3, 'cartilage_crush_red') as $card) AddHand(2, CardID: $card, Owner: 2, Controller: 2);
+$attack = AddCombatChain(1, CardID: 'pulverize_red', Owner: 1, Controller: 1, Role: 'ATTACK', ChainLink: 1);
+FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'botProfiles' => [2 => 'roguelike'],
+    'combatOpen' => true, 'chainLink' => 1, 'attackUID' => intval($attack->UniqueID), 'attacker' => 1,
+    'defender' => 2, 'attackTarget' => ['type' => 'HERO', 'player' => 2], 'window' => 'DEFEND_DECLARE', 'combatStep' => 'DEFEND']));
+for ($step = 0; $step < 4; ++$step) checkRoguelike(FaBBotAct(2), 'Avalanche Caller stalled while blocking');
+checkRoguelike(FaBHandCount(2) === 1 && FaBFindUID(intval($blue->UniqueID))['zone'] === 'Hand',
+    'Avalanche Caller spent the pitch it needed for Anothos on nonlethal defense');
+for ($step = 0; $step < 16 && intval(GetTurnPlayer()) === 1; ++$step) {
+    $priority = intval(GetPriorityPlayer());
+    $advanced = $priority === 2 ? FaBBotAct(2) : FaBPassPriority(1);
+    checkRoguelike($advanced, 'Could not reach the Avalanche Caller’s turn');
+    GameAfterEngineAction([], []);
+}
+checkRoguelike(intval(GetTurnPlayer()) === 2 && FaBBotAct(2) && !empty(FaBGetState()['pendingPayment']['isWeaponAttack']),
+    'Avalanche Caller did not use Anothos with a blue in hand and an unaffordable attack in arsenal');
+echo "Validated Avalanche Caller reserves pitch and swings Anothos after defending.\n";
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(2);
+SetPriorityPlayer(2);
+SetTurnNumber(4);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+$caller = AddHero(2, CardID: 'rogue044', Owner: 2, Controller: 2);
+AddHealth(1, 20);
+AddHealth(2, 16);
+AddActionPoints(2, 1);
+AddWeapons(2, CardID: 'anothos', Owner: 2, Controller: 2, Status: 2);
+AddHand(2, 'boulder_drop_blue');
+AddHand(2, 'thunk_blue');
+FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'botProfiles' => [2 => 'roguelike']]));
+FaBSetObjectCounter($caller, 'RUBBLE', 2);
+checkRoguelike(FaBBotAct(2) && (FaBGetState()['pendingPayment']['cost'] ?? 0) === 1, 'Caller did not announce Rockslide');
+for ($step = 0; $step < 12 && !FaBGetState()['attackUID']; ++$step) {
+    $priority = intval(GetPriorityPlayer());
+    checkRoguelike($priority === 2 ? FaBBotAct(2) : FaBPassPriority(1), 'Rockslide or Anothos stalled');
+    GameAfterEngineAction([], []);
+}
+checkRoguelike(GetHealth(1) == 18 && empty(FaBObjectCounters($caller)['RUBBLE']), 'Third Rubble did not deal 2 damage and clear Rubble');
+checkRoguelike(count(FaBChoiceRefs(2, 'Pitch')) === 2 && FaBAttackPower(FaBGetState()) === 6,
+    'Rockslide did not let the Caller pitch both cards for six-power Anothos');
+checkRoguelike(!FaBWTRCanActivate(2, 'p2Hero-0') && intval(FaBObjectCounters($caller)['ACTIVATED_TURN'] ?? 0) === 4,
+    'Rockslide did not record its once-per-turn activation');
+echo "Validated the two-card Rockslide and six-power Anothos sequence.\n";
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(2);
+SetPriorityPlayer(2);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue044', Owner: 2, Controller: 2);
+AddDeck(1, 'pummel_red');
+AddHand(1, 'head_jab_red');
+$chosen = AddHand(1, 'leg_tap_blue');
+$boulder = AddCombatChain(2, CardID: 'boulder_drop_blue', Owner: 2, Controller: 2, Role: 'ATTACK');
+FaBSetState(array_replace(FaBGetState(), ['attacker' => 2, 'defender' => 1,
+    'attackTarget' => ['type' => 'HERO', 'player' => 1]]));
+FaBWTRHit(2, $boulder, 3);
+checkRoguelike(FaBStackTop() === null, 'Boulder Drop queued its Crush below four damage');
+FaBWTRHit(2, $boulder, 4);
+$trigger = FaBStackTop();
+checkRoguelike(($trigger->Params['rosEvent'] ?? '') === 'wtrBoulderDrop', 'Boulder Drop did not queue its Crush trigger');
+FaBROSResolveTrigger(2, $trigger);
+$queue = new DecisionQueueController();
+$choice = $queue->NextDecision(1);
+checkRoguelike(($choice->Type ?? '') === 'MZCHOOSE', 'The defender did not choose the card for Boulder Drop');
+$queue->PopDecision(1);
+$queue->ExecuteStaticMethods(1, FaBFindUID(intval($chosen->UniqueID))['mzID']);
+checkRoguelike((GetDeck(1)[0]->UniqueID ?? 0) === $chosen->UniqueID && FaBHandCount(1) === 1,
+    'Boulder Drop did not put the chosen card on top of the deck');
+echo "Validated Boulder Drop’s four-damage Crush and defender choice.\n";
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(2);
+SetPriorityPlayer(2);
+SetTurnNumber(2);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue047', Owner: 2, Controller: 2);
+AddHealth(1, 20);
+AddHealth(2, 24);
+AddActionPoints(2, 1);
+AddWeapons(2, CardID: 'high_riser', Owner: 2, Controller: 2, Status: 2);
+AddHand(2, 'boulder_drop_blue');
+AddArsenal(2, CardID: 'wage_vigor_red', Owner: 2, Controller: 2);
+FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'botProfiles' => [2 => 'roguelike']]));
+checkRoguelike(FaBBotAct(2) && !empty(FaBGetState()['pendingPayment']['isWeaponAttack']),
+    'High Roller did not swing High Riser with one blue');
+checkRoguelike(FaBBotAct(2) && FaBChoiceRefs(2, 'Pitch'), 'High Roller did not complete the High Riser payment');
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(1);
+SetPriorityPlayer(2);
+SetTurnNumber(3);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'fai', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue045', Owner: 2, Controller: 2);
+checkRoguelike((int)CardHealth('rogue045') === 18 && (int)CardIntelligence('rogue045') === 3,
+    'Keeper should have 18 life and draw up to three cards');
+AddHealth(1, 20);
+AddHealth(2, (int)CardHealth('rogue045'));
+AddHand(2, 'clash_of_might_red');
+$attack = AddCombatChain(1, CardID: 'head_jab_red', Owner: 1, Controller: 1, Role: 'ATTACK', ChainLink: 1);
+FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'botProfiles' => [2 => 'roguelike'],
+    'combatOpen' => true, 'chainLink' => 1, 'attackUID' => intval($attack->UniqueID), 'attacker' => 1,
+    'defender' => 2, 'attackTarget' => ['type' => 'HERO', 'player' => 2], 'window' => 'DEFEND_DECLARE', 'combatStep' => 'DEFEND']));
+checkRoguelike(FaBBotAct(2) && FaBChoiceRefs(2, 'CombatChain', ['base' => 'clash_of_might']),
+    'Boneyard Keeper skipped a clash block against a small attack');
+echo "Validated High Riser payment and the Keeper’s clash block against a small attack.\n";
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(1);
+SetPriorityPlayer(1);
+SetTurnNumber(11);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue034', Owner: 2, Controller: 2);
+AddHealth(1, 7);
+AddHealth(2, 11);
+AddWeapons(1, CardID: 'anothos', Owner: 1, Controller: 1, Status: 2);
+AddArsenal(1, CardID: 'crippling_crush_red', Owner: 1, Controller: 1);
+AddArena(1, CardID: 'rogue701', Owner: 1, Controller: 1);
+foreach (array_fill(0, 10, 'pack_call_blue') as $card) AddGraveyard(1, CardID: $card);
+FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'roguelikeEncounter' => ['act' => 'savage_lands']]));
+AddResources(1, 3);
+checkRoguelike(!FaBRoguelikeStalemate(FaBGetState()), 'A funded hammer swing was treated as a draw');
+AddResources(1, 1);
+$remainingCard = AddDeck(2, 'head_jab_red');
+checkRoguelike(!FaBRoguelikeStalemate(FaBGetState()), 'The match drew while Strix could still refill');
+$remainingCard->removed = true;
+checkRoguelike(!FaBRoguelikeStalemate(FaBGetState()), 'Dusk is still a live damage source');
+// The pit still has no repeatable damage source without cards.
+GetHero(2)[0]->CardID = 'rogue039';
+SetConsecutivePasses(1);
+checkRoguelike(FaBPassPriority(1) && intval(GetWinner()) === FAB_ROGUELIKE_DRAW, 'The exhausted Savage Lands match did not draw');
+echo "Validated the Savage Lands fatigue draw with an unfunded attack in arsenal.\n";
+
+// Merchant campaign runs can leave both Guardians with attacks they cannot pay for.
+foreach (['rogue045', 'rogue040'] as $enemy) {
+    InitializeGamestate();
+    SetSeatOrder('12');
+    SetLiveSeats('12');
+    SetTurnPlayer(1);
+    SetPriorityPlayer(1);
+    SetTurnNumber(31);
+    SetCurrentPhase('MAIN');
+    AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+    AddHero(2, CardID: $enemy, Owner: 2, Controller: 2);
+    AddHealth(1, 3);
+    AddHealth(2, 4);
+    AddWeapons(1, CardID: 'anothos', Owner: 1, Controller: 1);
+    AddArena(1, CardID: 'rogue605', Owner: 1, Controller: 1);
+    if ($enemy === 'rogue045') {
+        AddEquipment(1, CardID: 'hope_merchants_hood', Owner: 1, Controller: 1);
+        AddEquipment(2, CardID: 'stonewall_impasse', Owner: 2, Controller: 2);
+        AddArsenal(1, CardID: 'macho_grande_red', Owner: 1, Controller: 1);
+        AddHand(2, 'thunk_blue');
+        AddArsenal(2, CardID: 'thunk_blue', Owner: 2, Controller: 2);
+    } else {
+        AddHand(1, 'zealous_belting_red');
+        AddArsenal(1, CardID: 'thunder_quake_red', Owner: 1, Controller: 1);
+        AddArsenal(2, CardID: 'headstrong_stampede_blue', Owner: 2, Controller: 2);
+    }
+    FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'roguelikeEncounter' => ['act' => 'savage_lands']]));
+    checkRoguelike(FaBRoguelikeStalemate(FaBGetState()), "Unfunded attacks stalled against $enemy");
+    AddResources(2, 2);
+    checkRoguelike(!FaBRoguelikeStalemate(FaBGetState()), "Funded arsenal attack drew against $enemy");
+}
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(1);
+SetPriorityPlayer(1);
+SetTurnNumber(31);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'lexi', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue043', Owner: 2, Controller: 2);
+AddHealth(1, 5);
+AddHealth(2, 3);
+AddWeapons(1, CardID: 'shiver', Owner: 1, Controller: 1);
+AddWeapons(2, CardID: 'red_liner', Owner: 2, Controller: 2);
+AddArena(1, CardID: 'rogue605', Owner: 1, Controller: 1);
+AddHand(1, 'fate_foreseen_red');
+FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'roguelikeEncounter' => ['act' => 'savage_lands']]));
+$arrow = AddHand(2, 'searing_shot_red');
+checkRoguelike(!FaBRoguelikeStalemate(FaBGetState()), 'An arrow was still available');
+$arrow->removed = true;
+checkRoguelike(FaBRoguelikeStalemate(FaBGetState()), 'A defense reaction cannot break an exhausted bow stalemate');
+GetHero(2)[0]->CardID = 'rogue045';
+AddHand(2, 'wallop_blue');
+AddHand(1, 'lightning_press_blue');
+AddArsenal(2, CardID: 'thunk_blue', Owner: 2, Controller: 2);
+checkRoguelike(FaBRoguelikeStalemate(FaBGetState()), 'Three pitch cannot fund Thunk from arsenal');
+AddHand(1, 'boltn_shot_blue');
+checkRoguelike(!FaBRoguelikeStalemate(FaBGetState()), 'Lexi can still load an arrow');
+AddArsenal(1, CardID: 'fate_foreseen_red', Owner: 1, Controller: 1);
+checkRoguelike(FaBRoguelikeStalemate(FaBGetState()), 'The only arsenal slot is blocked by a defense reaction');
+AddResources(2, 2);
+checkRoguelike(!FaBRoguelikeStalemate(FaBGetState()), 'A funded opposing attack can free a blocked arsenal');
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(2);
+AddHero(1, CardID: 'lexi', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue041', Owner: 2, Controller: 2);
+AddHealth(1, 4);
+AddHealth(2, 2);
+AddHand(1, 'nimblism_red');
+foreach (['Deck', 'Hand', 'Arsenal', 'Pitch'] as $zone) {
+    $add = 'Add' . $zone;
+    $remaining = $add(2, CardID: 'nimby_red');
+    FaBRoguelikeStartTurn(2);
+    checkRoguelike(!GetWinner(), "Pair fled with a card in $zone");
+    $remaining->removed = true;
+}
+FaBRoguelikeStartTurn(2);
+checkRoguelike(intval(GetWinner()) === 1 && intval(GetHealth(1)) === 4, 'Exhausted pair should flee from Lexi');
+
+foreach (['rogue033', 'rogue034'] as $foe) {
+    InitializeGamestate();
+    SetSeatOrder('12');
+    SetLiveSeats('12');
+    SetTurnPlayer(2);
+    SetPriorityPlayer(2);
+    SetTurnNumber(2);
+    SetCurrentPhase('MAIN');
+    AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+    AddHero(2, CardID: $foe, Owner: 2, Controller: 2);
+    AddHealth(1, 7);
+    AddHealth(2, 11);
+    FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'roguelikeEncounter' => ['act' => 'savage_lands']]));
+    for ($turn = 1; $turn <= 7; ++$turn) {
+        FaBRoguelikeStartTurn(2);
+        checkRoguelike(intval(GetHealth(1)) === 7 - max(0, $turn - 5), 'Dusk damage started early or failed to repeat');
+    }
+}
+
+InitializeGamestate();
+SetSeatOrder('12');
+SetLiveSeats('12');
+SetTurnPlayer(2);
+SetPriorityPlayer(2);
+SetTurnNumber(5);
+SetCurrentPhase('MAIN');
+AddHero(1, CardID: 'bravo', Owner: 1, Controller: 1);
+AddHero(2, CardID: 'rogue038', Owner: 2, Controller: 2);
+AddHealth(1, 3);
+AddHealth(2, 1);
+AddHand(2, 'gore_belching_red');
+AddHand(2, 'overload_blue');
+AddActionPoints(2, 1);
+FaBSetState(array_replace(FaBGetState(), ['roguelikeRun' => $runId, 'botProfiles' => [2 => 'roguelike']]));
+checkRoguelike(FaBBotAct(2) && ((FaBStackTop()->CardID ?? '') === 'overload_blue'
+    || FaBChoiceRefs(2, 'CombatChain', ['base' => 'overload'])),
+    'Belcher preferred a zero-power Gore Belching after exhausting its deck');
+echo "Validated Belcher’s alternative attack after deck exhaustion.\n";

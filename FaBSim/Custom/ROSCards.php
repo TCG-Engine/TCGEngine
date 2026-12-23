@@ -40,6 +40,7 @@ function FaBROSResolveTrigger(int $p,object $o): void {
  if(is_array($o->Params??null)&&($o->Params['rosEvent']??'')==='eleEmboldenEntryDraw'){FaBELEResolveEmboldenEntry($p,$o);return;}
  if(is_array($o->Params??null)&&($o->Params['rosEvent']??'')==='monPulpingAttack'){FaBMONResolvePulpingAttack($p,$o);return;}
  if(is_array($o->Params??null)&&($o->Params['rosEvent']??'')==='wtrDisableCrush'){FaBWTRResolveDisableCrush($p,$o);return;}
+ if (($o->Params['rosEvent'] ?? '') === 'wtrBoulderDrop') { FaBWTRResolveBoulderDrop($o); return; }
  if(is_array($o->Params??null)&&($o->Params['rosEvent']??'')==='monPoundForPoundPlay'){FaBMONResolvePoundPlay($p,$o);return;}
  if(is_array($o->Params??null)&&($o->Params['rosEvent']??'')==='monRiftBindBanishPlay'){FaBMONResolveRiftBindPlay($p,$o);return;}
  if(is_array($o->Params??null)&&($o->Params['rosEvent']??'')==='cruFeatherfootPowerGain'){FaBCRUResolveFeatherfoot($p,$o);return;}

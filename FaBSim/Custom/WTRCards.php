@@ -878,9 +878,25 @@ function FaBWTRResolveDisableCrush(int $player,object $layer):void {
     }
 }
 
+function FaBWTRResolveBoulderDrop(object $layer): void {
+    $defender = intval($layer->Params['wtrBoulderDefender'] ?? 0);
+    if (!FaBSeatIsLive($defender)) return;
+    $hand = FaBChoiceRefs($defender, 'Hand');
+    if (!$hand) return;
+    DecisionQueueController::AddDecision($defender, 'MZCHOOSE', implode('&', $hand), 1, 'Choose_a_card_to_put_on_top_of_your_deck');
+    DecisionQueueController::AddDecision($defender, 'CUSTOM', 'FAB_WTR_BOULDER_DROP', 1);
+}
+
 function FaBWTRCrush(int $player,int $defender,object $attack):void{
     $base=FaBWTRBase($attack->CardID);
     if($base==='disable')FaBWTRQueueDisableCrush($player,$defender,$attack);
+    elseif ($base === 'boulder_drop' && FaBSeatIsLive($defender)) {
+        $target = FaBGetState()['attackTarget'] ?? [];
+        if (($target['type'] ?? '') === 'HERO' && intval($target['player'] ?? 0) === $defender) {
+            FaBROSQueue($player, $attack->CardID, intval($attack->UniqueID),
+                ['rosEvent' => 'wtrBoulderDrop', 'wtrBoulderDefender' => $defender]);
+        }
+    }
     elseif($base==='cartilage_crush')FaBWTRAddEffect($defender,'FIRST_ACTION_COST',1,[],true);
     elseif($base==='debilitate')FaBWTRAddEffect($defender,'NEXT_ATTACK',-2,[],true);
     elseif($base==='cranial_crush')FaBWTRAddEffect($defender,'NO_DRAW_ACTION_PHASE',0,[],true);

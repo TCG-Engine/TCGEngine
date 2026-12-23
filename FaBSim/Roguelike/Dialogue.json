@@ -1,10 +1,10 @@
 {
   "source": "https://github.com/Talishar/Talishar/tree/0d53dd4d73ae8250ca44ec1c428ef65f8f698b1a/Roguelike",
   "tavern": {
-    "welcome": "Blackjack's Tavern is a lively space. You have been here many times before, and you come today with a purpose. What will you do?",
-    "hero": "A woman at a nearby table calls you over and asks you your name. You are in high spirits today, and give it freely.",
+    "welcome": "It’s standing room only at Blackjack’s tonight. You spot an empty chair by the fire.",
+    "hero": "A woman waves you over to her table. “What do they call you?”",
     "bounty": "You walk over to the bounty board. You see the bounty you are about to turn in, but you also see a few new ones. Which one catches your eye?",
-    "background": "You approach the man in the corner. He greets you pleasantly. You have just finished a contract, which bounty are you removing from the board?",
+    "background": "The man in the corner pulls out a chair. “So, what did you do before you started taking contracts?”",
     "reward": "The man smiles and hands you your reward. You take it before making your way back out in search of your next bounty.",
     "ending": "Thank you for playing Blackjack's Tavern! We have a lot more in the works that we can't wait to show off. If you're interested in helping with future updates, join the Talishar Discord!"
   },

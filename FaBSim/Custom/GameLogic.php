@@ -3170,6 +3170,13 @@ $customDQHandlers['FAB_CONTEXT_ACTION'] = function($player, $parts, $lastDecisio
     FaBExecuteContextAction(intval($player), $mzID, $allowed[$index]);
 };
 
+$customDQHandlers['FAB_WTR_BOULDER_DROP'] = function ($player, $parts, $lastDecision) {
+    $card = FaBIdentityFromMZ((string)$lastDecision);
+    if ($card && $card['player'] === intval($player) && $card['zone'] === 'Hand') {
+        FaBARCToDeck(intval($player), intval($card['object']->UniqueID), true);
+    }
+};
+
 $customDQHandlers['FAB_DECLARE_REACTION_MODE'] = function($player, $parts, $lastDecision) {
     FaBContinueDeclaredReactionMode(intval($player), (array)$parts, (string)$lastDecision);
 };

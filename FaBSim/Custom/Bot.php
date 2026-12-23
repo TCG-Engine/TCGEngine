@@ -83,6 +83,30 @@ function FaBBotSwashbucklerCanBuff(int $player, object $card, string $zone): boo
     return FaBAvailablePitch($player, $excluded) >= FaBCardCost($card, $player) + $cost;
 }
 
+function FaBBotBruteCanKeepAttack(int $player, int $blocker = 0): bool {
+    $hand = FaBChoiceRefs($player, 'Hand');
+    $attacks = [...$hand, ...FaBChoiceRefs($player, 'Arsenal')];
+    foreach ($attacks as $ref) {
+        $attack = FaBIdentityFromMZ($ref)['object'];
+        $uid = intval($attack->UniqueID);
+        if ($uid === $blocker || !FaBWTRIsAttackAction($attack)) continue;
+        $pitch = FaBAvailablePitch($player, $uid, [$blocker]) - intval(GetResources($player));
+        if (FaBWTRNeedsDiscard($attack->CardID)) {
+            // Leave one card for the random discard after paying resources.
+            $discardPitch = [];
+            foreach ($hand as $handRef) {
+                $card = FaBIdentityFromMZ($handRef)['object'];
+                if (in_array(intval($card->UniqueID), [$uid, $blocker], true)) continue;
+                $discardPitch[] = FaBMONPitchValue($player, $card->CardID);
+            }
+            if (!$discardPitch) continue;
+            $pitch -= min($discardPitch);
+        }
+        if ($pitch >= FaBCardCost($attack, $player)) return true;
+    }
+    return false;
+}
+
 function FaBBotAct(int $p): bool {
     $dq=new DecisionQueueController();$d=$dq->NextDecision($p);
     if($d){
@@ -93,6 +117,31 @@ function FaBBotAct(int $p): bool {
     }
     $s=FaBGetState();$candidates=[];
     $encounterHero = empty($s['roguelikeRun']) ? '' : FaBRoguelikeHero($p);
+    if ($p === 2 && !empty($s['roguelikeRun']) && (GetHero($p)[0]->CardID ?? '') === 'kayo_berserker_runt') {
+        $encounterHero = 'kayo_berserker_runt';
+    }
+    $canKeepBruteAttack = $s['window'] === 'DEFEND_DECLARE' && in_array($encounterHero, ['rogue040', 'rogue042', 'rogue045', 'rogue048'], true)
+        && FaBBotBruteCanKeepAttack($p);
+    $weaponCost = null;
+    $weaponID = match ($encounterHero) {
+        'rogue044' => 'anothos', 'rogue047' => 'high_riser', 'kayo_berserker_runt' => 'mandible_claw', default => null,
+    };
+    if ($weaponID !== null && in_array($s['window'], ['ACTION', 'DEFEND_DECLARE'], true)) {
+        $weapon = FaBIdentityFromMZ(FaBChoiceRefs($p, 'Weapons', ['base' => $weaponID])[0] ?? '')['object'] ?? null;
+        if ($weapon !== null && !HasNoAbilities($weapon)) {
+            $baseCost = FaBDYNWeaponCost($weaponID) ?? (3 + FaBARCEffect($p, 'ARC_FIRST_ATTACK_COST') + FaBCRUWeaponCost($p, $weaponID));
+            $weaponCost = FaBWTRAbilityCost($p, ['timing' => 'ACTION', 'cardID' => $weaponID, 'cost' => $baseCost,
+                'sourceUID' => intval($weapon->UniqueID)]);
+        }
+    }
+    $rockslideSetup = false;
+    if ($encounterHero === 'rogue044' && $weaponCost !== null && $s['window'] === 'ACTION') {
+        $rockslideCost = FaBWTRAbilityCost($p, FaBWTRAbilitySpec('rogue044'));
+        $combinedCost = $rockslideCost + $weaponCost;
+        $pitch = FaBAvailablePitch($p);
+        // Build Rubble when the hammer remains affordable or would otherwise sit idle.
+        $rockslideSetup = $pitch >= $combinedCost || $pitch < $weaponCost;
+    }
     $swashbuckler = !empty($s['roguelikeRun']) && (GetHero($p)[0]->CardID ?? '') === 'rogue027';
     $oracleOpening = ($s['roguelikeEncounter']['oracleTurns'] ?? 0) === 1 && FaBRoguelikeHero($p) === 'rogue037';
     foreach(array_merge(['Hand','Arsenal','Banish','Weapons','Equipment','Hero'],FaBSEAHero($p)?['Arena','Graveyard','CombatChain']:(FaBIsLeviaBot($p)?['CombatChain']:((FaBIsPrismBot($p)||FaBIsLexiBot($p)||FaBIsDromaiBot($p))?['Arena']:[]))) as $z)foreach(FaBChoiceRefs($p,$z) as $ref){
@@ -104,12 +153,24 @@ function FaBBotAct(int $p): bool {
             $defense=FaBCurrentDefense($o,$p);
             // Preserve attack fuel unless damage is significant or threatens lethal.
             $lethal=$remaining>=intval(GetHealth($p));
+            $reserveWeaponPitch = !$lethal && $z === 'Hand' && $weaponCost !== null
+                && FaBAvailablePitch($p) >= $weaponCost && FaBAvailablePitch($p, intval($o->UniqueID)) < $weaponCost;
+            $reserveBruteAttack = $canKeepBruteAttack && $z === 'Hand' && $remaining <= 5 && intval(GetHealth($p)) - $remaining >= 5
+                && !FaBBotBruteCanKeepAttack($p, intval($o->UniqueID));
+            // Protect the opening ritual. Later copies can defend while the Veteran sets up an attack.
+            if ($encounterHero === 'rogue048' && $o->CardID === 'cast_bones_red' && !$lethal
+                && !FaBChoiceRefs($p, 'Graveyard', ['base' => 'cast_bones'])
+                && !FaBChoiceRefs($p, 'Arena', ['base' => 'might'])) $reserveBruteAttack = true;
             $preserveEquipment=in_array($o->CardID,['fyendals_spring_tunic','mask_of_momentum'],true)&&!$lethal;
             if(FaBIsDromaiBot($p))$candidates[]=[FaBDromaiBlockScore($p,$o,$z),'BLOCK',$ref];
             if(FaBIsMaxxBot($p))$candidates[]=[FaBMaxxBlockScore($p,$o,$z),'BLOCK',$ref];
             if(FaBIsUzuriBot($p))$candidates[]=[FaBUzuriBlockScore($p,$o,$z),'BLOCK',$ref];
             if(FaBIsArakniBot($p))$candidates[]=[FaBArakniBlockScore($p,$o,$z),'BLOCK',$ref];
-            if(!FaBIsMaxxBot($p)&&!FaBIsUzuriBot($p)&&!FaBIsArakniBot($p)&&!FaBIsDromaiBot($p)&&!$preserveEquipment&&$remaining>0&&$defense>0&&(intval(GetHealth($p))<9||$remaining>=4||$z==='Equipment'))$candidates[]=[min($remaining,$defense)*3-$keep-($z==='Equipment'?2:0),'BLOCK',$ref];
+            $clashBlock = $encounterHero === 'rogue045' && ($o->CardID === 'stonewall_impasse' || str_starts_with($o->CardID, 'clash_of_'));
+            if(!FaBIsMaxxBot($p)&&!FaBIsUzuriBot($p)&&!FaBIsArakniBot($p)&&!FaBIsDromaiBot($p)&&!$preserveEquipment&&!$reserveWeaponPitch&&!$reserveBruteAttack&&$remaining>0&&$defense>0&&(intval(GetHealth($p))<9||$remaining>=4||$z==='Equipment'||$clashBlock)) {
+                $pitchPenalty = !$lethal && $weaponCost !== null && $z === 'Hand' && CardPitch($o->CardID) == 3 ? 4 : 0;
+                $candidates[] = [min($remaining, $defense) * 3 - $keep - ($z === 'Equipment' ? 2 : 0) - $pitchPenalty + ($clashBlock ? 2 : 0), 'BLOCK', $ref];
+            }
         }
         // A chain can remain open through resolution after its defender is eliminated.
         $canPlay = CanPlayCard($p,$ref);
@@ -143,6 +204,8 @@ function FaBBotAct(int $p): bool {
                 // One big swing per turn. Prefer the hardest payable hit over saving a blue.
                 $v = 10 + intval(CardPower($o->CardID));
             }
+            if ($encounterHero === 'rogue038' && $o->CardID === 'gore_belching_red'
+                && !FaBChoiceRefs($p, 'Deck', ['attackAction' => true])) $v = -100;
             if ($encounterHero === 'rogue046' && FaBWTRBase($o->CardID) === 'wild_ride'
                 && FaBHandCount($p) >= 3 && FaBAvailablePitch($p, intval($o->UniqueID)) >= FaBCardCost($o, $p) + 2) {
                 $v += 10;
@@ -151,18 +214,30 @@ function FaBBotAct(int $p): bool {
                 $hasMightTurn = FaBHVYCount($p, 'DESTROYED_might') || FaBChoiceRefs($p, 'Arena', ['base' => 'might']);
                 $v = $hasMightTurn ? -100 : 25;
             }
+            if ($encounterHero === 'rogue048' && FaBWTRIsAttackAction($o)) {
+                // Cash in Might before another setup action. Snatch still works with a one-card hand.
+                $v = 10 + intval(CardPower($o->CardID));
+            }
             if ($oracleOpening) {
                 $v += match ($o->CardID) {
                     'destructive_deliberation_red' => FaBCRUCount($p, 'ATTACKS') === 0 ? 20 : 0,
                     'zap_red' => FaBCRUCount($p, 'ATTACKS') > 0 ? 20 : 0,
                     default => 0,
                 };
+            } elseif ($encounterHero === 'rogue037' && intval(GetHealth(FaBDefaultDefender($p))) <= 4
+                && in_array(FaBWTRBase($o->CardID), ['zap', 'aether_spindle', 'scalding_rain'], true)) {
+                $v = 16 + FaBCardCost($o, $p);
             }
             $candidates[]=[$v,'PLAY',$ref];
         }
         if(FaBWTRCanActivate($p,$ref)){
             $v=-100;
             if($z==='Weapons')$v=FaBAttackHasGoAgain(array_replace($s,['attacker'=>$p]),$o)?12:1;
+            if ($encounterHero === 'rogue044' && $o->CardID === 'rogue044' && $rockslideSetup) {
+                $v = 24;
+            }
+            if ($encounterHero === 'rogue044' && $o->CardID === 'anothos' && FaBChoiceRefs($p, 'Pitch') && $weaponCost > intval(GetResources($p))) $v = 18;
+            if ($encounterHero === 'rogue047' && $o->CardID === 'high_riser' && FaBHandCount($p) <= 1) $v = 9;
             if($o->CardID==='teklo_blaster')$v=FaBAttackHasGoAgain(array_replace($s,['attacker'=>$p]),$o)?24:6+FaBProfessorPower($p,$o)-FaBTekloBlasterCost($p);
             if($o->CardID==='fai'&&$p===intval(GetTurnPlayer())&&FaBFaiFlames($p)!==''&&FaBFaiChainCount($p)>=3)$v=18;
             if($o->CardID==='fyendals_spring_tunic'&&$p===intval(GetTurnPlayer())&&intval(GetResources($p))<1)$v=17;

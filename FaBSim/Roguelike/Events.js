@@ -36,7 +36,7 @@
             }).map(([id]) => id);
         }
 
-        function sample(run, slots, rarity = '', any = false, opening = false) {
+        function sample(run, slots, rarity = '', any = false, opening = false, allowed = () => true) {
             const stock = [];
             let chance = run.majesticChance;
             for (const entry of slots) {
@@ -49,9 +49,11 @@
                     else if (die >= 75) { tier = 'Rare'; chance += 3; }
                     else { tier = 'Common'; chance += 1; }
                 }
+                const spellStarter = opening && run.campaign === 'savage_lands' && run.hero === 'kano';
                 const exclude = id => content.cardNames[id] && !stock.includes(id)
+                    && !(spellStarter && ['rogue601', 'rogue605', 'rogue611'].includes(id))
                     && (!opening || id !== 'rogue604')
-                    && canCollect(run, id);
+                    && canCollect(run, id) && allowed(id);
                 const candidates = cardPool(run, type, tier, slot, any).filter(exclude);
                 const fallback = candidates.length || opening ? candidates : cardPool(run, type, '', slot, any).filter(exclude);
                 if (fallback.length) stock.push(pick(fallback, 1)[0]);
@@ -65,8 +67,28 @@
             return selection('add', sample(run, query.slots, query.rarity, query.any, query.opening), query.reroll === false ? null : query);
         }
 
+        // Applied once when a new campaign begins, never when loading an existing save.
+        function starterLoadout(hero, background, campaign) {
+            const starter = content.heroes[hero];
+            const build = starter.backgrounds[background];
+            const act = content.world?.regions[campaign]?.act;
+            const kit = act?.starterKits?.[hero];
+            const gear = [...build.gear, 'ironrot_plate', ...(kit?.gear ?? [])];
+            return {gear, inventory: [...gear], deck: [...starter.core, ...build.cards, ...(kit?.cards ?? [])],
+                ...(kit ? {rations: act.trailRecovery} : {})};
+        }
+
         function openingOffer(run) {
             return {...offer(run, openingQuery), mandatory: true, openingReward: true};
+        }
+
+        function trailRecovery(run, remaining, opponent) {
+            if (!run.campaign || run.act !== run.campaign) return 0;
+            const act = content.world?.regions[run.act]?.act;
+            const amount = run.round === 0
+                ? run.rations
+                : act?.rounds[run.round]?.[opponent] && act.recoveryAfterRound?.[run.round + 1];
+            return Math.max(0, Math.min(amount || 0, content.heroes[run.hero].startHealth - remaining));
         }
 
         const handSlots = ['Hand', 'Off-Hand', 'Two hands'];
@@ -132,6 +154,65 @@
             return id === 211 ? base / 2 : base - ({213: 2, 230: 1}[id] || 0);
         }
 
+        const merchants = {
+            3: {name: 'Lost Camp Outfitter', text: '“I’m hauling this chest up to the cache. If it’s still in here when you get there, it’s yours to buy.”',
+                fixed: {rogue709: 6}},
+            6: {name: 'Last Fire Trader', text: '“Check your straps before you step out there. That beast is quicker than it looks.”',
+                fixed: {rogue701: 3, rogue706: 2}}
+        };
+        const reserved = new Set(Object.values(merchants).flatMap(shop => Object.keys(shop.fixed)));
+        const merchantAt = (run, round = run.round) =>
+            run.act === 'savage_lands' && run.campaign === run.act ? merchants[round] : undefined;
+
+        function restock(run, round, previous = []) {
+            // A shop roll must not change the rarity odds of the next combat reward.
+            const stock = sample({...run}, shopSlots, '', false, false, id =>
+                !reserved.has(id) && !run.powers.includes(id) && !run.inventory.includes(id)
+                && !previous.includes(id)
+                && !(run.hero === 'kano' && ['rogue601', 'rogue605', 'rogue611'].includes(id)));
+            const sale = stock.length && roll(1, 3) === 1 ? pick(stock, 1)[0] : null;
+            return {id: 8, merchant: round, stock, sale, removing: false};
+        }
+
+        function merchantMarket(run) {
+            const round = run.round === 4 ? 3 : run.round;
+            if (!merchantAt(run, round)) throw new Error('No merchant here.');
+            return run.savedMerchant?.merchant === round ? run.savedMerchant : restock(run, round);
+        }
+
+        function leaveMarket(run) {
+            return {...run, market: null, ...(run.market.merchant ? {savedMerchant: run.market} : {})};
+        }
+
+        function shopPrice(shop, card) {
+            const base = price(shop.id, card);
+            return shop.sale === card ? Math.ceil(base / 2) : base;
+        }
+
+        function purchase(run, card) {
+            const shop = run.market;
+            const cost = shopPrice(shop, card);
+            if (!shop.stock.includes(card) || !canCollect(run, card) || !Number.isFinite(cost)
+                || (shop.merchant && (run.powers.includes(card) || run.inventory.includes(card)))) {
+                throw new Error('This item is unavailable.');
+            }
+            if (run.gold < cost) throw new Error('You cannot afford this card.');
+            return {...take(run, card), gold: run.gold - cost,
+                market: {...shop, stock: shop.stock.filter(id => id !== card)}};
+        }
+
+        const rerollCost = 2;
+        function rerollMarket(run) {
+            if (!run.market?.merchant || run.gold < rerollCost) throw new Error('Cannot refresh this shop.');
+            return {...run, gold: run.gold - rerollCost, market: restock(run, run.market.merchant, run.market.stock)};
+        }
+
+        function healAtMarket(run) {
+            const health = heal(run, 5, content.heroes[run.hero].startHealth);
+            if (run.market?.id !== 8 || health <= run.health || run.gold < run.healPrice) throw new Error('Healing unavailable.');
+            return {...run, health, gold: run.gold - run.healPrice, healPrice: run.healPrice + 1};
+        }
+
         const outcome = (text, changes = {}, art) => ({...changes, feedback: {text, art}});
         const recover = (run, amount, intro, changes = {}) => {
             const health = heal(run, amount);
@@ -142,40 +223,44 @@
             forward_camp: {
                 name: 'Scarborough’s Forward Camp',
                 art: 'seek_horizon_red',
-                text: 'A field medic tends the expedition’s wounded. Scarborough has left his notes beside a trail map.',
-                scoutingResult: 'Scarborough’s notes reveal what to expect on the trails',
+                text: 'A pot of bitter tea steams beside Scarborough’s field notes. A muddy thumbprint marks a sketch of the riverbank.',
+                scoutingResult: 'Scarborough’s notes reveal the opening threats. You gain one reward reroll.',
                 choices: run => [
-                    ['Pay 2 gold to recover 5 life', () => recover(run, 5, 'The field medic dresses your wounds for 2 gold.', {gold: run.gold - 2}), run.gold >= 2],
-                    ['Study the expedition notes', () => ({scouted: true, feedback: {scouting: true}})]
+                    ['Pay 2 gold to recover 5 life', () => recover(run, 5, 'You pay 2 gold and drain the cup.', {gold: run.gold - 2}), run.gold >= 2,
+                        'The tea can raise your life above your starting total.'],
+                    ['Study the expedition notes', () => ({scouted: true, rerolls: run.rerolls + 1, feedback: {scouting: true}}), true,
+                        'Reveal the opening threats and gain one reward reroll.']
                 ]
             },
             bloodroot_ford: {
                 name: 'Bloodroot Ford',
                 art: 'barraging_brawnhide_red',
-                text: 'The water will wash your scent away. On the dry bank, a dropped pack lies among the tracks.',
+                text: 'The current runs shallow here. On the dry bank, someone’s left a pack in the reeds.',
                 choices: run => [
-                    ['Wade across and wash away your scent', () => outcome('The current washes away your scent. If you fight the Brawnhide, its first attack has 2 less power.', {washedScent: true})],
-                    ['Search for supplies on the dry bank', () => roll(1, 3) === 1
-                        ? outcome('The pack is empty. You leave the bank without any supplies.', {}, null)
-                        : outcome('You find 3 gold in the abandoned pack.', {gold: run.gold + 3}, 'gold')]
+                    ['Wade across and wash away your scent', () => outcome('If you fight the Woottonhog or Brawnhide, its first attack has 2 less power.', {washedScent: true}), true,
+                        'The Woottonhog or Brawnhide gets −2 power on its first attack.'],
+                    ['Search the pack', () => roll(1, 3) === 1
+                        ? outcome('The pack holds nothing but wet leaves.', {}, null)
+                        : outcome('You find 3 gold in the abandoned pack.', {gold: run.gold + 3}, 'gold'), true,
+                        '2 in 3 chance of finding 3 gold.']
                 ]
             },
             haldor_warren: {
                 name: 'Haldor Root Warren',
                 art: 'evergreen_red',
-                text: 'The high roots leave a sheltered hollow large enough to sleep in or sort your pack.',
+                text: 'The roots arch over a dry hollow. There’s time to rest here or lighten your pack.',
                 choices: run => [
                     ['Rest and recover 4 life', () => recover(run, 4, 'You rest in the shelter of the roots.')],
-                    ['Remove a card from your deck', () => outcome('You make room in your pack. Choose a card to leave behind.',
+                    ['Remove a card from your deck', () => outcome('You empty your pack onto the dry ground. Choose a card to leave behind.',
                         {steps: [offer(run, {mode: 'remove', all: true})]}), run.deck.length > 1]
                 ]
             },
             wintergold: {
                 name: 'Wintergold in Bloom',
                 art: 'spring_tidings_yellow',
-                text: 'A rare blue flower catches the light. Its petals wilt as soon as they leave the stem.',
+                text: 'Wintergold grows along the stream. You can crush all the petals into a poultice or save a few to ink a Sigil of Solace.',
                 choices: run => [
-                    ['Use the flower to recover 6 life', () => recover(run, 6, 'You use the Wintergold before it wilts.')],
+                    ['Use the flower to recover 6 life', () => recover(run, 6, 'You crush the petals and rub the juice into your cuts.')],
                     ['Recover 2 life and pack a Sigil of Solace', () => recover(run, 2, 'You add a Sigil of Solace to your deck.',
                         {deck: [...run.deck, 'sigil_of_solace_red']})]
                 ]
@@ -183,21 +268,23 @@
             hunters_supply: {
                 name: 'The Hunters’ Supply Cache',
                 art: 'seek_horizon_red',
-                text: 'A camp quartermaster has spare cards and equipment to trade before the last push.',
+                text: 'The quartermaster pats the bench. “Want to see what’s left in the chest? Or shall we go through your cards?”',
                 choices: run => [
-                    ['Browse the supplies', () => ({market: market(run, 8)})],
-                    ['Change a card’s pitch color', () => ({steps: [pitchCardOffer(run)]}), pitchCards(run).length > 0]
+                    ['Browse the supplies', () => ({market: merchantAt(run, 3) ? merchantMarket(run) : market(run, 8)})],
+                    ['Recover 3 life and change a card’s pitch color', () => recover(run, 3, 'The quartermaster spreads your cards across the bench. “Which one’s giving you trouble?”',
+                        {steps: [pitchCardOffer(run)]}), pitchCards(run).length > 0]
                 ]
             },
             trapped_pathway: {
                 name: 'Trapped Pathway',
                 art: 'pitfall_trap_yellow',
-                text: 'A tripwire crosses the shortcut. You can see a purse hanging just beyond it.',
+                text: 'A purse hangs from a branch beside the shortcut. A thin cord runs across the path at ankle height.',
                 choices: run => [
                     ['Take the long way around', () => outcome('You skirt the tripwire and reach the clearing safely.', {}, null)],
                     ['Cross the tripwire for 5 gold (lose 3 life)', () => outcome(
-                        'The trap snaps shut behind you. You lose 3 life and recover 5 gold from the purse.',
-                        {health: hurt(run, 3), gold: run.gold + 5}, 'gold'), run.health > 3]
+                        'A snare catches your ankle. You cut yourself free and pocket the purse. You lose 3 life and gain 5 gold.',
+                        {health: hurt(run, 3), gold: run.gold + 5, steps: pitchCards(run).length ? [pitchCardOffer(run)] : []}, 'gold'), run.health > 3,
+                        pitchCards(run).length ? 'You may also change one card’s pitch color.' : '']
                 ]
             },
             boneyard_tribute: {
@@ -206,8 +293,8 @@
                 text: 'Chief Ruk’utan watches from the ribs of a fallen beast. His shaman asks for a tribute before you cross the clearing.',
                 choices: run => [
                     ['Pay 2 gold for safe passage and recover 3 life', () => recover(run, 3, 'The shaman accepts 2 gold and gives you a place to rest.', {gold: run.gold - 2}), run.gold >= 2],
-                    ['Offer a card for a blessing', () => outcome('Choose a card to give up. In return, the shaman will offer you a rare power.', {steps: [
-                        {...offer(run, {mode: 'remove', all: true}), reroll: null, mandatory: true},
+                    ['Sacrifice one of up to four random cards for a rare power', () => outcome('The shaman fans out a few of your cards. “Leave one here. Take a blessing in its place.”', {steps: [
+                        {...offer(run, {mode: 'remove'}), reroll: null, mandatory: true},
                         offer(run, {slots: ['Power', 'Power', 'Power'], rarity: 'Rare'})
                     ]}), run.deck.length > 1]
                 ]
@@ -294,6 +381,39 @@
             }
         }
 
-        return {pick, offer, openingOffer, take, canCollect, equipGear, choose, crossroads, market, price, actions, event, rewardSlots, regionalEvents, pitchColorOffer};
+        // Ward is only sold at the lost camp. The last fire shares stock between fights and hunts.
+        function powerText(run, id) {
+            const text = legacy.powers[id]?.text;
+            if (id !== 'rogue709' || run.act !== 'savage_lands') return text;
+            return `${text} Limited to ${content.world.regions.savage_lands.act.wardUsesPerFight} uses per fight in the Savage Lands.`;
+        }
+
+        function lastFire(run, opponent) {
+            if (run.act !== 'savage_lands') return [];
+            const boss = opponent === 'rogue040';
+            const merchant = merchants[run.market?.merchant];
+            if (run.campaign === run.act ? !merchant : !boss) return [];
+            const offers = [];
+            if ((merchant ? merchant === merchants[6] : boss) && !run.lastFireUsed && run.health < 99) {
+                const life = Math.min(5, 99 - run.health);
+                offers.push({id: 'medic', cost: merchant ? 4 : 5, label: `recover ${life} life at the last fire`,
+                    changes: {lastFireUsed: true, health: run.health + life}});
+            }
+            const stock = Object.entries(merchant?.fixed ?? {rogue701: 7, rogue706: 6});
+            for (const [id, cost] of stock) {
+                if (!run.powers.includes(id)) offers.push({id, cost, label: legacy.powers[id].name,
+                    description: powerText(run, id), changes: {powers: [...run.powers, id]}});
+            }
+            return offers;
+        }
+
+        function buyAtFire(run, opponent, id) {
+            const item = lastFire(run, opponent).find(entry => entry.id === id);
+            if (!item || run.gold < item.cost) throw new Error('Unavailable camp purchase.');
+            return {...run, ...item.changes, gold: run.gold - item.cost};
+        }
+
+        return {pick, offer, starterLoadout, trailRecovery, openingOffer, take, canCollect, equipGear, choose, crossroads, market, price, actions, event, rewardSlots, regionalEvents, pitchColorOffer, lastFire, buyAtFire,
+            powerText, merchantAt, merchantMarket, shopPrice, purchase, leaveMarket, healAtMarket, rerollMarket, rerollCost};
     };
 })();

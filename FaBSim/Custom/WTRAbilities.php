@@ -9,6 +9,7 @@ function FaBWTRAbilitySpec(string $id): ?array {
         'scabskin_leathers'=>['ACTION',0,false,false,true],
         'bravo'=>['ACTION',2,false,true,false], 'bravo_showstopper'=>['ACTION',2,false,true,false],
         'tectonic_plating'=>['ACTION',1,false,true,true],
+        'rogue044'=>['ACTION',1,false,true,true],
         'helm_of_isens_peak'=>['ACTION',1,true,false,false],
         'braveforge_bracers'=>['ACTION',1,false,true,true],
         'heartened_cross_strap'=>['ACTION',0,true,true,false],
@@ -415,6 +416,7 @@ function FaBWTRResolveAbility(int $player, object $stack): void {
         case 'potion_of_strength_blue': FaBWTRAddEffect($player,'NEXT_ATTACK',2); break;
         case 'bravo': case 'bravo_showstopper': FaBWTRAddEffect($player,'BRAVO_DOMINATE'); break;
         case 'tectonic_plating': FaBWTRCreateArena($player,'seismic_surge'); break;
+        case 'rogue044': FaBRoguelikeRockslide($player, $source['object'] ?? null); break;
         case 'helm_of_isens_peak': FaBWTRAddEffect($player,'INTELLECT',1); break;
         case 'braveforge_bracers': FaBWTRAddEffect($player,'NEXT_WEAPON',1); break;
         case 'heartened_cross_strap': FaBWTRAddEffect($player,'NEXT_COST',2); break;

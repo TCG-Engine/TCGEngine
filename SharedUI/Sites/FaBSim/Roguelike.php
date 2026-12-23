@@ -53,6 +53,7 @@ echo RenderHead($def);
 }
 .fab-run .fab-run-card-choices > .fab-run-priced-card{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;text-align:center}
 .fab-run-card-price{padding:8px 4px 4px;color:var(--gold);font-size:.875rem}
+.fab-run-sale .fab-run-card-price{padding:6px;background:#ffda89;color:#39200c;font-weight:700;border-radius:4px}
 .fab-run-power-rules{display:block;padding:6px 4px;color:#ede8da;font-size:.8125rem;line-height:1.35;text-align:left}
 .fab-run-market-stock{display:grid;grid-template-columns:repeat(4,minmax(0,172px))}
 .fab-run-button-layout,.fab-run-button-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
@@ -133,6 +134,35 @@ echo RenderHead($def);
 }
 .fab-run .fab-run-map .fab-run-map-marker[data-kind="event"][data-state="available"]{
   box-shadow:0 0 0 3px #536d40,0 3px 8px #243918aa
+}
+.fab-run .fab-run-map .fab-run-map-marker[data-kind="hunt"]{
+  border-radius:25%;border-color:#165457;background:#bee2d6;color:#123f40
+}
+.fab-run .fab-run-map .fab-run-map-marker[data-kind="hunt"]:is([data-state="available"],[data-state="visited"]){
+  border-color:#dcfff2;background:#134e50;color:#fff7df
+}
+.fab-run .fab-run-map .fab-run-map-marker[data-kind="hunt"][data-state="available"]{
+  box-shadow:0 0 0 3px #125557,0 3px 8px #153736aa
+}
+.fab-run .fab-run-map .fab-run-map-marker[data-kind="merchant"]{
+  display:flex;justify-content:center;gap:6px;width:80px;height:30px;border-radius:7px;
+  background:#ffe4a2;border-color:#734513;color:#44260e;font:700 15px/1 Georgia,serif
+}
+.fab-run .fab-run-map .fab-run-map-marker[data-kind="merchant"][data-state="available"]{
+  height:42px;background:#533012;color:#ffecb2;border-color:#ffdc7a;box-shadow:0 0 0 3px #734513,0 3px 8px #2d1a11aa
+}
+.fab-run .fab-run-map-marker[data-kind="merchant"]::before{
+  content:"";position:static;display:block;width:19px;height:19px;background:currentColor;transform:none;opacity:1;
+  clip-path:polygon(14% 5%,86% 5%,100% 40%,90% 48%,90% 94%,10% 94%,10% 48%,0 40%,
+    14% 5%,18% 48%,18% 84%,51% 84%,51% 55%,76% 55%,76% 84%,82% 84%,82% 48%,14% 48%)
+}
+.fab-run-hunt-label{
+  position:absolute;left:50%;translate:-50% -50%;pointer-events:none;white-space:nowrap;
+  background:#134749;color:#fff8e3;border:1px solid #e4cc92;border-radius:5px;
+  padding:4px 9px;font:700 14px/1.15 Georgia,serif;box-shadow:0 1px 3px #2d1a1166
+}
+@media(max-width:380px){
+  .fab-run-hunt-label{font-size:12px;padding-inline:5px}
 }
 /* Encounter thumbnails are 450px squares with the illustration centered between the title and footer. */
 .fab-run-map-marker img{

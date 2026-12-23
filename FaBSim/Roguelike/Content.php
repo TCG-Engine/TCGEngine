@@ -27,7 +27,8 @@ function FaBRoguelikeLegacyContent(): array {
 }
 
 function FaBRoguelikeContentPack1Enabled(): bool {
-    return getenv('FAB_ROGUELIKE_CONTENT_PACK_1') === '1';
+    $flag = getenv('FAB_ROGUELIKE_CONTENT_PACK_1');
+    return $flag === false || $flag === '1';
 }
 
 function FaBRoguelikeContentPack1Heroes(): array {
@@ -52,6 +53,9 @@ function FaBRoguelikeAvailableCards(array $campaign): array {
     $legacy = FaBRoguelikeLegacyContent();
     $cards = ['ironrot_plate'];
     if ($campaign['world'] !== null) $cards[] = 'scabskin_leathers';
+    foreach ($campaign['world']['regions']['savage_lands']['act']['starterKits'] ?? [] as $kit) {
+        array_push($cards, ...$kit['gear'], ...$kit['cards']);
+    }
     foreach ($legacy['pools'] as $pool) $cards = array_merge($cards, array_column($pool, 0));
     foreach ($legacy['special'] as $pool) foreach ($pool as $entry) {
         $cards = array_merge($cards, (array)$entry);
@@ -280,7 +284,7 @@ function FaBRoguelikeEncounter(array $input): array {
     return [
         'runId' => $input['runId'],
         'act' => $act,
-        'washedScent' => $act === 'savage_lands' && $enemy === 'rogue004' && ($input['washedScent'] ?? false) === true,
+        'washedScent' => $act === 'savage_lands' && in_array($enemy, ['rogue001', 'rogue004'], true) && ($input['washedScent'] ?? false) === true,
         'powers' => $powers,
         'botProfile' => match ($enemy) {
             'rogue008', 'rogue015', 'rogue017', 'rogue019' => 'ira',

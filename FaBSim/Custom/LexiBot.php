@@ -3,7 +3,16 @@
 function FaBIsLexiBot(int $p): bool {return (FaBGetState()['botProfiles'][(string)$p]??'')==='lexi';}
 function FaBLexiKeepValue(object $o,int $p): float {
     $b=FaBWTRBase($o->CardID);$v=floatval(CardPower($o->CardID))-FaBCardCost($o,$p);
-    if(FaBHasType($o,'Arrow'))$v+=3;
+    if (FaBHasType($o, 'Arrow')) {
+        $v += 3;
+        // Keep the last arrow when pitching to load the bow. Pitching it can
+        // otherwise cycle the same blue card forever after the deck runs out.
+        $payment = FaBGetState()['pendingPayment'] ?? null;
+        if (($payment['fromZone'] ?? '') === 'Weapons' && ($payment['player'] ?? null) == $p
+            && count(FaBChoiceRefs($p, 'Hand', ['type' => 'Arrow'])) === 1) {
+            $v += 20;
+        }
+    }
     if(in_array($b,['boltn_shot','dazzling_crescendo','entwine_lightning'],true))$v+=2;
     if(in_array($b,['electrify','weave_lightning','take_aim','over_flex'],true))$v=4;
     if(FaBELEElement($o,'Lightning|Ice'))$v+=1;
@@ -18,11 +27,8 @@ function FaBLexiFollowup(int $p,int $exclude=0,int $reserve=0): bool {
     }return false;
 }
 function FaBLexiArsenalScore(object $o,int $p): float {
-    if (FaBLexiEncounterRanger($p) && !FaBHasType($o, 'Arrow')) return -100;
+    if (!empty(FaBGetState()['roguelikeRun']) && !FaBHasType($o, 'Arrow')) return -100;
     return FaBLexiKeepValue($o,$p)+10+(FaBHasType($o,'Lightning')?5:0)+(FaBWTRBase($o->CardID)==='electrify'?4:0);
-}
-function FaBLexiEncounterRanger(int $p): bool {
-    return in_array(FaBRoguelikeHero($p), ['rogue016', 'rogue024', 'rogue043'], true);
 }
 function FaBLexiPlayScore(int $p,object $o,string $zone): float {
     $b=FaBWTRBase($o->CardID);$s=FaBGetState();$mine=$p===intval(GetTurnPlayer());
@@ -34,7 +40,7 @@ function FaBLexiPlayScore(int $p,object $o,string $zone): float {
     }
     if(!$mine)return -100;
     // Older encounters can already have a support action occupying the only arrow slot.
-    if ($zone === 'Arsenal' && FaBLexiEncounterRanger($p) && FaBHasType($o, 'Action')
+    if ($zone === 'Arsenal' && !empty($s['roguelikeRun']) && FaBHasType($o, 'Action')
         && !FaBWTRIsAttackAction($o)) return 35;
     if(FaBWTRIsAttackAction($o))return 10+FaBLexiKeepValue($o,$p)+(FaBPrintedKeywordIsActive($o->CardID,'Go again')?5:0)+($zone==='Arsenal'?3:0);
     if(in_array($b,['electrify','weave_lightning','take_aim','over_flex','chill_to_the_bone'],true))return FaBLexiFollowup($p,intval($o->UniqueID),FaBCardCost($o,$p))?30:-100;
@@ -46,7 +52,7 @@ function FaBLexiAbilityScore(int $p,object $o): float {
     if($p!==intval(GetTurnPlayer()))return -100;
     $b=FaBWTRBase($o->CardID);
     if($b==='lexi')foreach(FaBChoiceRefs($p,'Arsenal') as $r){$a=FaBIdentityFromMZ($r)['object'];if(intval($a->FaceDown??1)&&FaBELEElement($a,'Lightning|Ice'))return 50;}
-    if(in_array($b,['shiver','red_liner'],true)&&FaBELEArsenalSpace($p))foreach(FaBChoiceRefs($p,'Hand') as $r){$a=FaBIdentityFromMZ($r)['object'];if(FaBHasType($a,'Arrow')&&FaBAvailablePitch($p,intval($a->UniqueID))>=($b==='shiver'?1:0)+FaBCardCost($a,$p))return 25;}
+    if(in_array($b,['shiver','red_liner','voltaire_strike_twice','death_dealer'],true)&&FaBELEArsenalSpace($p))foreach(FaBChoiceRefs($p,'Hand') as $r){$a=FaBIdentityFromMZ($r)['object'];if(FaBHasType($a,'Arrow')&&FaBAvailablePitch($p,intval($a->UniqueID))>=($b==='red_liner'?0:1)+FaBCardCost($a,$p))return 25;}
     if($o->CardID==='deep_blue')return intval(GetResources($p))===0&&FaBHandCount($p)>=2&&FaBELESelect($p,'Hand','','AA')!==''&&FaBLexiFollowup($p)?40:-100;
     if($b==='honing_hood'&&FaBChoiceRefs($p,'Arsenal')&&FaBELESelect($p,'Hand','','Arrow')!==''){
         foreach(FaBChoiceRefs($p,'Arsenal') as $r)if(CanPlayCard($p,$r))return -100;

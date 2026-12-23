@@ -16,28 +16,59 @@
       ],
       "act": {
         "title": "Savage Lands",
+        "trailRecovery": 4,
+        "recoveryAfterRound": {"4": 4, "5": 6, "6": 4},
+        "wardUsesPerFight": 4,
+        "starterKits": {
+          "dash": {
+            "gear": ["ironrot_helm", "ironrot_gauntlet", "ironrot_legs"],
+            "cards": [
+              "zero_to_sixty_red", "zipper_hit_red", "throttle_red", "high_speed_impact_red",
+              "t_bone_red", "jump_start_red", "payload_red", "under_loop_blue", "zipper_hit_blue", "zero_to_sixty_blue"
+            ]
+          },
+          "lexi": {
+            "gear": ["ironrot_helm", "ironrot_gauntlet", "ironrot_legs"],
+            "cards": [
+              "boltn_shot_red", "searing_shot_red", "snatch_red", "entwine_lightning_red",
+              "endless_arrow_red", "remorseless_red", "scar_for_a_scar_red", "searing_shot_blue", "boltn_shot_blue", "sleep_dart_blue"
+            ]
+          },
+          "kano": {
+            "gear": ["ironrot_helm", "ironrot_gauntlet"],
+            "cards": ["zap_red", "scalding_rain_red", "aether_spindle_red", "zap_blue"]
+          }
+        },
         "background": "/TCGEngine/FaBSim/Roguelike/SavageLandsRoute-v3.webp",
         "intro": {
           "image": "/TCGEngine/FaBSim/Assets/Playmats/Savage-Lands.webp",
           "alt": "Sunbeams break through the jungle canopy over a misty clearing.",
-          "text": "A Gougemoor hunting party went upriver and never came back. A woottonhog has churned up the bank, something heavier has pushed into the brush, and a guttural roar rises from the ravine."
+          "text": "A Gougemoor hunting party went upriver and never came back. You find their landing place by the deep ruts where they dragged their boats ashore. Something has trampled the bank since then."
         },
         "rounds": [
           {
             "rogue001": {
               "route": "Follow the riverbank",
+              "dialogue": {
+                "intro": "A snout breaks the surface beside the bank. The woottonhog heaves itself out of the mud, straight at you.",
+                "victory": "The woottonhog splashes back into the river. In the mud beneath its tracks you find a bootprint."
+              },
               "health": 10,
               "gold": 3,
-              "threat": "The Woottonhog hits harder if fewer than two non-equipment cards defend."
+              "threat": "Stony Woottonhog gets +1 power if fewer than two non-equipment cards defend. Equipment alone won’t stop the bonus."
             },
             "rogue004": {
               "route": "Cross the brawnhide trail",
+              "dialogue": {
+                "intro": "A brawnhide steps onto the trail and lowers its horns. The path is too narrow to get around it.",
+                "victory": "The brawnhide crashes through the brush. A strip of cloth in the thorns bears the hunters’ mark."
+              },
               "gold": 5,
               "threat": "Big Horn can go again if fewer than two non-equipment cards defend."
             },
             "rogue038": {
-              "route": "Follow the guttural roar",
-              "threat": "Belcher’s first attack that hits each turn gets go again."
+              "route": "Investigate the roar in the reeds",
+              "threat": "Belcher adds Gore Belching to hand each turn. The first attack that hits each turn gets go again."
             }
           },
           {
@@ -48,13 +79,13 @@
             "rogue043": "Find Togark at the river crossing",
             "rogue044": {
               "route": "Brave the crumbling pass",
-              "threat": "Rockslide — Each hit for 4 or more adds 1 Rubble. Fully block an attack to clear 1. At 3 Rubble, an avalanche deals 3 extra damage and clears all Rubble."
+              "threat": "Rockslide — Once per turn, the Caller can pay 1 resource to add 1 Rubble before attacking. The pass starts at 1 Rubble. At 3, an avalanche deals 2 damage and clears all Rubble."
             }
           },
           {
-            "rogue033": "Investigate the abandoned camp",
-            "rogue034": "Pass the scavengers' kill",
-            "rogue039": "Enter the fighting pit"
+            "rogue033": {"route": "Investigate the abandoned camp", "threat": "Dusk — Starting on the raiders’ sixth turn, you take 1 damage at the start of each of their turns."},
+            "rogue034": {"route": "Pass the scavengers’ kill", "threat": "Dusk — Starting on the flock’s sixth turn, you take 1 damage at the start of each of its turns."},
+            "rogue039": {"route": "Enter the fighting pit", "gold": 5}
           },
           {
             "rogue045": "Cross the boneyard",
@@ -70,12 +101,12 @@
         ],
         "story": [
           null,
-          "Fresh tracks split beside a rack of half-cured hides. The hunters were here recently.",
-          "The expedition’s ropes cross the river. Its other trail climbs into the rocks.",
-          "Beyond the empty camp and the scavengers’ kill, voices rise from a fighting pit.",
-          "Old bones crowd the trail. Someone has been picking through them for trophies.",
-          "The hunters have gathered at one last fire. The first to cross the clearing gets a shot at the Alpha.",
-          "The birds go quiet. The Stampede Alpha paws the earth at the far side of a trampled clearing."
+          "Beside a rack of half-cured hides, two sets of claw marks cut across the hunters’ trail.",
+          "A rope stretches across the river. On this bank, a second trail climbs into the rocks.",
+          "A cooking pot hangs over cold ashes. Somewhere beyond the tents, a crowd roars.",
+          "Someone has wedged an arrow between the ribs of a dead beast. The painted shaft bears the hunters’ mark. The tip points uphill.",
+          "A lookout waves you over to the fire. “They’re on the ledge above the clearing. Every time we try to get them down, that beast charges.”",
+          "The wounded hunters huddle on a narrow ledge. Below them, the Stampede Alpha paws the dirt."
         ],
         "travel": [
           [
@@ -104,7 +135,7 @@
               "reward": "scabskin_leathers"
             },
             "rogue036": {"route": "Investigate the bone shrine", "gold": 6, "reward": "rogue704"},
-            "kayo_berserker_runt": {"route": "Follow the ash line", "gold": 6, "reward": "rogue710"}
+            "kayo_berserker_runt": {"route": "Cross the line in the ash", "gold": 3, "reward": "rogue710"}
           },
           "6": {
             "rhinar": {
@@ -113,7 +144,7 @@
               "reward": "rogue711",
               "threat": "Rhinar’s Intimidate can temporarily banish cards from your hand before you can defend."
             },
-            "rogue037": {"route": "Climb to the oracle’s shelter", "gold": 6, "reward": "rogue703"}
+            "rogue037": {"route": "Climb to the oracle’s shelter", "gold": 8, "reward": "rogue703"}
           }
         }
       }
@@ -142,8 +173,8 @@
       "name": "Rhinar",
       "health": 22,
       "dialogue": {
-        "intro": "The brute raises his bone club. There will be no slipping past him.",
-        "victory": "Rhinar retreats into the canopy. The hunting trail is open again."
+        "intro": "A bone club splinters the tree beside your head. Rhinar hauls it back for another swing.",
+        "victory": "Rhinar’s club sticks fast in the trunk. You’re halfway down the trail before he wrenches it free."
       },
       "gear": [
         "romping_club",
@@ -171,8 +202,9 @@
       "class": "Illusionist",
       "rules": "At the start of your turn, reveal the top three cards of your deck. Put one into your hand, pitch another, and put the remaining card on the bottom.",
       "dialogue": {
-        "intro": "The Boneseer casts three bones before each turn. She keeps one card from the reading, pitches another for resources, and sends the last to the bottom. Her phantasm attacks can shatter against a six-power block.",
-        "victory": "The last illusion breaks. The Boneseer gathers her bones and lets you pass."
+        "intro": "The Boneseer rolls three bones on a flat stone. A second shadow rises out of yours.",
+        "tip": "At the start of each of her turns, the Boneseer reveals three cards. She keeps one, pitches one and puts the last on the bottom of her deck. Defend with a non-Illusionist attack action with 6 or more power to break Phantasm.",
+        "victory": "The shadow sinks back under your feet. The Boneseer pockets her bones."
       },
       "gear": [],
       "cards": {
@@ -191,8 +223,9 @@
       "class": "Wizard",
       "rules": "Start with Sink Below in arsenal. Your first attack on your first turn has go again. Lose 1 intellect each turn before drawing up, to a minimum of 3.",
       "dialogue": {
-        "intro": "Suraj opens with five intellect and a defense reaction already in arsenal. Expect an opening attack and an arcane spell. His intellect falls to four for his first refill and three thereafter.",
-        "victory": "Suraj lowers his hands. The last sparks fade from the shelter."
+        "intro": "“Duck,” says Suraj. A spark jumps from his fingertips.",
+        "tip": "Suraj starts with five cards and Sink Below in arsenal. On turn one he can swap cards for Destructive Deliberation and Zap. His first attack that turn gets go again. He draws up to four at the end of that turn, then three on later turns.",
+        "victory": "Suraj rubs a singed eyebrow. “I should have ducked, too.”"
       },
       "gear": ["ironrot_helm", "ironrot_plate"],
       "cards": {
@@ -207,13 +240,13 @@
     },
     "rogue038": {
       "name": "Belcher",
-      "health": 16,
+      "health": 12,
       "intellect": 3,
       "class": "Brute",
       "rules": "At the start of your turn, create a Gore Belching in hand. The first attack you control that hits each turn gets go again.",
       "dialogue": {
-        "intro": "Belcher makes a Gore Belching every turn. The first attack that hits gets go again, even if it only slips through for one damage.",
-        "victory": "Belcher spits into the mud and stumbles away."
+        "intro": "The reeds part. Belcher’s cheeks swell until you can see the veins.",
+        "victory": "Belcher coughs up a mouthful of mud and staggers back into the reeds."
       },
       "gear": [],
       "cards": {
@@ -226,21 +259,23 @@
     },
     "rogue039": {
       "name": "The Showboating Guardian",
-      "health": 19,
+      "health": 20,
       "intellect": 4,
       "class": "Guardian",
       "traits": ["Reviled"],
       "rules": "When your first attack each turn is fully defended, the crowd boos you. Whenever the crowd boos you, create a Vigor token.",
       "dialogue": {
-        "intro": "Fully defend the Guardian’s first attack and the crowd will boo. Every boo gives the Guardian Vigor to spend on a later turn.",
-        "victory": "The pit falls silent. The Guardian gives the empty stands one last bow."
+        "intro": "The Guardian climbs onto the rail and cups a hand to one ear. The crowd knows its cue.",
+        "tip": "Fully block the Guardian’s first attack each turn and the crowd boos. Each boo gives the Guardian a Vigor token.",
+        "victory": "The Guardian bows to the crowd. Someone in the front row yells, “Let’s see that again!”"
       },
       "gear": ["ironrot_gauntlet"],
       "cards": {
         "arrogant_showboating_blue": 3,
         "bask_in_your_own_greatness_red": 5,
         "insult_to_injury_red": 5,
-        "battered_beaten_and_broken_yellow": 4,
+        "battered_beaten_and_broken_yellow": 2,
+        "debilitate_red": 2,
         "clench_the_upper_hand_blue": 5,
         "debilitate_blue": 5
       }
@@ -250,10 +285,11 @@
       "health": 25,
       "intellect": 4,
       "class": "Brute",
-      "rules": "On your first turn and every other turn thereafter, your first attack gets +3 power unless an opposing attack hit you during the preceding turn.",
+      "rules": "Your first attack gets +3 on odd turns of yours, or every turn at 12 life or less. An opposing attack hit on the preceding turn cancels this bonus.",
       "dialogue": {
-        "intro": "The Alpha is already preparing a charge. Its first attack gets +3 power on alternating turns. Hit it while it prepares to strip the bonus, or keep cards back to block.",
-        "victory": "The Alpha veers off into the brush. The clearing is yours to cross."
+        "intro": "One of the hunters tries to climb down. The Alpha drops its head and the hunter scrambles back up.",
+        "tip": "The Alpha’s first attack gets +3 power on its first turn and every other turn after that. At 12 life or less, it charges every turn. Hit it on your turn to cancel the next turn’s bonus, even if that hit brings it to 12 life or less.",
+        "victory": "The Alpha bolts into the trees. You toss a rope up to the ledge. The hunters tie it off and help the wounded down one by one. By dusk, the whole party is on the trail home."
       },
       "gear": ["ironrot_helm", "ironrot_plate"],
       "cards": {
@@ -270,10 +306,11 @@
       "health": 12,
       "intellect": 3,
       "class": "Generic",
-      "rules": "If your first attack each turn hits, it gets go again and you create a blue Wounding Blow in hand.",
+      "rules": "Above 6 life, your first attack each turn gets +1 power. If your first attack deals at least 2 damage to the opposing hero, it gets go again and you create a blue Wounding Blow in hand. You flee if you start a turn with no hand, deck, arsenal or pitch.",
       "dialogue": {
-        "intro": "Two scarbit flank the trail. If the first attack hits, the second scarbit joins in with a quick bite.",
-        "victory": "One scarbit breaks for cover and its partner follows."
+        "intro": "One scarbit backs away, teeth bared. Behind you, its partner snaps a twig.",
+        "tip": "Above 6 life, the pair’s first attack each turn gets +1 power. Keep that attack to 1 damage or less to deny go again and a free blue Wounding Blow. The pair flees if it starts a turn with no cards in hand, deck, arsenal or pitch.",
+        "victory": "The first scarbit dives into the brush. Its partner follows close behind."
       },
       "gear": [],
       "cards": {"fervent_forerunner_red": 6, "ravenous_rabble_blue": 5, "nimby_red": 5, "trade_in_blue": 6}
@@ -284,58 +321,63 @@
       "intellect": 3,
       "class": "Brute",
       "dialogue": {
-        "intro": "The Tanner grips a skinning knife. Their Hide Tanner gloves can turn one hefty discard into two Might tokens for the following turn.",
-        "victory": "The Tanner drops the knife and waves you past the racks."
+        "intro": "“Mind the hides.” The Tanner tests the edge of a skinning knife against a thumbnail.",
+        "tip": "The first time the Tanner randomly discards a card with 6 or more power, the gloves break and grant two Might tokens for the next turn.",
+        "victory": "The Tanner lunges. You pull a hide off the rack and throw it over the blade."
       },
       "gear": ["hide_tanner"],
-      "cards": {"bare_fangs_red": 5, "riled_up_red": 5, "pack_call_red": 4, "pack_call_blue": 5, "wrecker_romp_blue": 6}
+      "cards": {"bare_fangs_red": 5, "riled_up_red": 2, "smash_with_big_tree_red": 3, "pack_call_red": 4, "pack_call_blue": 5, "wrecker_romp_blue": 6}
     },
     "rogue043": {
       "name": "Togark the Wrangler",
       "health": 16,
-      "intellect": 4,
+      "intellect": 3,
       "class": "Ranger",
       "rules": "Start with a face-up Boulder Trap in arsenal. If it is still there at the start of your second turn, put it into your graveyard.",
       "dialogue": {
-        "intro": "Togark has set a Boulder Trap you can see. Attack without a power boost to avoid its equipment penalty, or wait for him to clear the trap and load his bow.",
-        "victory": "Togark lowers his bow and points you toward the scattered camp."
+        "intro": "Togark draws his bow. “This bank’s about to give. Turn back.”",
+        "tip": "Togark starts with Boulder Trap face up in arsenal. Attack at base power to protect your equipment, or wait for the trap to expire at the start of his second turn.",
+        "victory": "Togark lowers his bow. “Look for the tents past the bend. That’s where I lost their trail.”"
       },
       "gear": ["red_liner", "ironrot_legs"],
       "cards": {"searing_shot_red": 5, "searing_shot_blue": 6, "hamstring_shot_blue": 5, "take_aim_red": 3, "feisty_locals_red": 5, "nimby_blue": 4}
     },
     "rogue044": {
       "name": "Avalanche Caller",
-      "health": 18,
-      "intellect": 4,
+      "health": 16,
+      "intellect": 3,
       "class": "Guardian",
-      "rules": "Rockslide — When my attack deals 4 or more damage to a hero, put a Rubble counter on me. When my attack is fully defended, remove one. At 3 Rubble, remove all Rubble and deal 3 damage to the defending hero.",
+      "rules": "Start with 1 Rubble. Rockslide — Once per Turn Action — Pay 1 resource: Put a Rubble counter on me. At 3 Rubble, remove all Rubble and deal 2 damage to the opposing hero. Go again.",
       "dialogue": {
-        "intro": "The expedition’s rope disappears under a slab of stone. High above, the Avalanche Caller raises a hammer. The first blow sends pebbles skittering past your boots.",
-        "victory": "The hammer falls silent. Beneath the loose stones you find the cut end of the rope. Bootprints lead down toward the camp."
+        "intro": "The hunters’ rope disappears under a slab of stone. A hammer strikes the rock overhead. Pebbles bounce off your boots.",
+        "victory": "You dig out the end of the rope. Someone cut it. Bootprints lead down toward the camp."
       },
       "gear": ["anothos"],
-      "cards": {"cartilage_crush_red": 4, "crush_confidence_red": 4, "disable_red": 2, "boulder_drop_red": 3, "boulder_drop_blue": 6, "thunk_blue": 5, "disable_blue": 4}
+      "cards": {"cartilage_crush_red": 4, "crush_confidence_red": 2, "boulder_drop_red": 3, "boulder_drop_blue": 8, "thunk_blue": 7, "disable_blue": 4}
     },
     "rogue045": {
       "name": "The Boneyard Keeper",
-      "health": 21,
-      "intellect": 4,
+      "health": 18,
+      "intellect": 3,
       "class": "Guardian",
       "dialogue": {
-        "intro": "The Keeper defends with clash cards. A clash can give either of you a token, even when the attack was going to hit.",
-        "victory": "The Keeper steps aside. The trail through the bones is open."
+        "intro": "A broad shield bars the gap between two ribs. The Keeper drums a challenge on its rim.",
+        "tip": "The Keeper draws up to three cards. Force a second block to weaken the reply. Watch for clashes even when your attack gets through.",
+        "victory": "The Keeper plants the shield in the dust. There’s just enough room to squeeze past."
       },
       "gear": ["stonewall_impasse"],
       "cards": {"clash_of_might_red": 6, "clash_of_vigor_red": 6, "clash_of_might_blue": 5, "wallop_blue": 5, "thunk_blue": 5}
     },
     "rogue046": {
       "name": "The Claw Collector",
+      "rules": "Mandible Claw gets +1 power if you have already attacked this turn.",
       "health": 22,
       "intellect": 4,
       "class": "Brute",
       "dialogue": {
-        "intro": "The Collector opens with Wild Ride when a claw can follow. Watch the discard to find out whether it gets go again.",
-        "victory": "The Collector leaves a broken claw in the dirt and retreats."
+        "intro": "The Collector runs a thumb along the string of claws at his belt. “Room for one more.”",
+        "tip": "Watch what the Collector discards on Wild Ride. Save a block for Mandible Claw, which gets +1 power after another attack that turn.",
+        "victory": "A broken claw spins in the dirt. The Collector stoops to pick it up and you make for the firelight."
       },
       "gear": ["mandible_claw", "ironrot_plate"],
       "cards": {"wild_ride_red": 7, "bare_fangs_red": 5, "pack_call_red": 4, "riled_up_blue": 6, "wrecker_romp_blue": 7}
@@ -347,23 +389,25 @@
       "class": "Guardian",
       "rules": "Wager once each turn. The winner of the wager creates the token.",
       "dialogue": {
-        "intro": "The High Roller puts a token on the first attack. If it hits, the High Roller takes the token. Fully stop the damage and you take it.",
-        "victory": "The High Roller slides the purse across the table."
+        "intro": "“Care to bet on the first swing?” The High Roller pushes a purse into the circle of firelight.",
+        "tip": "The High Roller wagers on the first attack each turn. If it hits, the High Roller wins the token. Stop all the damage to win it yourself.",
+        "victory": "The High Roller slides you the purse. A bellow carries across the clearing. “Hear that? He’s close.”"
       },
       "gear": ["high_riser", "ironrot_helm"],
       "cards": {"wage_agility_red": 6, "wage_vigor_red": 6, "wage_vigor_blue": 7, "boulder_drop_blue": 6, "clash_of_vigor_blue": 4}
     },
     "rogue048": {
       "name": "The Bonebreaker Veteran",
-      "health": 23,
+      "health": 21,
       "intellect": 4,
       "class": "Brute",
       "dialogue": {
-        "intro": "The Veteran casts bones into the fire. The Might tokens show how many extra points of power you need to plan for on the next turn.",
-        "victory": "The Veteran scatters the bones and lets you through to the clearing."
+        "intro": "The Veteran rolls a handful of bones beside the fire. “Still time to turn back.”",
+        "tip": "The Veteran starts with Cast Bones in hand. Count the Might tokens to see how much extra power the next turn’s first attack will have.",
+        "victory": "The Veteran hands you a coil of rope. “They’ll need this up there.”"
       },
       "gear": ["apex_bonebreaker"],
-      "cards": {"cast_bones_red": 4, "bonebreaker_bellow_red": 3, "rawhide_rumble_red": 6, "pack_call_red": 6, "riled_up_blue": 6, "wrecker_romp_blue": 6}
+      "cards": {"cast_bones_red": 1, "bonebreaker_bellow_blue": 2, "rawhide_rumble_red": 6, "pack_call_red": 4, "smash_with_big_tree_red": 2, "riled_up_blue": 4, "smash_with_big_tree_blue": 3, "wrecker_romp_blue": 4, "snatch_red": 5}
     },
     "rogue004": {
       "name": "Barraging Brawnhide",
@@ -372,20 +416,22 @@
         "rogue005"
       ],
       "cards": {
-        "barraging_brawnhide_red": 6,
-        "barraging_big_horn_red": 4,
-        "barraging_brawnhide_blue": 6,
+        "barraging_brawnhide_red": 5,
+        "barraging_big_horn_red": 3,
+        "barraging_brawnhide_blue": 8,
         "pack_hunt_blue": 4
       }
     },
     "rogue033": {
       "name": "Hecklers at Dawn",
-      "health": 15,
+      "rules": "Start with Head Jab face up in arsenal. Your opening attack and your first follow-up attack get +1 and inflict Bloodrot Pox on a hero hit. Starting on your sixth turn, deal 1 damage to the opposing hero at the start of each of your turns.",
+      "health": 17,
       "intellect": 4,
       "class": "Assassin",
       "dialogue": {
-        "intro": "A leather-clad raider drops from the trees. Their first attack leaves Bloodrot Pox if it hits.",
-        "victory": "The raiders vanish into the undergrowth, leaving their supplies behind."
+        "intro": "“Lost something?” A raider steps out of a tent. Another laughs behind you.",
+        "tip": "The raiders start with Head Jab face up in arsenal. Their opening attack gets +1 power and inflicts Bloodrot Pox on hit. The first time they attack twice in a turn, the second attack gets the same effect.",
+        "victory": "The last raider ducks into the brush. In the sudden quiet you hear someone shouting uphill."
       },
       "gear": [],
       "cards": {
@@ -398,12 +444,14 @@
     },
     "rogue034": {
       "name": "Strix at the Kill",
-      "health": 14,
+      "health": 18,
       "intellect": 3,
       "class": "Generic",
+      "rules": "While together, the flock’s first attack each turn gets +1. Once the flock has attacked, an opponent can scatter it by dealing 4 damage at once or landing three hits in one turn. The scattered flock loses the bonus and go again. Starting on the flock’s sixth turn, it deals 1 damage at the start of each of its turns.",
       "dialogue": {
-        "intro": "Long-legged scavengers dart around a carcass. Their attacks chain together until you deal at least four damage in one blow and scatter the flock.",
-        "victory": "The last of the strix abandons the carcass and races into the trees."
+        "intro": "A strix pulls a strip of meat from the carcass. At the sound of your footsteps, every head in the flock turns.",
+        "tip": "After the flock attacks, scatter it with a single blow for 4 or more damage or with three hits in one turn. It loses the power bonus and go again.",
+        "victory": "The last strix drags its prize into the brush. You skirt the carcass and pick up the trail."
       },
       "gear": [],
       "cards": {
@@ -419,8 +467,9 @@
       "intellect": 4,
       "class": "Generic",
       "dialogue": {
-        "intro": "A bright hood unfurls above the river stones. On every second turn, the Rek’vas coats its first attack in venom. A hit leaves Bloodrot Pox.",
-        "victory": "The venomscale falls. Its shed skin lies intact among the stones."
+        "intro": "The trail of scales ends at the river. A bright hood opens between the stones.",
+        "tip": "On the venomscale’s second turn and every other turn after that, its first attack inflicts Bloodrot Pox on hit.",
+        "victory": "The venomscale lies still. You peel a length of shed skin from the rocks."
       },
       "gear": [],
       "cards": {
@@ -434,10 +483,11 @@
     },
     "kayo_berserker_runt": {
       "name": "Kayo, Berserker Runt",
-      "health": 19,
+      "health": 18,
       "dialogue": {
-        "intro": "The jungle gives way to ash. Kayo blocks the trail. His largest attacks can hit at half strength or double.",
-        "victory": "Kayo laughs, claws up a handful of ash, and lets you pass."
+        "intro": "Kayo draws a line in the ash with one claw. “Go on. Step over it.”",
+        "tip": "Kayo’s biggest attacks can have their power halved or doubled.",
+        "victory": "Kayo laughs and scuffs out the line with his heel."
       },
       "gear": [
         "mandible_claw",
