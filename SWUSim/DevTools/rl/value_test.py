@@ -4,7 +4,7 @@
 import json, os, sys, tempfile, shutil
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import value_pack, value_train, value_mlp, value_pack_cards, value_mlp_cards
+import value_pack, value_train, value_mlp, value_pack_cards, value_mlp_cards, value_mlp_cards_stream
 
 FAILS = 0
 def check(ok, msg):
@@ -213,6 +213,81 @@ try:
     check(abs(float(-np.mean(yv * np.log(pv) + (1 - yv) * np.log(1 - pv))) - mg['bestVal']) < 1e-6, 'the returned weights ARE the best epoch\'s: their validation log-loss equals the reported bestVal')
     gh = np.arange(15000) // 20 % 20 == 0                              # which training games the validation split must have held out
     check(len(mg['valGames']) > 0 and set(mg['valGames']).isdisjoint(set(gid[~np.isin(gid, mg['valGames'])])), 'validation games are whole games, disjoint from the training games')
+
+    # Packing from SEVERAL directories (a 500k-game run lives in dozens of shard dirs): pack_cards accepts a list and gives exactly the rows, vocab and labels of one merged dir.
+    cpos_a = os.path.join(tmp, 'cpos_a'); cpos_b = os.path.join(tmp, 'cpos_b'); cpos_m = os.path.join(tmp, 'cpos_merged')
+    for d in (cpos_a, cpos_b, cpos_m): os.makedirs(d)
+    write_cgame(cpos_a, 'a1.jsonl', [(1, [1, 30, 20, 0.5], {'mb': ['U1']}), (2, [1, 20, 30, -0.5], {'tb': ['U1']})], winner=1, seed='v0101')
+    write_cgame(cpos_b, 'b1.jsonl', [(1, [2, 10, 25, 1.0], {'mb': ['U2'], 'mh': ['H9']})], winner=2, seed='v0102')
+    for src, name in ((cpos_a, 'a1.jsonl'), (cpos_b, 'b1.jsonl')): shutil.copy(os.path.join(src, name), os.path.join(cpos_m, name))
+    man_m = value_pack_cards.pack_cards(cpos_m, os.path.join(tmp, 'cm'), chunk_rows=2)
+    man_l = value_pack_cards.pack_cards([cpos_a, cpos_b], os.path.join(tmp, 'cl'), chunk_rows=2)
+    Xm, Mm, Cm = value_pack_cards.load_cards(os.path.join(tmp, 'cm')); Xl, Ml, Cl = value_pack_cards.load_cards(os.path.join(tmp, 'cl'))
+    check(man_l['rows'] == man_m['rows'] == 3 and man_l['games'] == 2 and np.array_equal(Xm, Xl) and np.array_equal(Mm, Ml) and (Cm != Cl).nnz == 0, 'a list of directories packs the same rows, labels and sparse bag as one merged directory')
+    check(json.load(open(os.path.join(tmp, 'cl', 'vocab.json'))) == json.load(open(os.path.join(tmp, 'cm', 'vocab.json'))), 'and the same vocabulary')
+    dup = os.path.join(tmp, 'cpos_dup'); os.makedirs(dup); shutil.copy(os.path.join(cpos_a, 'a1.jsonl'), os.path.join(dup, 'a1.jsonl'))
+    try:
+        value_pack_cards.pack_cards([cpos_a, dup], os.path.join(tmp, 'cdup'), chunk_rows=2); dupbad = False
+    except SystemExit:
+        dupbad = True
+    check(dupbad, 'the same game file name in two directories stops the run (a double count would silently skew the data)')
+
+    # STREAMING trainer (value_mlp_cards_stream.py): a 500k-game run is ~10M positions, far over the 15 GB the container has, so training reads the packed chunks one at a time.
+    # Synthetic games: a card (BOMB) in the seat's own units marks the eventual winner 80% of the time; the dense features are noise. load_cards (everything at once) is made to
+    # RAISE during training, which proves nothing loads the whole dataset.
+    srng = np.random.RandomState(9)
+    spos = os.path.join(tmp, 'spos'); os.makedirs(spos)
+    for gi in range(420):
+        w = 1 + (gi % 2); rows = []
+        for r in range(8):
+            seat = 1 + (r % 2)
+            card = ('BOMB' if srng.rand() < 0.8 else 'DUD') if seat == w else ('DUD' if srng.rand() < 0.8 else 'BOMB')
+            rows.append((seat, [r + 1, float(srng.randn()), float(srng.randn()), float(srng.randn())], {'mb': [card, 'B%d' % srng.randint(0, 4)]}))
+        write_cgame(spos, 'g%04d.jsonl' % gi, rows, winner=w, seed='vH' if gi % 7 == 0 else 'vT', a='dA', b='dB')
+    sout = os.path.join(tmp, 'schunks')
+    sman = value_pack_cards.pack_cards(spos, sout, chunk_rows=400)
+    check(sman['chunks'] >= 6 and sman['rows'] == 420 * 8, 'the synthetic set spans several chunks: %r' % ((sman['chunks'], sman['rows']),))
+    Xa, Ma, Ca = value_pack_cards.load_cards(sout)
+    cat = [(X, M, C) for X, M, C in value_pack_cards.iter_cards(sout)]
+    check(len(cat) == sman['chunks'] and np.array_equal(np.concatenate([c[0] for c in cat]), Xa) and np.array_equal(np.concatenate([c[1] for c in cat]), Ma) and (sps.vstack([c[2] for c in cat]) != Ca).nnz == 0,
+          'iter_cards yields the chunks one by one; together they equal load_cards')
+    sgames = json.load(open(os.path.join(sout, 'games.json')))
+    real_load = value_pack_cards.load_cards
+    def no_load(*a, **k): raise AssertionError('the streaming trainer loaded the WHOLE dataset')
+    value_pack_cards.load_cards = no_load; value_mlp_cards_stream.load_cards = no_load
+    try:
+        ms = value_mlp_cards_stream.fit_cards_stream(sout, sgames, {'vH'}, set(), None, hidden=(8,), max_iter=40, seed=1, batch_size=64, lr=1e-2)
+        ms2 = value_mlp_cards_stream.fit_cards_stream(sout, sgames, {'vH'}, set(), None, hidden=(8,), max_iter=40, seed=1, batch_size=64, lr=1e-2)
+        streamed = True
+    except AssertionError:
+        streamed = False; ms = ms2 = None
+    value_pack_cards.load_cards = real_load; value_mlp_cards_stream.load_cards = real_load
+    check(streamed, 'training never loads the whole dataset (load_cards raising did not matter)')
+    if streamed:
+        hold = np.array([sgames[g]['seed'] == 'vH' for g in Ma[:, 0]])
+        pst = value_mlp_cards.predict_cards(Xa[hold], Ca[hold], ms); yst = Ma[hold, 3]
+        bomb_col = json.load(open(os.path.join(sout, 'vocab.json')))['BOMB'] * len(sman['groups'])
+        ceil_s = value_train.metrics(np.where(Ca[hold][:, bomb_col].toarray().ravel() > 0, 0.8, 0.2), yst)['auc']
+        a_s = value_train.metrics(pst, yst)['auc']
+        check(a_s >= 0.5 + 0.85 * (ceil_s - 0.5), 'the streamed model learns the card signal on held-out games: auc %.3f (rule ceiling %.3f)' % (a_s, ceil_s))
+        check(all(np.array_equal(a, b) for a, b in zip(ms['W'], ms2['W'])), 'streaming is deterministic for a fixed seed')
+        vrows = np.isin(Ma[:, 0], ms['valGames'])
+        pv = np.clip(value_mlp_cards.predict_cards(Xa[vrows], Ca[vrows], ms), 1e-7, 1 - 1e-7); yv = Ma[vrows, 3]
+        check(abs(float(-np.mean(yv * np.log(pv) + (1 - yv) * np.log(1 - pv))) - ms['bestVal']) < 1e-6, "the returned weights ARE the best epoch's (validation log-loss == bestVal)")
+        check(not np.isin(ms['valGames'], [g for g in range(len(sgames)) if sgames[g]['seed'] == 'vH']).any(), 'validation games are drawn from TRAINING games only (never the held-out seeds)')
+        pp, yy, _ = value_mlp_cards_stream.predict_stream(sout, ms, lambda M: np.array([sgames[g]['seed'] == 'vH' for g in M[:, 0]]))
+        check(np.allclose(pp, pst, atol=1e-9) and np.array_equal(yy, yst), 'predict_stream returns the same predictions and labels as predicting those rows in memory')
+
+    # Train on ONE generator only (value_mlp_cards_stream --train-seed-prefix): the 500k run mixes plain-heuristic games (seeds p…) and net-on-both-seats games (seeds v…); training on
+    # just one kind, while still evaluating on the same held-out rows, shows which data helps. The filter must apply to training AND to the validation games drawn from it.
+    pre_games = json.load(open(os.path.join(sout, 'games.json')))
+    for gi, g in enumerate(pre_games): g['seed'] = ('p' if gi % 2 == 0 else 'v') + g['seed'][1:]
+    json.dump(pre_games, open(os.path.join(sout, 'games_prefixed.json'), 'w'))
+    mp = value_mlp_cards_stream.fit_cards_stream(sout, pre_games, {'pH'}, set(), None, hidden=(8,), max_iter=10, seed=1, batch_size=64, lr=1e-2, train_seed_prefix='p')
+    check(all(pre_games[g]['seed'].startswith('p') for g in mp['valGames']), 'with a seed-prefix filter, the validation games are drawn from that generator only')
+    check(mp['trainGames'] == sum(1 for g in pre_games if g['seed'].startswith('p') and g['seed'] != 'pH'), 'only games with that prefix (and not held out) are trained on: %r' % mp['trainGames'])
+    mall = value_mlp_cards_stream.fit_cards_stream(sout, pre_games, {'pH'}, set(), None, hidden=(8,), max_iter=10, seed=1, batch_size=64, lr=1e-2)
+    check(mall['trainGames'] > mp['trainGames'], 'without the filter every non-held-out game is trained on (%d > %d)' % (mall['trainGames'], mp['trainGames']))
 finally:
     shutil.rmtree(tmp)
 print('\n' + ('ALL PASS' if FAILS == 0 else f'{FAILS} FAILED'))

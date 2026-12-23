@@ -5,7 +5,7 @@
 # jobs-file lines: "<deck1> <deck2> <seed>" (decks are <decks-dir>/<name>.txt). Each shard runs W independent harness SLICE processes (jobs mode, --memory-only, --retries=2,
 # --workers=1): each boots the engine once and plays ONE game at a time in its own private APCu segment. Resumable: a shard with <out-root>/shard_NNNN/DONE is skipped; a half-done shard
 # resumes (the harness skips games already written). After every shard it prints the games, persistent failures (failed_final.tsv), retries and the APCu entry
-# count (must stay ~1). Env: VALUE_LOG_RATE (0-1, positions logged for the value model; unset = none), SWUBOT_TRACE_OVERRIDE (default /dev/null: no traces).
+# count (must stay ~1). Env: VARIANT (e.g. valuenet: BOTH seats play that variant profile), VALUE_LOG_RATE (0-1, positions logged for the value model; unset = none), SWUBOT_TRACE_OVERRIDE (default /dev/null: no traces).
 # Exit 1 if any shard ended with a persistent failure: those are real engine/bot bugs (deterministic per seed) — read <out-root>/failed_all.tsv and fix them.
 set -u
 cd /var/www/html/TCGEngine
@@ -25,7 +25,7 @@ for f in "$OUT"/shards/jobs_*; do
   pids=()
   for i in $(seq 0 $((WORKERS - 1))); do
     php -d apc.enable_cli=1 -d xdebug.mode=off -d memory_limit=1G -d opcache.file_cache=/tmp/swusim-opcache DevTools/SWUSimBotSelfPlayTest.php \
-      --jobs-file="$f" --jobs-dir="$DIR" --out="$S" --workers=1 --slice=$i/$WORKERS --no-results-file --memory-only --retries=2 --game-timeout=90 ${VALUE_LOG_CARDS:+--value-log-cards} \
+      --jobs-file="$f" --jobs-dir="$DIR" --out="$S" --workers=1 --slice=$i/$WORKERS --no-results-file --memory-only --retries=2 --game-timeout=90 ${VALUE_LOG_CARDS:+--value-log-cards} ${VARIANT:+--variant=$VARIANT} \
       ${VALUE_LOG_RATE:+--value-log-rate=$VALUE_LOG_RATE} > "$S/run_$i.log" 2>&1 &
     pids+=($!)
   done

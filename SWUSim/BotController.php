@@ -45,8 +45,11 @@ function SWUBotVolatileDecisionVariables() {
     return ['SWU_ACTION_ID'];
 }
 
+// UniqueIDCounter (2026-12-22): a play allocates a fresh id BEFORE the engine can refuse it ("Not enough ready resources"), so a rejected play moved the counter by one on every
+// attempt; unmasked, the hash moved each step and the bot re-chose the rejected play 2,980 times (500k-game run; DevTools/tdd-regression/test_swusim_noop_hash_uniqueid.php).
+// It is an allocation counter, not game state: anything that really changes the game also changes a zone or a variable the hash still reads.
 function SWUBotExcludedHashBlocks() {
-    return ['FlashMessage', 'Versions', 'MatchReplayCommands', 'MatchReplayInitialState', 'GameLog'];
+    return ['FlashMessage', 'Versions', 'MatchReplayCommands', 'MatchReplayInitialState', 'GameLog', 'UniqueIDCounter'];
 }
 
 function SWUBotComparableGamestateHash($gameName) {

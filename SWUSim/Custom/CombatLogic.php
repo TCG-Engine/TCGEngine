@@ -2926,6 +2926,26 @@ function _SWUInTriggerResumeMode(): bool {
     return false;
 }
 
+// True when a queued SWU_TRIGGER_RESUME can FINALISE the action (a bare resume, or a COMBAT / MAULCOMBAT
+// continuation). The combat terminal leaves the After Action to such a resume. The OBSERVER / REGROUP /
+// UNIQINLINE / UNIQREGROUP resumes never finalise — they resolve their own trigger batch and return — so one of
+// them sitting in a queue must NOT make combat stand down. 500k self-play run 2026-12-22: a Plot-launched attack
+// met Jabba's SEC_002 observer; its OBSERVER resume was still queued when damage resolved, combat skipped the close,
+// the observer resume never closed it, and the Plot window's hold layer + a JTL_009 trigger stayed orphaned
+// ("Cannot pass while effects are pending" for the rest of the game).
+function _SWUCombatCloseIsOwedByAResume(): bool {
+    for ($p = 1; $p <= SeatCountForGame(); $p++) {
+        foreach (GetDecisionQueue($p) as $entry) {
+            $param = (string)($entry->Param ?? '');
+            if (!str_starts_with($param, 'SWU_TRIGGER_RESUME')) continue;
+            $cont = explode('|', $param)[2] ?? '';
+            if (in_array($cont, ['OBSERVER', 'REGROUP', 'UNIQINLINE', 'UNIQREGROUP'], true)) continue;
+            return true;
+        }
+    }
+    return false;
+}
+
 // Narrower sibling of the above: is an ATTACK still in flight? True while a COMBAT (or MAULCOMBAT)
 // continuation is queued on any seat — that resume is what still owes SWUCombatDamage, so the attack's
 // damage step has not happened yet. Used to keep the per-attack identity window (SWU_CURRENT_ATTACKER_UID)
@@ -2958,7 +2978,7 @@ function _SWUCombatContinuationPending(): bool {
 // flag set at the bonus attack's launch (BeginSWUAttack, when the attacker bears a SUPPORT_GRANT marker),
 // which survives the boundary in the serialized gamestate. Consume it here so it can't leak to a later attack.
 function _SWUCombatFinishAction($player): void {
-    $skip = _SWUInTriggerResumeMode();
+    $skip = _SWUCombatCloseIsOwedByAResume();
     $supportSkip = GetSWUVar('SWU_COMBAT_SKIP_AFTERACTION', '') === '1';
     if ($supportSkip) $skip = true;
     SetSWUVar('SWU_COMBAT_SKIP_AFTERACTION', '');   // consume regardless of which combat terminal is reached

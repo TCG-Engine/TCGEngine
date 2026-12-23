@@ -10,6 +10,21 @@ import numpy as np
 import scipy.sparse as sp
 
 
+def _game_files(indirs):
+    """(directory, file name) for every .jsonl in one directory or a LIST of directories, in a stable order. The same file name in two directories stops the run: a game
+    counted twice would silently skew the data."""
+    indirs = [indirs] if isinstance(indirs, str) else list(indirs)
+    seen = {}; out = []
+    for d in indirs:
+        for fn in sorted(os.listdir(d)):
+            if not fn.endswith('.jsonl'):
+                continue
+            if fn in seen:
+                sys.exit(f'[pack] {fn} is in both {seen[fn]} and {d} — a duplicated game')
+            seen[fn] = d; out.append((d, fn))
+    return out
+
+
 def pack_cards(indir, outdir, chunk_rows=500000):
     os.makedirs(outdir, exist_ok=True)
     names = ver = groups = None
@@ -28,10 +43,8 @@ def pack_cards(indir, outdir, chunk_rows=500000):
         np.savez(os.path.join(outdir, f'chunk_{chunk:04d}_C.npz'), indptr=np.asarray(indptr, np.int64), indices=np.asarray(indices, np.int32), data=np.asarray(data, np.float32))
         chunk += 1; X, M, indptr, indices, data = [], [], [0], [], []
 
-    for fn in sorted(os.listdir(indir)):
-        if not fn.endswith('.jsonl'):
-            continue
-        lines = open(os.path.join(indir, fn)).read().splitlines()
+    for d, fn in _game_files(indir):
+        lines = open(os.path.join(d, fn)).read().splitlines()
         if not lines:
             dropped['noResult'] += 1; continue
         head, last = json.loads(lines[0]), json.loads(lines[-1])
@@ -74,6 +87,16 @@ def pack_cards(indir, outdir, chunk_rows=500000):
     return man
 
 
+def iter_cards(outdir):
+    """Yield (dense features, meta, sparse card bag) ONE CHUNK at a time, in file order — for training sets too big to hold at once (value_mlp_cards_stream.py)."""
+    man = json.load(open(os.path.join(outdir, 'manifest.json')))
+    width = man['cards'] * len(man['groups'])
+    for i in range(man['chunks']):
+        z = np.load(os.path.join(outdir, f'chunk_{i:04d}_C.npz'))
+        yield (np.load(os.path.join(outdir, f'chunk_{i:04d}_X.npy')), np.load(os.path.join(outdir, f'chunk_{i:04d}_M.npy')),
+               sp.csr_matrix((z['data'], z['indices'], z['indptr']), shape=(len(z['indptr']) - 1, width)))
+
+
 def load_cards(outdir):
     """(dense features float32 [rows,F], meta int32 [rows,4], sparse card bag CSR [rows, cards*groups]) over all chunks, in file order."""
     man = json.load(open(os.path.join(outdir, 'manifest.json')))
@@ -88,6 +111,7 @@ def load_cards(outdir):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--in', dest='indir', required=True); ap.add_argument('--out', required=True); ap.add_argument('--chunk-rows', type=int, default=500000)
+    ap.add_argument('--in', dest='indir', required=True, action='append', help='a pos directory; repeat for several')
+    ap.add_argument('--out', required=True); ap.add_argument('--chunk-rows', type=int, default=500000)
     a = ap.parse_args()
     print(json.dumps({k: v for k, v in pack_cards(a.indir, a.out, a.chunk_rows).items() if k != 'names'}))
