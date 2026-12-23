@@ -353,7 +353,7 @@
             const supplies = kit ? ' Expedition supplies include ' +
                 formatCardList([...kit.gear, ...kit.cards]) + `. Rations restore up to ${region.act.trailRecovery} life after the first victory.` : '';
             button(region.name, () => beginRun(hero, background, id), parent,
-                'Follow the missing hunting party and take on optional hunts.' + supplies).classList.add('fab-savage');
+                'Follow the missing hunting party and take on optional hunts.').classList.add('fab-savage');
         }
         paragraph('Choosing a region starts your run. Progress saves in this browser.', 'fab-step-note');
         heading.focus();
