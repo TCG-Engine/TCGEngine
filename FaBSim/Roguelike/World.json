@@ -200,7 +200,7 @@
       "health": 18,
       "intellect": 2,
       "class": "Illusionist",
-      "rules": "At the start of your turn, reveal the top three cards of your deck. Put one into your hand, pitch another, and put the remaining card on the bottom.",
+      "rules": "At the start of your turn, reveal the top 3 cards of your deck. Put one into your hand, pitch another and put the last on the bottom of your deck.",
       "dialogue": {
         "intro": "The Boneseer rolls three bones on a flat stone. A second shadow rises out of yours.",
         "tip": "At the start of each of her turns, the Boneseer reveals three cards. She keeps one, pitches one and puts the last on the bottom of her deck. Defend with a non-Illusionist attack action with 6 or more power to break Phantasm.",
@@ -221,7 +221,7 @@
       "health": 21,
       "intellect": 5,
       "class": "Wizard",
-      "rules": "Start with Sink Below in arsenal. Your first attack on your first turn has go again. Lose 1 intellect each turn before drawing up, to a minimum of 3.",
+      "rules": "Start with Sink Below in arsenal. On your first turn, swap cards in hand for Destructive Deliberation and Zap if needed. Your first attack that turn gets go again. Lose 1 intellect on each of your first 2 turns.",
       "dialogue": {
         "intro": "“Duck,” says Suraj. A spark jumps from his fingertips.",
         "tip": "Suraj starts with five cards and Sink Below in arsenal. On turn one he can swap cards for Destructive Deliberation and Zap. His first attack that turn gets go again. He draws up to four at the end of that turn, then three on later turns.",
@@ -243,7 +243,7 @@
       "health": 12,
       "intellect": 3,
       "class": "Brute",
-      "rules": "At the start of your turn, create a Gore Belching in hand. The first attack you control that hits each turn gets go again.",
+      "rules": "At the start of your turn, create a red Gore Belching in your hand. Your first attack to hit each turn gets go again.",
       "dialogue": {
         "intro": "The reeds part. Belcher’s cheeks swell until you can see the veins.",
         "victory": "Belcher coughs up a mouthful of mud and staggers back into the reeds."
@@ -263,7 +263,7 @@
       "intellect": 4,
       "class": "Guardian",
       "traits": ["Reviled"],
-      "rules": "When your first attack each turn is fully defended, the crowd boos you. Whenever the crowd boos you, create a Vigor token.",
+      "rules": "If your first attack each turn is fully defended, the crowd boos you. Whenever the crowd boos you, create a Vigor token.",
       "dialogue": {
         "intro": "The Guardian climbs onto the rail and cups a hand to one ear. The crowd knows its cue.",
         "tip": "Fully block the Guardian’s first attack each turn and the crowd boos. Each boo gives the Guardian a Vigor token.",
@@ -285,7 +285,7 @@
       "health": 25,
       "intellect": 4,
       "class": "Brute",
-      "rules": "Your first attack gets +3 on odd turns of yours, or every turn at 12 life or less. An opposing attack hit on the preceding turn cancels this bonus.",
+      "rules": "Charge — On your first turn and every other turn after that, your first attack gets +3 power. At 12 life or less, charge every turn. If an opposing attack hit you last turn, cancel this turn’s charge.",
       "dialogue": {
         "intro": "One of the hunters tries to climb down. The Alpha drops its head and the hunter scrambles back up.",
         "tip": "The Alpha’s first attack gets +3 power on its first turn and every other turn after that. At 12 life or less, it charges every turn. Hit it on your turn to cancel the next turn’s bonus, even if that hit brings it to 12 life or less.",
@@ -306,7 +306,7 @@
       "health": 12,
       "intellect": 3,
       "class": "Generic",
-      "rules": "Above 6 life, your first attack each turn gets +1 power. If your first attack deals at least 2 damage to the opposing hero, it gets go again and you create a blue Wounding Blow in hand. You flee if you start a turn with no hand, deck, arsenal or pitch.",
+      "rules": "Above 6 life, your first attack each turn gets +1 power. If your first attack deals 2 or more damage to a hero, it gets go again and you create a blue Wounding Blow in hand. If you start your turn with no cards in hand, deck, arsenal or pitch, you flee and lose.",
       "dialogue": {
         "intro": "One scarbit backs away, teeth bared. Behind you, its partner snaps a twig.",
         "tip": "Above 6 life, the pair’s first attack each turn gets +1 power. Keep that attack to 1 damage or less to deny go again and a free blue Wounding Blow. The pair flees if it starts a turn with no cards in hand, deck, arsenal or pitch.",
@@ -317,6 +317,7 @@
     },
     "rogue042": {
       "name": "The Hide Tanner",
+      "rules": "When you randomly discard a card with 6 or more power, destroy your Hide Tanner gloves to create 2 Might tokens.",
       "health": 13,
       "intellect": 3,
       "class": "Brute",
@@ -333,7 +334,7 @@
       "health": 16,
       "intellect": 3,
       "class": "Ranger",
-      "rules": "Start with a face-up Boulder Trap in arsenal. If it is still there at the start of your second turn, put it into your graveyard.",
+      "rules": "Start with a yellow Boulder Trap face up in arsenal. If it’s still there at the start of your second turn, put it into your graveyard.",
       "dialogue": {
         "intro": "Togark draws his bow. “This bank’s about to give. Turn back.”",
         "tip": "Togark starts with Boulder Trap face up in arsenal. Attack at base power to protect your equipment, or wait for the trap to expire at the start of his second turn.",
@@ -347,7 +348,7 @@
       "health": 16,
       "intellect": 3,
       "class": "Guardian",
-      "rules": "Start with 1 Rubble. Rockslide — Once per Turn Action — Pay 1 resource: Put a Rubble counter on me. At 3 Rubble, remove all Rubble and deal 2 damage to the opposing hero. Go again.",
+      "rules": "Start with 1 Rubble counter. Rockslide — Once per Turn Action — Pay 1 resource: Add 1 Rubble counter. At 3, remove all Rubble and deal 2 damage to the opposing hero. Go again.",
       "dialogue": {
         "intro": "The hunters’ rope disappears under a slab of stone. A hammer strikes the rock overhead. Pebbles bounce off your boots.",
         "victory": "You dig out the end of the rope. Someone cut it. Bootprints lead down toward the camp."
@@ -357,6 +358,7 @@
     },
     "rogue045": {
       "name": "The Boneyard Keeper",
+      "rules": "When Stonewall Impasse defends, clash with the attacking hero. If you win, the shield gets +1 defense this turn. Clash of Might and Clash of Vigor award the winner the matching token.",
       "health": 18,
       "intellect": 3,
       "class": "Guardian",
@@ -370,7 +372,7 @@
     },
     "rogue046": {
       "name": "The Claw Collector",
-      "rules": "Mandible Claw gets +1 power if you have already attacked this turn.",
+      "rules": "When you attack with Mandible Claw, it gets +1 power if you’ve already attacked this turn.",
       "health": 22,
       "intellect": 4,
       "class": "Brute",
@@ -387,7 +389,7 @@
       "health": 24,
       "intellect": 4,
       "class": "Guardian",
-      "rules": "Wager once each turn. The winner of the wager creates the token.",
+      "rules": "Wager on your first attack each turn. If it has no wager, wager a Vigor token. If the attack hits, you create the wagered token. Otherwise, the defending hero creates it.",
       "dialogue": {
         "intro": "“Care to bet on the first swing?” The High Roller pushes a purse into the circle of firelight.",
         "tip": "The High Roller wagers on the first attack each turn. If it hits, the High Roller wins the token. Stop all the damage to win it yourself.",
@@ -398,6 +400,7 @@
     },
     "rogue048": {
       "name": "The Bonebreaker Veteran",
+      "rules": "Start with Cast Bones in hand. Cast Bones reveals your top 6 cards. Create a Might token for each with 6+ power. Return the cards on top in random order. If you have 6+ Might tokens, create an Agility token.",
       "health": 21,
       "intellect": 4,
       "class": "Brute",
@@ -424,7 +427,7 @@
     },
     "rogue033": {
       "name": "Hecklers at Dawn",
-      "rules": "Start with Head Jab face up in arsenal. Your opening attack and your first follow-up attack get +1 and inflict Bloodrot Pox on a hero hit. Starting on your sixth turn, deal 1 damage to the opposing hero at the start of each of your turns.",
+      "rules": "Start with Head Jab face up in arsenal. Your first attack of the game gets +1 power and inflicts Bloodrot Pox on hero hit. The first time you attack twice in a turn, the second attack gets both effects. Dusk — Starting on your sixth turn, deal 1 damage to your foe as each of your turns begins.",
       "health": 17,
       "intellect": 4,
       "class": "Assassin",
@@ -447,7 +450,7 @@
       "health": 18,
       "intellect": 3,
       "class": "Generic",
-      "rules": "While together, the flock’s first attack each turn gets +1. Once the flock has attacked, an opponent can scatter it by dealing 4 damage at once or landing three hits in one turn. The scattered flock loses the bonus and go again. Starting on the flock’s sixth turn, it deals 1 damage at the start of each of its turns.",
+      "rules": "Your first attack each turn gets +1 power. After you attack, taking 4+ damage at once or 3 hits in a turn scatters the flock. You lose this bonus and go again. Dusk — Starting on your sixth turn, deal 1 damage to your foe as each of your turns begins.",
       "dialogue": {
         "intro": "A strix pulls a strip of meat from the carcass. At the sound of your footsteps, every head in the flock turns.",
         "tip": "After the flock attacks, scatter it with a single blow for 4 or more damage or with three hits in one turn. It loses the power bonus and go again.",
@@ -463,6 +466,7 @@
     },
     "rogue035": {
       "name": "Rek’vas Venomscale",
+      "rules": "On your second turn and every other turn after that, your first attack inflicts Bloodrot Pox if it hits a hero.",
       "health": 19,
       "intellect": 4,
       "class": "Generic",
