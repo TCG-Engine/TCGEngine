@@ -2166,6 +2166,15 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
         --swu-band-right-w:   calc(var(--swu-band-btn-w) + var(--swu-band-pad) + 16px);   /* ONE column of buttons (owner 2026-12-19); the Plan/Blast game widens it, below */
         --swu-opp-right-w:    var(--swu-band-right-w);
         --swu-hand-w:         calc(100vw - var(--swu-sidebar-w) - var(--swu-band-left-w) - var(--swu-band-right-w));
+        /* Owner 2026-12-23 ("scoot the hand to the left"): MY hand's left edge. --swu-band-left-w reserves the cluster's top lines at their worst case (22 Credits + 15 resources: they reach x=403-416),
+           but the fanned hand's leftmost cards sit LOW (tucked + arc drop), under those lines, beside the PILES row (which ends ~120px before the old edge). So the hand may start just right of the piles:
+           --swu-hand-left-min = pad + 3 piles + 2 gaps + 14px (306px at 1920x1080, 270-301px smaller). A TALLER fan reaches up into the lines' y-band, so past a fan card height of ~215px the edge slides back
+           toward --swu-band-left-w: + 1.5px per extra px of card height, capped at --swu-band-left-w (measured with the worst-case fixture: first collision-free left edge was 306 @ card 217px, 336 @ 236,
+           376 @ 273, 416 @ 309; this line is at or right of every one of them). --swu-fan-card-h is defined on html.swu-hand-fan (same element); 0px fallback = the min. Everything else
+           (opponent hand, band width) keeps --swu-band-left-w. */
+        --swu-hand-left-min:  calc(var(--swu-pile-w) * 3 + var(--swu-band-pile-gap) * 2 + var(--swu-band-pad) + 14px);
+        --swu-hand-left:      clamp(var(--swu-hand-left-min), calc(var(--swu-hand-left-min) + 1.5 * (var(--swu-fan-card-h, 0px) - 215px)), var(--swu-band-left-w));
+        --swu-hand-w-my:      calc(100vw - var(--swu-sidebar-w) - var(--swu-hand-left) - var(--swu-band-right-w));
         /* What BOTTOM-anchored things clear (arena, resource panel, tray) now includes line 1. */
         /* Owner 2026-12-18: the merged name / resources line sits DIRECTLY above the piles (--swu-band-line-gap), beside the hand, not above the hand's whole body — so the band
            reserves max(hand body, piles + gap + line) instead of body + line: the line's 30px is returned to the board on both halves (the hand is the taller of the two at every size). */
@@ -2183,7 +2192,7 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
     .swu-center-col-top { top: calc(var(--swu-hand-band-h) + var(--swu-hud-top)); }
 
     /* ── Hands ── */
-    html #myHandSlot    { right: calc(var(--swu-sidebar-w) + var(--swu-band-right-w)); width: var(--swu-hand-w); }
+    html #myHandSlot    { right: calc(var(--swu-sidebar-w) + var(--swu-band-right-w)); width: var(--swu-hand-w-my); }
     html #theirHandSlot { top: calc(var(--swu-hand-bottom-gap) + var(--swu-hud-top)); right: calc(var(--swu-sidebar-w) + var(--swu-opp-right-w));
                           width: calc(100vw - var(--swu-sidebar-w) - var(--swu-band-left-w) - var(--swu-opp-right-w)); }
 
@@ -2974,6 +2983,117 @@ if (SWUSimIsMobileRequest() || (function_exists('SWUTableLayoutKind') && SWUTabl
     }
     function init() { make('myHandSlot', 'myHandWrapper', 'My'); make('theirHandSlot', 'theirHandWrapper', 'Their'); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+
+<!-- ════════ MY HAND: FULL CARDS, FANNED (gameboard redesign Stage 1, owner 2026-12-23: "change the hand cards to be the full cards rather than the square images ... move them down and fan them similar to MTG Arena") ════════
+     2P DESKTOP ONLY (this file). The table and the phone layouts never load this block, so their hands are untouched until their own stages.
+       1. FULL CARDS: window.SWU_HAND_FULLCARDS = true (set below, BEFORE the first render) makes the generated hand render ask for the full-card art (WebpImages, 450x628 portrait)
+          instead of the square concat crops (zzGameCodeGenerator.php, the SWUSim Hand zone; NextTurnRender.php is GENERATED: prod needs a regenerate after this ships). A card whose full art 404s
+          falls back to its crop (the error listener below).
+       2. FAN: the engine rewrites #myHand with innerHTML on every redraw, so a MutationObserver (a microtask, i.e. BEFORE the next paint: no flash) re-applies the per-card pose:
+          --fr (rotation) and --fy (arc drop) as custom properties, and the negative margin that makes the cards overlap. The cards are tucked --swu-fan-tuck of their height below the window edge (the
+          slot is bottom-anchored at 0 and clips there); a hovered card lifts clear of the edge, straightens, scales and pushes its neighbours apart.
+       3. SCROLL ARROWS are now only the fallback: the fan tightens its overlap until each card shows --swu-fan-min-visible of its width; past that the row overflows and the arrows (above) appear.
+     ⚠ ALL the tuning knobs are the custom properties in the first rule below. -->
+<style id="swuHandFanCss">
+/* ── TUNING KNOBS (owner: tweak these in the browser) ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+html.swu-hand-fan {
+    --swu-fan-size:        1.40;   /* card HEIGHT = --swu-hand-h x this. 1.40 -> a 118px band at 1366x768 gets a 165px card (118px wide). */
+    --swu-fan-tuck:        0.35;   /* fraction of the card's height that sits BELOW the window edge at rest. */
+    --swu-fan-min-visible: 0.28;   /* each card shows at least this fraction of its width; past it the fan scrolls (the arrows appear). */
+    --swu-fan-rot-max:     8;      /* degrees at the outermost card (a plain number: the script reads it). */
+    --swu-fan-rot-step:    2.6;    /* max degrees between neighbours (few cards fan less than a full hand). */
+    --swu-fan-gap:         6px;    /* extra space between cards when the hand is small enough NOT to overlap. */
+    --swu-fan-max-h:       320px;  /* cap on the card height, so a 4K window does not get a 490px hand. */
+    --swu-fan-hover-scale: 1.12;   /* the hovered card's size. */
+    --swu-fan-spread:      14px;   /* how far the hovered card pushes its immediate neighbours aside (the next ones get half). */
+    --swu-fan-edge-gap:    12px;   /* the hovered card's bottom edge clears the window edge by this much. */
+    --swu-fan-dur-in:      300ms;  /* hover pop-up duration (smoothness knob) */
+    --swu-fan-dur-out:     260ms;  /* settle-back duration */
+    --swu-fan-ease-in:     300ms cubic-bezier(0.3, 0.6, 0.25, 1);   /* gentle start (first frame ~10px, not 18), long soft landing */
+    --swu-fan-ease-out:    260ms cubic-bezier(0.3, 0.5, 0.3, 1);
+    /* derived — leave alone */
+    --swu-fan-card-h:   min(calc(var(--swu-hand-h) * var(--swu-fan-size)), var(--swu-fan-max-h));
+    --swu-fan-card-w:   calc(var(--swu-fan-card-h) * 0.7166);                                   /* 450 x 628 art */
+    --swu-fan-vis:      calc(var(--swu-fan-card-h) * (1 - var(--swu-fan-tuck)));                /* the part of a card that is on screen at rest */
+    --swu-fan-lift:     calc(var(--swu-fan-card-h) * var(--swu-fan-tuck) + var(--swu-fan-edge-gap) + 5px);   /* hover: translateY up by this (+5px: the engine's 1px image border + 1px margin per edge, measured) */
+    --swu-fan-head:     calc(var(--swu-fan-card-h) * (var(--swu-fan-tuck) + var(--swu-fan-hover-scale) - 1) + var(--swu-fan-edge-gap) + 8px);   /* headroom the lifted card rises into */
+    --swu-fan-overhang: calc(var(--swu-fan-card-h) * 0.09);                                     /* room for the outer cards' tilt, so a fan that fits never scrolls */
+}
+/* The slot: bottom-anchored AT the window edge (the tucked part is clipped there), as tall as the visible hand plus the headroom. Transparent and click-through: only the CARDS take the pointer. */
+/* z-index 39: ABOVE the band cluster (37-38) so a hovered card covers the resources text instead of sliding behind it (owner 2026-12-23). The slot is click-through, only the cards take the pointer. */
+html.swu-hand-fan #myHandSlot { z-index: 39; bottom: 0; height: calc(var(--swu-fan-vis) + var(--swu-fan-head)); border-radius: 0; pointer-events: none; }
+html.swu-hand-fan #myHandWrapper { box-sizing: border-box; padding: var(--swu-fan-head) var(--swu-fan-overhang) 0; scrollbar-width: none; pointer-events: none; }
+html.swu-hand-fan #myHandWrapper::-webkit-scrollbar { display: none; }
+html.swu-hand-fan #myHand { gap: 0 !important; align-items: flex-start !important; height: var(--swu-fan-vis); min-height: var(--swu-fan-vis); }
+html.swu-hand-fan #myHand > span[id] { pointer-events: auto; transform-origin: 50% 60%; z-index: 1;
+    transform: translateY(var(--fy, 0px)) rotate(var(--fr, 0deg));
+    /* Smoother pop (owner 2026-12-23): ONE easing for everything that moves (transform, the neighbours' translate, the transform-origin that flips from the arc pivot to the bottom edge on hover, the shadow),
+       and the z-index drop is HELD until the card has settled back (the 0s/delay step), so a card that is leaving never snaps under its neighbours mid-flight. */
+    transition: transform var(--swu-fan-ease-out), translate var(--swu-fan-ease-out), transform-origin var(--swu-fan-ease-out), filter var(--swu-fan-ease-out), z-index 0s linear var(--swu-fan-dur-out);
+    will-change: transform;
+    filter: drop-shadow(-5px 2px 6px rgba(0, 0, 0, 0.5)); }
+/* the card art: the full card, at the fan's size (inline px from the engine are beaten with !important). A crop fallback (a missing full-art file) keeps the same box. */
+html.swu-hand-fan #myHand img { height: var(--swu-fan-card-h) !important; width: var(--swu-fan-card-w) !important; border-radius: 9px; object-fit: cover; }
+/* hover / marked: lift clear of the edge, straighten, grow, come to the front */
+html.swu-hand-fan #myHandWrapper .selectable-card:hover,
+html.swu-hand-fan #myHandWrapper .selectable-card.selected-inline {
+    transform: translateY(calc(-1 * var(--swu-fan-lift))) rotate(0deg) scale(var(--swu-fan-hover-scale)); transform-origin: 50% 100%; z-index: 30;
+    transition: transform var(--swu-fan-ease-in), translate var(--swu-fan-ease-in), transform-origin var(--swu-fan-ease-in), filter var(--swu-fan-ease-in), z-index 0s; }
+html.swu-hand-fan #myHandWrapper .selectable-card:hover { filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.65)); }
+/* the neighbours part: ±1 by the full spread, ±2 by half. `translate` composes with `transform`, so the arc pose is kept. */
+html.swu-hand-fan #myHand > span:hover + span                        { translate: var(--swu-fan-spread) 0; }
+html.swu-hand-fan #myHand > span:hover + span + span                 { translate: calc(var(--swu-fan-spread) / 2) 0; }
+html.swu-hand-fan #myHand > span:has(+ span:hover)                   { translate: calc(-1 * var(--swu-fan-spread)) 0; }
+html.swu-hand-fan #myHand > span:has(+ span + span:hover)            { translate: calc(-0.5 * var(--swu-fan-spread)) 0; }
+@media (prefers-reduced-motion: reduce) { html.swu-hand-fan #myHand > span[id] { transition: none; } }
+</style>
+<script>
+(function () {
+    // 1. before the first render: ask the generated hand render for the full-card art (the flag is read by NextTurnRender.php's `_hf_my` / `_hf_their`).
+    window.SWU_HAND_FULLCARDS = true;
+    document.documentElement.classList.add('swu-hand-fan');
+    // A missing full-art file: fall back to the crop of the same card (error does not bubble, so capture it at the document).
+    document.addEventListener('error', function (e) {
+        var t = e.target; if (!t || t.tagName !== 'IMG' || !t.closest || !t.closest('#myHand')) return;
+        if (t.dataset.fanFallback || t.src.indexOf('/WebpImages/') < 0) return;
+        t.dataset.fanFallback = '1'; t.src = t.src.replace('/WebpImages/', '/concat/');
+    }, true);
+    // 2. the fan. Pure function of (n, the slot's width, the card's width) so it can run any number of times.
+    function num(name, dflt) { var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)); return isFinite(v) ? v : dflt; }
+    var busy = false;
+    function fan() {
+        if (busy) return; busy = true;
+        try {
+            var wrap = document.getElementById('myHandWrapper'), hand = document.getElementById('myHand'); if (!wrap || !hand) return;
+            var cards = Array.prototype.filter.call(hand.children, function (c) { return c.id && c.tagName === 'SPAN'; }); var n = cards.length; if (!n) return;
+            var cw = cards[0].offsetWidth; if (!(cw > 0)) return;
+            var cs = getComputedStyle(wrap), W = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            var minVis = num('--swu-fan-min-visible', 0.28), rotMax = num('--swu-fan-rot-max', 8), rotStep = num('--swu-fan-rot-step', 2.6), gap = num('--swu-fan-gap', 6);
+            var slotW = cw + 2;                                          // the span's width + its 1px margins: the pitch of a card with NO overlap and NO gap
+            var step = n > 1 ? Math.min(slotW + gap, (W - 4 - slotW) / (n - 1)) : 0;      // 4px of slack: a fan that fits must never make the wrapper scroll (the arrows would flash on)
+            var minStep = Math.max(2, cw * minVis), over = false;
+            if (n > 1 && step < minStep) { step = minStep; over = true; }
+            var c = (n - 1) / 2, dTh = n > 1 ? Math.min(rotStep, rotMax / c) : 0;
+            var R = dTh > 0 ? step / (dTh * Math.PI / 180) : 0;          // the circle the fan lies on: neighbours `step` apart, `dTh` degrees apart
+            for (var i = 0; i < n; i++) {
+                var th = (i - c) * dTh, y = R > 0 ? R * (1 - Math.cos(th * Math.PI / 180)) : 0;
+                var sp = cards[i];
+                sp.style.setProperty('--fr', th.toFixed(2) + 'deg'); sp.style.setProperty('--fy', y.toFixed(1) + 'px');
+                sp.style.marginLeft = (i === 0 ? 1 : (step - slotW + 1)) + 'px';      // 1px margin each side is the engine's; overlap = a negative left margin
+            }
+            hand.dataset.fan = over ? 'scroll' : 'fit';
+        } finally { busy = false; }
+    }
+    function watch() {
+        var slot = document.getElementById('myHandSlot'); if (!slot) return;
+        new MutationObserver(fan).observe(slot, { childList: true, subtree: true });   // the engine redraws the slot with innerHTML: this callback runs before the next paint
+        if (window.ResizeObserver) new ResizeObserver(fan).observe(slot);
+        window.addEventListener('resize', fan); fan();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+    setInterval(fan, 700);                                               // a cheap resync (card-size changes publish CSS variables without touching the hand)
 })();
 </script>
 
