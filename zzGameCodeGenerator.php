@@ -3250,7 +3250,17 @@ function GeneratedZoneElement($zone, $prefix, $index, &$setData) {
       // uses concat. Only the Leader zone branches; every other zone keeps the static GenImageRoot.
       // Both folder options route through GenImageRoot so asset-reflection (main) still applies.
       $isSwuLeader = ($rootName === "SWUSim" && $zone->Name === "Leader");
-      if ($isSwuLeader) {
+      // SWUSim Hand (gameboard redesign, owner 2026-12-23: "change the hand cards to be the full cards rather than the square images"): the hand zone asks for the FULL-CARD
+      // art (WebpImages, 450x628 portrait) instead of the square concat crops WHEN THE PAGE'S LAYOUT SAYS SO. The layout opts in by setting window.SWU_HAND_FULLCARDS = true
+      // before the first render (SWUSim/Custom/GameLayout.php, the 2P desktop board); the table and the phone layouts never set it, so their hands stay byte-identical (concat)
+      // until their own stages land. Resolved at RUNTIME per render, like the Twin Suns leader folder above; both roots go through GenImageRoot so asset reflection still applies.
+      $isSwuHand = ($rootName === "SWUSim" && $zone->Name === "Hand");
+      if ($isSwuHand) {
+        $concatRoot = GenImageRoot();                                   // null zone -> <assetRoot>/concat
+        $webpRoot   = preg_replace('#/concat$#', '/WebpImages', $concatRoot);
+        $rv .= "echo(\"var _hf_" . $prefix . " = (window.SWU_HAND_FULLCARDS ? '" . $webpRoot . "' : '" . $concatRoot . "');\");\r\n";
+        $folderExpr = "' + _hf_" . $prefix . " + '";
+      } else if ($isSwuLeader) {
         $concatRoot = GenImageRoot();        // null zone → <assetRoot>/concat
         $webpRoot   = GenImageRoot($zone);   // Leader zone → <assetRoot>/WebpImages
         $rv .= "echo(\"var _lf_" . $prefix . " = (function(){ var _d = responseArr[" . $index . "]; var _n = (_d && String(_d).trim().length) ? String(_d).trim().split('<|>').length : 0; return _n >= 2 ? '" . $concatRoot . "' : '" . $webpRoot . "'; })();\");\r\n";
