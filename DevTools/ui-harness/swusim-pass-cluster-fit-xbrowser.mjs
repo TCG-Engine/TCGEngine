@@ -103,9 +103,9 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
       }
       if (counters) check(tops.length <= 2 || m.btns.every(x => Math.abs(x.y - m.btns[0].y) <= 1), name, `at most two rows: ${JSON.stringify(m.btns.map(x => [x.text, x.y]))}`);
       if (!counters && m.btns.length === 2) {
-        // 1v1 control: Take/Keep stays stacked over Pass, sharing its width.
+        // 1v1 control: Take/Keep and Pass sit side by side on ONE row, never overlapping, each a usable tap target.
         const [a, c] = m.btns;
-        check(a.b <= c.y + 1 && Math.abs(a.x - c.x) <= 1 && Math.abs(a.w - c.w) <= 1, name, `two-player Take/Keep stays stacked over Pass: ${JSON.stringify(m.btns)}`);
+        check(Math.abs(a.y - c.y) <= 1 && a.r <= c.x + 1 && a.h >= 36 && c.h >= 36, name, `two-player Take/Keep and Pass share one row, side by side, tappable: ${JSON.stringify(m.btns)}`);
       }
       check(errs.length === 0, name, `no page errors: ${errs.slice(0, 2).join(' | ')}`);
       if (SHOTS) await p.screenshot({ path: `${SHOTS}/pass-${label}-${tag}-${engine}.png` });

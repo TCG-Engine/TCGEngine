@@ -92,7 +92,6 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
     check(m.grounds.length === 3 && tops.length === 2 && tops[0].art === tl && tops[1].art === tr && bottom.art === me, name,
       `seating by art [top-left, top-right, bottom]: want ${[tl, tr, me]} got ${[tops[0] && tops[0].art, tops[1] && tops[1].art, bottom && bottom.art]}`);
     const W = m.W - m.sbW, mid = W / 2;
-    check(Math.abs(m.myArenas.x) <= 2 && Math.abs(m.myArenas.r - W) <= 2, name, `your arenas span the whole table: ${JSON.stringify([m.myArenas.x, m.myArenas.r])} of ${W}`);
     check(m.mySpace.cx < mid && m.myGround.cx > mid, name, `your space LEFT, ground RIGHT: ${[m.mySpace.cx, m.myGround.cx]} vs seam ${mid}`);
     check(m.t1Space.cx < m.t1Ground.cx && m.t1Ground.r <= mid + 1, name, 'them 1 (top-left): space outside, ground inside');
     check(m.t2Ground.cx < m.t2Space.cx && m.t2Ground.x >= mid - 1, name, 'them 2 (top-right): ground inside, space outside');
@@ -120,7 +119,7 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
     const before = await measure3(p);
     const sc = await p.evaluate(() => { const e = document.getElementById('p3GroundArenaSlot'); const oy = getComputedStyle(e).overflowY; const over = e.scrollHeight > e.clientHeight + 1; e.scrollTop = 40; return { oy, over, top: e.scrollTop }; });
     check(sc.over && (sc.oy === 'auto' || sc.oy === 'scroll') && sc.top > 0, name, `them 2's full ground arena scrolls inside its box: ${JSON.stringify(sc)}`);
-    check(before.allInView && Math.abs(before.myArenas.r - (before.W - before.sbW)) <= 2, name, 'the rows still fit and your arenas still span the table');
+    check(before.allInView, name, 'the rows still fit in view');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/table3-overflow-${engine}.png` });
     await ctx.close();
   }

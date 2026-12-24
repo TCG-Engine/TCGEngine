@@ -2372,7 +2372,7 @@ html.swu-hand-fan #swuMobileRoot.swu-t2 {
 }
 html.swu-hand-fan.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) { --tfan-h: var(--t2-handrow-h); }   /* 4P / 2v2 wide: the full-width strip at the window edge */
 /* the section that holds my slot: the anchor for the absolute slot, above the arenas/bands so the lifted card covers them */
-html.swu-hand-fan #swuMobileRoot.swu-t2 .swu-tcol > [data-trow="hand"]:has(> #myHandSlot) { position: relative; z-index: 40 !important; overflow: visible; }   /* above the bands / the Initiative-Pass cluster (7) so a lifted card COVERS their text, never slides behind it */
+html.swu-hand-fan #swuMobileRoot.swu-t2 .swu-tcol > [data-trow="hand"]:has(> #myHandSlot) { position: relative; z-index: 40 !important; overflow: visible; pointer-events: none; }   /* above the bands / the Initiative-Pass cluster (7) so a lifted card COVERS their text, never slides behind it */
 html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandSlot {
     position: absolute; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: calc(var(--swu-fan-vis) + var(--swu-fan-head)) !important; min-height: 0 !important;
     box-sizing: border-box; padding: 0 !important; margin: 0; display: block; overflow: visible; pointer-events: none; background: none; }

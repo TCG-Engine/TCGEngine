@@ -22,6 +22,7 @@ const check = (tag, name, ok, detail = '') => { if (ok) { pass++; console.log(`o
 // shared in-page helpers (injected as a string so every probe uses the same definitions)
 // ⚠ EASY TO ADJUST: the phone's player line lives in #swuMyWholine (inside the pinned footer, between the hand and the pile row, 2026-12-24): #swuMyWho = name + Initiative chip,
 // #swuMyResBadge = the resources text. No "YOU" label is asserted (it no longer renders). If the layout moves them again, change ONLY these selectors.
+const CLUSTER_HIT = `window.__clusterHit = () => [...document.querySelectorAll('#swuBlastBtn, #swuPlanBtn, #swuPassBtn, #swuFourthBtn, [onclick*="swuTakeInitiative"]')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none').map((e) => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { id: e.id || e.textContent.trim(), hit: !!t && e.contains(t) }; });`;
 const MY_LINES = `window.__myLines = () => ['swuMyWho', 'swuMyResBadge'].map((id) => document.getElementById(id)).filter((e) => e && e.getClientRects().length).map((e) => e.getBoundingClientRect());`;
 const LIB = `
   window.__cards = () => [...document.querySelectorAll('#myHand > span[id]')];
@@ -109,10 +110,22 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
         if (x1 - x0 > 2 && y1 - y0 > 2) hit.push(document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2)); });
       return { overlaps: hit.length, onTop: hit.filter((e) => c.contains(e)).length }; });
     check(tag, 'the hovered table card covers the text it overlaps (never behind it)', h.overlaps >= 1 && h.onTop === h.overlaps, JSON.stringify(h));
+    // P-77/P-78: the full-width hand section (z 40) swallowed every click on the Initiative / Blast / Plan / Pass cluster under it
+    await p.evaluate(CLUSTER_HIT); const ch = await p.evaluate(() => __clusterHit());
+    check(tag, 'the Initiative / Blast / Plan / Pass buttons are REACHABLE: a click at each one\'s centre lands on it, not on the hand section', ch.length >= 2 && ch.every((x) => x.hit), JSON.stringify(ch));
     const bb = await (await p.$('#myHand > span[id]:nth-child(1)')).boundingBox();
     await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.waitForTimeout(2500);
     const after = await p.evaluate(() => __cards().length);
     check(tag, 'a click on the fanned card plays it (the hand shrinks 8 -> 7)', after === 7, `hand now ${after}`);
+    await p.close();
+  }
+
+  // ── TABLE 3P / 2v2: the same cluster must be reachable under the hand section ──────────────────────────────────────────
+  for (const [fx, vp] of [['Hand_Fan_Table_3P_8Cards', { width: 1600, height: 1000 }], ['Hand_Fan_Table_Team2v2_8Cards', { width: 1366, height: 768 }], ['Hand_Fan_Table_4P_14Cards', { width: 1600, height: 1000 }]]) {
+    const tag = `${engine}/table-cluster/${fx}@${vp.width}x${vp.height}`;
+    const p = await b.newPage({ viewport: vp }); await load(p, await seed(fx));
+    await p.evaluate(CLUSTER_HIT); const ch = await p.evaluate(() => __clusterHit());
+    check(tag, 'the Initiative / Blast / Plan / Pass buttons are REACHABLE (a click at each centre lands on it)', ch.length >= 2 && ch.every((x) => x.hit), JSON.stringify(ch));
     await p.close();
   }
 
