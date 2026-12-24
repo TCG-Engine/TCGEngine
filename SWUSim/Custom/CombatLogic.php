@@ -3025,12 +3025,6 @@ function _SWUAttackDamage(int $player, $attacker, $attackerMzID, $target, $targe
     // generated GetKeyword_*_Value readers don't gate on SWUKeywordSuppressed/LostAbilities themselves.
     $raidVal = LostAbilities($attacker) ? null : GetKeyword_Raid_Value($attacker);
     if ($raidVal !== null && $raidVal > 0) $attackPower += $raidVal;
-    // LOF_206 Battle Droid action: "For this attack, it deals damage equal to its remaining HP
-    // instead of its power." Replace power entirely with current remaining HP (measured here, at
-    // damage-deal, before the defender's simultaneous counter resolves). Marker is attack-duration.
-    if ($hpAsDamage) {
-        $attackPower = max(0, intval(ObjectCurrentHP($attacker)) - intval($attacker->Damage ?? 0));
-    }
     // ⚠ "A DAMAGED UNIT" EXCLUDES BASES. A base is not a unit, but it does carry a Damage field, so a
     // gate written as `Damage > 0` alone fires when attacking a damaged BASE — which is the common case
     // in the mid-game, not an edge. Three gates below shared that defect (SOR_130, ASH_241, SEC_139)
@@ -3160,15 +3154,19 @@ function _SWUAttackDamage(int $player, $attacker, $attackerMzID, $target, $targe
     $attackFloorLoss = max(0, -intval($attackPower));
     $attackPower = max(0, intval($attackPower));
     // IC27_126 Saw Gerrera's phase-long double — multiplicative, so after Raid and every "+N for this attack" above.
-    // Not when the attack deals its remaining HP INSTEAD of its power (LOF_206): that replaces power outright.
-    if (!$hpAsDamage) {
-        $attackPower *= _SWUPowerMultiplier($attacker);
-    }
+    $attackPower *= _SWUPowerMultiplier($attacker);
     // MULTIPLICATIVE modifiers come LAST (CR v9.0 8.15.2: additive, then subtractive, then multiplicative), after
     // every addition and subtraction above — SEC_137 Dryden Vos "double this unit's power for this attack".
     // A value can't go below 0 (CR 8.15.4), so it is the clamped total that doubles. Consumed with the attack.
     if (is_array($attacker->TurnEffects ?? null) && in_array('SWU_ATK_DOUBLE', $attacker->TurnEffects, true)) {
         $attackPower = max(0, intval($attackPower)) * 2;
+    }
+    // "Deals combat damage equal to its remaining HP INSTEAD of its power" (LOF_206 Babu Frik, SKY_003 Kylo Ren). LAST, over
+    // the whole sum: that damage is not power, so no +N/-N, floor or doubling above touches it (owner ruling 2026-12-23).
+    // The flags above are still computed — some of these cards also grant Overwhelm. Read at damage time.
+    if ($hpAsDamage) {
+        $attackPower = max(0, intval(ObjectCurrentHP($attacker)) - intval($attacker->Damage ?? 0));
+        $attackFloorLoss = 0;
     }
     return compact('attackPower', 'attackBasePower', 'attackFloorLoss', 'sor130VsDamaged', 'shd138VsBounty',
         'shd007Deployed', 'ic27086VsCheap', 'sec139Overwhelm');
@@ -3321,12 +3319,12 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
                 $owAmt = intval(ObjectCurrentPower($attacker));
                 $owRaid = GetKeyword_Raid_Value($attacker);
                 if ($owRaid !== null && $owRaid > 0) $owAmt += $owRaid;
-                if (is_array($attacker->TurnEffects ?? null) && in_array('SWU_HP_AS_DAMAGE', $attacker->TurnEffects)) {
-                    $owAmt = max(0, intval(ObjectCurrentHP($attacker)) - intval($attacker->Damage ?? 0));
-                }
                 if (($attacker->CardID ?? '') === 'ASH_207' && is_array($attacker->TurnEffects ?? null)
                     && in_array('SWU_AMBUSH_ATTACK', $attacker->TurnEffects, true)) {
                     $owAmt += 2;
+                }
+                if (is_array($attacker->TurnEffects ?? null) && in_array('SWU_HP_AS_DAMAGE', $attacker->TurnEffects)) {
+                    $owAmt = max(0, intval(ObjectCurrentHP($attacker)) - intval($attacker->Damage ?? 0));   // not power: last
                 }
             }
             $_ddia = GetSWUVar('SWU_DEFENDER_DEFEATED_IN_ATTACK', '');
@@ -3662,8 +3660,13 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
             if ($attackerRemainingHP > 0) {
                 // Grit delta, measured before the IC27_126 double (as $attackBasePower is) and then doubled with it.
                 // …minus what the single floor already removed ($attackFloorLoss — one sum, one floor, CR 8.15.4).
-                $attackPower += max(0, max(0, max(0, intval(ObjectCurrentPowerRaw($attacker))) - $attackBasePower) - $attackFloorLoss)
-                              * _SWUPowerMultiplier($attacker);
+                // Dealing remaining HP instead: what is left NOW (Grit is power). A zeroed attack (can't deal damage) stays zero.
+                if ($hpAsDamage) {
+                    if ($attackPower > 0) $attackPower = $attackerRemainingHP;
+                } else {
+                    $attackPower += max(0, max(0, max(0, intval(ObjectCurrentPowerRaw($attacker))) - $attackBasePower) - $attackFloorLoss)
+                                  * _SWUPowerMultiplier($attacker);
+                }
                 if (_SWUDamageUnpreventable($attacker)) {   // ASH_196 — bypass Shield + all prevention
                     $target->Damage = intval($target->Damage) + $attackPower;
                     SWUQueueDamageAnim($targetAnimMzID, $attackPower, intval($player));
