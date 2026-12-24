@@ -67,7 +67,8 @@ TURNPLAYER:1
 ---
 
 # Control_PrivateGameWithoutABot_UndoStillStepsOneAction
-#// A private game that is NOT Bot Practice keeps the one-step Undo: P1's Undo reverts only P2's play.
+#// A private game that is NOT Bot Practice keeps the one-step Undo: P1's Undo reverts only P2's play — once P2
+#// approves it, since it is P2's move (owner ruling 2026-12-23).
 ## GIVEN
 CommonSetup: grw/brk/{myResources:12;theirResources:12}
 WithPrivateGame: true
@@ -77,6 +78,7 @@ WithP2Hand: [SOR_095 SOR_095]
 - P1>PlayHand:0
 - P2>PlayHand:0
 - P1>Undo
+- P2>ApproveUndo
 ## EXPECT
 P1GROUNDARENACOUNT:1
 P2GROUNDARENACOUNT:0

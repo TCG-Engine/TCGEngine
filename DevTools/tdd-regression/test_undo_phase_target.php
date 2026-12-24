@@ -27,9 +27,10 @@ $b->WithCardInHandForPlayer(1, 'SOR_095');
 $g = new GameTestAdapter(); $g->loadState($b);
 ob_start(); AutoAdvanceAndExecute(); ob_end_clean();
 
-// Private game: this test exercises the restore/targeting mechanics via SWUDoUndo, so keep every undo
-// free (no consent gate). The public-vs-private consent scan is covered by test_undo_consent.php.
-$GLOBALS['SWU_TEST_FORCE_PRIVATE'] = true;
+// Solo game (goldfish): this test exercises the restore/targeting mechanics via SWUDoUndo, so keep every undo
+// free (no consent gate, even across the resource step). The consent scan is covered by test_undo_consent.php.
+// Added before the first snapshot so every restore keeps the mode.
+AddGlobalEffects(1, 'SWU_MODE_GOLDFISH');
 
 $fails = 0;
 $check = function ($ok, $msg) use (&$fails) { echo ($ok ? 'PASS' : 'FAIL') . ": $msg\n"; if (!$ok) $fails++; };

@@ -727,7 +727,7 @@ function EngineExecuteLoadedAction($action, $folderPath, $gameName, $options = [
       // Block future undo requests permanently (called by the opponent)
       if (!function_exists('GetSWUVar')) break;
       $targetPlayer = intval(GetSWUVar('PENDING_BLOCK_PROMPT_FOR', '0'));
-      if ($targetPlayer >= 1 && $targetPlayer <= 2) {
+      if ($targetPlayer >= 1 && $targetPlayer <= (function_exists('SeatCountForGame') ? SeatCountForGame() : 2)) {
         SetSWUVar('UNDO_BLOCKED_' . $targetPlayer, 'true');
       }
       SetSWUVar('PENDING_BLOCK_PROMPT_FOR', '');

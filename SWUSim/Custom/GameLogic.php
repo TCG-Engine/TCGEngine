@@ -15868,18 +15868,19 @@ $customDQHandlers["SWU_TRIGGER_RESUME"] = function($player, $parts, $lastDecisio
                 // AFTER a nested chained attack so the first attack's own triggered attacks resolve first.
                 // The second combat closes the action itself; a fizzle closes it here.
                 if (!_SWUHmw149SecondAttack(intval($activePlayer))) SWUAfterAction($activePlayer);
-            } elseif (GetSWUVar('SWU_MONMOTHMA_LOOP', '') !== '') {
-                // SEC_103 Mon Mothma — a looped attack just resolved; re-offer the next "attack with
-                // another unit". Don't re-queue a resume here (each accepted attack's CollectAfterAttack-
-                // Triggers queues the next one while the loop var is set); a decline clears the var so the
-                // play's FINISH_PLAY_CARD finalizes the action.
-                _SWUMonMothmaOffer($activePlayer);
-            } elseif (GetSWUVar("SWU_SHD145_LOOP", "") !== "") {
-                // SHD_145 Headhunting — same count-capped loop; re-offer the next of up to 3 attacks.
-                _SWUShd145Offer($activePlayer);
-            } elseif (GetSWUVar("SWU_TS26059_LOOP", "") !== "") {
-                // TS26_59 Brothers — count-capped loop; re-offer the next of up to 2 unique-unit attacks.
-                _SWUTs26059Offer($activePlayer);
+            } elseif (GetSWUVar('SWU_MONMOTHMA_LOOP', '') !== '' || GetSWUVar('SWU_SHD145_LOOP', '') !== ''
+                    || GetSWUVar('SWU_TS26059_LOOP', '') !== '') {
+                // "Attack with units, one at a time" loops: SEC_103 Mon Mothma, SHD_145 Headhunting (up to 3),
+                // TS26_59 Brothers (up to 2). A looped attack just resolved, so offer the next one.
+                // The resume queued first is what CLOSES the action once the loop ends (a decline, or no attacker
+                // left): after a resolved attack nothing else does — a unit play has no FINISH_PLAY_CARD, and an
+                // event's was already consumed by the attack that "owned" the close. Without it the player kept
+                // the turn (bug report P-75). It waits behind the offer (block 20), and a duplicate from the next
+                // attack's own flush is dropped by _SWUQueueOrchestration.
+                _SWUQueueOrchestration($activePlayer, "SWU_TRIGGER_RESUME|{$activePlayer}", 20);
+                if (GetSWUVar('SWU_MONMOTHMA_LOOP', '') !== '') _SWUMonMothmaOffer($activePlayer);
+                elseif (GetSWUVar('SWU_SHD145_LOOP', '') !== '') _SWUShd145Offer($activePlayer);
+                else _SWUTs26059Offer($activePlayer);
             } else {
                 SWUAfterAction($activePlayer);
             }
@@ -23800,8 +23801,10 @@ function _SWUBotPracticeUndoTarget(int $top, int $requester): int {
     return $top;
 }
 
-// Does an undo TO $targetOrdinal by $requesterSeat need opponent consent (a public-queue request)?
-//   • PRIVATE games: never — undo is always free (requirement #7).
+// Does an undo TO $targetOrdinal by $requesterSeat need opponent consent?
+//   • PRIVATE games: only when it would rewind an opponent's move (owner ruling 2026-12-23, replacing "always free":
+//     one player was repeatedly undoing the other's actions). Your own moves stay free and unlimited, whatever
+//     they revealed or crossed. Solo modes never ask.
 //   • Undo Phase ('phase'): always a request in public (requirement #4), regardless of what it crosses.
 //   • Otherwise scan every entry being reverted — ordinals [targetOrdinal .. UndoCursor()] — plus the LIVE
 //     (unsnapshotted, top+1) action whose reveal is still in UNDO_REQUIRES_CONSENT. Consent is needed if
@@ -23869,6 +23872,23 @@ function SWUUndoConsentDisabledForLocalDev(): bool {
         || str_starts_with($host, '[::1]');
 }
 
+// The opponents whose moves an undo TO $targetOrdinal would rewind (records [targetOrdinal .. top]). Bot seats are left
+// out: they have no way to answer a request. The regroup 'resource' record counts for EVERY opponent — it is filed under
+// the initiative holder, but restoring it re-opens the resource step and so rewinds each player's pick.
+function _SWUUndoRevertedOpponents(int $requesterSeat, int $targetOrdinal): array {
+    $opponents = array_values(array_diff(OpponentsOf($requesterSeat), GetSWUBotPlayers()));
+    $out = [];
+    $top = UndoCursor();
+    for ($i = max(0, $targetOrdinal); $i <= $top; $i++) {
+        $line = UndoStackRead($i);
+        if ($line === null) continue;
+        $r = UndoRecordParse($line);
+        if ($r['boundary'] === 'resource') return $opponents;
+        if (in_array(intval($r['seat']), $opponents, true)) $out[] = intval($r['seat']);
+    }
+    return array_values(array_unique($out));
+}
+
 function SWUUndoNeedsConsent(int $requesterSeat, int $targetOrdinal, string $kind = 'step', string $rootName = '', string $gameName = ''): bool {
     // Local dev never asks. Checked above everything else, including the phase branch, for the same
     // reason the private-game check is: Undo Phase ALWAYS requests otherwise.
@@ -23876,7 +23896,9 @@ function SWUUndoNeedsConsent(int $requesterSeat, int $targetOrdinal, string $kin
     // Checked FIRST — above the reveal-flag check as well as the phase check. Undo Phase ALWAYS
     // requests when not private, and MarkUndoRequiresConsent fires on every draw; in a solo mode a
     // request can never be answered, so either path would hang the undo forever.
-    if (SWUGameIsPrivate($rootName, $gameName)) return false;
+    if (SWUIsSoloMode()) return false;
+    // A private game asks only to rewind someone else's move (see the header). Also above the reveal and phase checks.
+    if (SWUGameIsPrivate($rootName, $gameName)) return !empty(_SWUUndoRevertedOpponents($requesterSeat, $targetOrdinal));
     // A room game whose every opponent is a bot: nobody could answer the request (bots have no path to the
     // consent popup), so asking would hang the undo forever — the same reason the solo modes never ask.
     if (SWUHasBotSeats() && empty(array_diff(OpponentsOf($requesterSeat), GetSWUBotPlayers()))) return false;
@@ -23952,13 +23974,16 @@ function SWUApproveUndo(int $answerer = 0): void {
     // Revert to the SAME target the requester chose (multi-step / Undo Phase), not just the top action.
     $target = intval(GetSWUVar('PENDING_UNDO_TARGET', (string)UndoCursor()));
     $logBefore = SWULogEntries();   // game log: the restore rewinds the log — keep what it erases
+    $others = _SWUUndoRevertedOpponents($requestingPlayer, $target);   // read BEFORE the restore moves the cursor
     LoadUndoSnapshot($target, $requestingPlayer);
     _SWUReapplyUndoBlocks($blocked);
     SetSWUVar('PENDING_UNDO_FROM', '');
     SetSWUVar('PENDING_UNDO_TARGET', '');
     SetFlashMessage('Undo approved.');
     // The REAL approver, not "the other of seats 1/2" — above two seats that named the wrong player.
-    SWULogCarryUndone($logBefore, $requestingPlayer, fn(int $n) => "P{$requestingPlayer} undid an action (approved by P{$approver})");   // after the load — see SWUDoUndo
+    // Name whose move was rewound when it was not only the requester's own.
+    $what = empty($others) ? 'an action' : implode(' and ', array_map(fn($s) => "P{$s}'s", $others)) . ' action';
+    SWULogCarryUndone($logBefore, $requestingPlayer, fn(int $n) => "P{$requestingPlayer} undid {$what} (approved by P{$approver})");   // after the load — see SWUDoUndo
 }
 
 function SWUDenyUndo(int $answerer = 0): void {

@@ -1,6 +1,6 @@
 <?php
-// TDD guard for SWUUndoNeedsConsent (SWUSim undo redesign, Task 10): the private-free / public-request
-// consent gate. PRIVATE games never need consent. In PUBLIC games an undo needs an opponent request when
+// TDD guard for SWUUndoNeedsConsent (SWUSim undo redesign, Task 10): the private / public consent gate.
+// PRIVATE games need consent only to rewind an opponent's move (owner ruling 2026-12-23). In PUBLIC games an undo needs an opponent request when
 // it (a) reverts a revealed-info action, (b) reverts an opponent's action, (c) crosses a phase boundary,
 // or is an Undo Phase (always). A public own-within-phase no-info undo stays free.
 //   docker exec -w /var/www/html/TCGEngine otmtcge-swusim-web-server-1 php DevTools/tdd-regression/test_undo_consent.php
@@ -45,10 +45,14 @@ $push(1, 'action',   false); // ord5  P1 (folds ord4's non-reveal); now cursor=5
 $top = UndoCursor();
 $check($top === 5, "stack cursor == 5 (got $top)");
 
-// ── PRIVATE: always free, whatever it crosses ──
+// ── PRIVATE: your own moves are free; rewinding an opponent's move asks ──
 $GLOBALS['SWU_TEST_FORCE_PRIVATE'] = true;
-$check(SWUUndoNeedsConsent(1, 0, 'step')  === false, 'PRIVATE step across everything → free');
-$check(SWUUndoNeedsConsent(1, 3, 'phase') === false, 'PRIVATE phase → free');
+$check(SWUUndoNeedsConsent(1, 5, 'step')  === false, 'PRIVATE own step → free');
+SetSWUVar('UNDO_REQUIRES_CONSENT', 'true');
+$check(SWUUndoNeedsConsent(1, 5, 'step')  === false, 'PRIVATE own step after revealing info → free');
+SetSWUVar('UNDO_REQUIRES_CONSENT', 'false');
+$check(SWUUndoNeedsConsent(1, 0, 'step')  === true,  'PRIVATE step across an opponent action → request');
+$check(SWUUndoNeedsConsent(1, 3, 'phase') === true,  'PRIVATE phase across an opponent action → request');
 
 // ── PUBLIC ──
 $GLOBALS['SWU_TEST_FORCE_PRIVATE'] = false;

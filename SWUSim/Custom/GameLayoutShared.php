@@ -7585,10 +7585,9 @@ function swuUpdateUndoUI(myPlayerID) {
     var hasVersion = undoVar !== ''
         ? undoVar === 'true'
         : (typeof window.myVersionsData === 'string' && window.myVersionsData.trim() !== '');
-    // Mirror the SERVER rule: the reveal flag alone does not mean consent is needed. In a private game
-    // the server grants every undo outright, so labelling the button "Request Undo" there told players
-    // to expect an approval step that never happens. GAME_IS_PRIVATE is stamped from SWUGameIsPrivate,
-    // so it already counts one-player modes as private.
+    // The label follows the reveal flag in PUBLIC games only. A private game asks just when an undo would rewind an
+    // opponent's move (SWUUndoNeedsConsent), which the client cannot see from here, so it stays "Undo" and the server's
+    // "Undo requested" message says when a request went out. GAME_IS_PRIVATE already counts one-player modes.
     var undoIsFree = GetSWUDQVar('GAME_IS_PRIVATE') === 'true';
     var requiresConsent = !undoIsFree && GetSWUDQVar('UNDO_REQUIRES_CONSENT') === 'true';
     var isBlocked = GetSWUDQVar('UNDO_BLOCKED_' + myPlayerID) === 'true';
@@ -7623,10 +7622,12 @@ function swuUpdateUndoUI(myPlayerID) {
         if (reqModal) reqModal.remove();
     }
 
-    // Block prompt popup: show to the opponent of PENDING_BLOCK_PROMPT_FOR
+    // Block prompt popup: show to every opponent of PENDING_BLOCK_PROMPT_FOR (the same audience as the request popup).
     var pendingBlock = GetSWUDQVar('PENDING_BLOCK_PROMPT_FOR');
-    if (pendingBlock !== '' && parseInt(pendingBlock, 10) === otherPlayer) {
-        swuShowBlockPromptPopup(otherPlayer);
+    var blockSeat = pendingBlock !== '' ? parseInt(pendingBlock, 10) : 0;
+    if (blockSeat >= 1 && blockSeat !== myPlayerID
+        && (typeof window.swuTeamOf !== 'function' || window.swuTeamOf(blockSeat) !== window.swuTeamOf(myPlayerID))) {
+        swuShowBlockPromptPopup(blockSeat);
     } else {
         var blkModal = document.getElementById('swu-block-prompt-modal');
         if (blkModal) blkModal.remove();
