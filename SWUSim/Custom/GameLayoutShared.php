@@ -3951,6 +3951,30 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
         };
         window.addEventListener('resize', function () { setTimeout(swuKeepPromptOffTargets, 0); });
     }
+    // ── An OPTIONAL target decision must ALWAYS have its prompt (the Pass/decline button lives in it) ─────────────────────────
+    // Twin Suns hold a target OFF-VIEW when its seat isn't on the board being viewed (swuTwNormalizeSelection: "badge only"). When EVERY
+    // legal target is off-view, Core's CheckAndShowDecisionQueue finds no inline spec and no popup card and draws NO prompt at all —
+    // the decision stays pending with its "you may" and no way to say no (Petranaki P-79, LOF_095 Lor San Tekka: the only unique
+    // units were on other seats' boards). After Core's pass, if an optional decision is active with nothing drawn, show the bar so the
+    // player can at least decline. SWUSim-only wrapper (UILibraries loads first; its own callers resolve through the global binding).
+    if (typeof window.CheckAndShowDecisionQueue === 'function') {
+        var swuCoreCheckAndShow = window.CheckAndShowDecisionQueue;
+        window.CheckAndShowDecisionQueue = function (decisionQueue, phase) {
+            var result = swuCoreCheckAndShow.apply(this, arguments);
+            try {
+                var sm = window.SelectionMode;
+                if (phase !== 'prepare' && sm && sm.active && sm.mayPass && sm.decisionIndex != null
+                    && !(sm.inlineSpecs && sm.inlineSpecs.length) && !(sm.popupCards && sm.popupCards.length)
+                    && typeof window.ShowSelectionMessage === 'function') {
+                    var dq = typeof decisionQueue === 'string' && typeof ParseDecisionQueue === 'function' ? ParseDecisionQueue(decisionQueue) : decisionQueue;
+                    var entry = Array.isArray(dq) ? dq[sm.decisionIndex] : null;
+                    var tip = entry && entry.Tooltip && entry.Tooltip !== '-' ? String(entry.Tooltip).replace(/_/g, ' ') : 'Choose a target on another board, or pass';
+                    window.ShowSelectionMessage(tip, true, sm.decisionIndex);
+                }
+            } catch (e) { /* never let the safety net break a render */ }
+            return result;
+        };
+    }
 
     function swuSeatOfMzid(mzid) {
         var s = String(mzid || '');

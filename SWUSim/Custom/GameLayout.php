@@ -3123,10 +3123,12 @@ html.swu-hand-fan #myHand > span:has(+ span + span.swu-fan-lift) { translate: ca
             for (var i = 0; i < n; i++) {
                 var th = (i - c) * dTh, y = R > 0 ? R * (1 - Math.cos(th * Math.PI / 180)) : 0;
                 var sp = cards[i];
+                if (!sp.dataset.fp) { sp.style.transition = 'none'; (window.__swuFresh = window.__swuFresh || []).push(sp); }   /* a NEW card (the engine rewrites #myHand on every redraw) takes its pose with NO transition, else it eases from upright into the fan = a visible jerk */
                 sp.style.setProperty('--fr', th.toFixed(2) + 'deg'); sp.style.setProperty('--fy', y.toFixed(1) + 'px');
                 sp.style.marginLeft = (i === 0 ? 1 : (step - slotW + 1)) + 'px';
                 if (lifted) { var on = (sp.id === lifted.id && srcOf(sp) === lifted.src); if (on) keep = true; sp.classList.toggle('swu-fan-lift', on); }      // 1px margin each side is the engine's; overlap = a negative left margin
             }
+            { var fr = window.__swuFresh; if (fr && fr.length) { void hand.offsetWidth; for (var q = 0; q < fr.length; q++) { fr[q].style.transition = ''; fr[q].dataset.fp = '1'; } window.__swuFresh = []; } }
             if (lifted && !keep) lifted = null;        // the card it was is gone (played / the hand changed): nothing stays raised
             hand.dataset.fan = over ? 'scroll' : 'fit';
             if (over && tabletMq && tabletMq.matches && !root.classList.contains('swu-fan-compact') && !compactTry) {      // too many cards for the big portrait-tablet size: fall back to the base size, re-pose
