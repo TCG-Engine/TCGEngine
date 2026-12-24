@@ -3013,6 +3013,167 @@ function _SWUHasQueuedTriggerResolution(int $player): bool {
 
 // DQ handler: resolve combat damage after Step 1 triggers have fully resolved.
 global $customDQHandlers;
+// What the attacker's combat damage to $target is right now: every attack-power modifier, or its remaining HP in place of
+// its power ($hpAsDamage). READ-ONLY — SWUCombatDamage deals this number and then uses up the one-shot markers; the SKY_003
+// prompt asks it both ways. $attackerMzID / $targetMzID are in the attacking player's frame.
+function _SWUAttackDamage(int $player, $attacker, $attackerMzID, $target, $targetMzID, bool $hpAsDamage): array {
+    // UNFLOORED until every addition and subtraction is in (CR 8.15.4) — floored once below, before multipliers.
+    $attackPower = intval(ObjectCurrentPowerRaw($attacker));
+    $attackBasePower = max(0, $attackPower); // LAW_086: snapshot pre-modifier power to recompute Grit after a defender-first hit
+    // Raid: +N power for this attack only (CR 7.6.7). A unit that has lost all abilities (e.g. SEC_038
+    // Condemn while attacking, SEC_054) gets no Raid — value keywords honor suppression here, since the
+    // generated GetKeyword_*_Value readers don't gate on SWUKeywordSuppressed/LostAbilities themselves.
+    $raidVal = LostAbilities($attacker) ? null : GetKeyword_Raid_Value($attacker);
+    if ($raidVal !== null && $raidVal > 0) $attackPower += $raidVal;
+    // LOF_206 Battle Droid action: "For this attack, it deals damage equal to its remaining HP
+    // instead of its power." Replace power entirely with current remaining HP (measured here, at
+    // damage-deal, before the defender's simultaneous counter resolves). Marker is attack-duration.
+    if ($hpAsDamage) {
+        $attackPower = max(0, intval(ObjectCurrentHP($attacker)) - intval($attacker->Damage ?? 0));
+    }
+    // ⚠ "A DAMAGED UNIT" EXCLUDES BASES. A base is not a unit, but it does carry a Damage field, so a
+    // gate written as `Damage > 0` alone fires when attacking a damaged BASE — which is the common case
+    // in the mid-game, not an edge. Three gates below shared that defect (SOR_130, ASH_241, SEC_139)
+    // while the correct idiom was already in use a few lines away (SHD_007, SEC_033, ASH_054).
+    // Hoisted into one predicate so a fourth card cannot reintroduce it.
+    $vsDamagedUnit = ($target !== null && empty($target->removed)
+        && strpos((string)$targetMzID, 'Base') === false
+        && intval($target->Damage ?? 0) > 0);
+    // SOR_130 First Legion Snowtrooper: while attacking a DAMAGED unit, +2/+0 and
+    // gains Overwhelm (both combat-time, depend on the defender's damage at declaration).
+    $sor130VsDamaged = ($attacker->CardID === 'SOR_130' && $vsDamagedUnit);
+    if ($sor130VsDamaged) $attackPower += 2;
+    // SHD_138 Jango Fett: while attacking a unit WITH A BOUNTY, +3/+0 and gains Overwhelm (both combat-time,
+    // depend on the defender having a Bounty at declaration).
+    $shd138VsBounty = ($attacker->CardID === 'SHD_138'
+        && $target !== null && empty($target->removed)
+        && ObjectHasBounty($target) > 0);
+    if ($shd138VsBounty) $attackPower += 3;
+    // SHD_007 Moff Gideon — front Action's chosen attacker gets +1/+0 while attacking a unit; the deployed
+    // passive gives each friendly ≤3-cost unit +1/+0 AND Overwhelm while attacking an enemy unit.
+    $shd007VsUnitTarget = $target !== null && empty($target->removed)
+        && strpos((string)$targetMzID, 'Base') === false;
+    $shd007Front = $shd007VsUnitTarget && is_array($attacker->TurnEffects ?? null)
+        && in_array('SHD_007_FRONT', $attacker->TurnEffects, true);
+    $shd007Deployed = $shd007VsUnitTarget
+        && intval(CardCost($attacker->CardID ?? '')) <= 3
+        && _SWULeaderDeployed(intval($attacker->Controller ?? $player), 'SHD_007');
+    if ($shd007Front || $shd007Deployed) $attackPower += 1;
+    // IC27_086 Enfys Nest: "While attacking a unit that costs 3 or less, this unit gets +2/+0 and gains Overwhelm." The
+    // defender's PRINTED cost (a token unit costs 0, a leader unit its leader cost); a unit, never a base.
+    $ic27086VsCheap = $shd007VsUnitTarget && _SWUAttackerGrants($attacker, 'IC27_086') && !LostAbilities($attacker)
+        && intval(CardCost($target->CardID ?? '')) <= 3;
+    if ($ic27086VsCheap) $attackPower += 2;
+    // ASH_207 Heroic Purrgil — "While attacking using Ambush, this unit gets +2/+0." Marker set when the
+    // Ambush entry-trigger attack proceeds; attack-duration.
+    if (($attacker->CardID ?? '') === 'ASH_207' && is_array($attacker->TurnEffects ?? null)
+        && in_array('SWU_AMBUSH_ATTACK', $attacker->TurnEffects, true)) {
+        $attackPower += 2;
+    }
+    // ASH_241 Marrok's Fiend Fighter (Support) — "+2/+0 while attacking a damaged unit." Own or Support-
+    // lent (Overwhelm rides the keyword snapshot separately). Combat-time, depends on defender's damage now.
+    if (_SWUAttackerGrants($attacker, 'ASH_241') && $vsDamagedUnit) {   // "unit" — never a damaged base
+        $attackPower += 2;
+    }
+    // SEC_033 Sly Moore: "each enemy unit gets -2/-0 while attacking a base this phase." The marker sits
+    // on the (enemy) attacker; reduce its power only when the target is a base.
+    if (_SWUSlyMooreDebuffs($attacker) && strpos((string)$targetMzID, 'Base') !== false) {
+        $attackPower -= 2;   // floored once, below (CR 8.15.4)
+    }
+    // ASH_054 Pointless to Resist (upgrade) — "Attached unit gets -3/-0 while attacking a base."
+    if (strpos((string)$targetMzID, 'Base') !== false && _SWUUnitHasUpgrade($attacker, 'ASH_054')) {
+        $attackPower -= 3;   // floored once, below (CR 8.15.4)
+    }
+    // SEC_139 Miraj Scintel: "While a friendly unit is attacking a damaged unit, the attacker gains
+    // Overwhelm." Field-passive — any friendly attacker, while its controller controls SEC_139.
+    $sec139Overwhelm = false;
+    if ($vsDamagedUnit) {   // "a damaged unit" — a damaged BASE must not arm this either
+
+        foreach (GetUnitsInPlay(intval($attacker->Controller ?? $player)) as $u) {
+            if (!empty($u->removed)) continue;
+            if (($u->CardID ?? '') === 'SEC_139') { $sec139Overwhelm = true; break; }
+        }
+    }
+    // LOF_090 Inquisitor's Lightsaber: attached unit gains "While attacking a Force unit, +2/+0."
+    if (_SWUUnitHasUpgrade($attacker, 'LOF_090') && $target !== null && empty($target->removed)
+        && TraitContains($target, 'Force')) $attackPower += 2;
+    // SOR_071 Electrostaff: "While attached unit is defending, the attacker gets -1/-0." If the
+    // defender (host of this upgrade) is being attacked, reduce the attacker's power by 1.
+    if ($target !== null && empty($target->removed) && _SWUUnitHasUpgrade($target, 'SOR_071')) {
+        $attackPower -= 1;   // floored once, below (CR 8.15.4)
+    }
+    // TWI_072 I Have the High Ground: "Each enemy unit gets -4/-0 while attacking that unit this phase."
+    // The marker sits on the protected (defending) unit; reduce the attacker's power by 4 vs it.
+    if ($target !== null && empty($target->removed)
+        && is_array($target->TurnEffects ?? null) && in_array('TWI_072', $target->TurnEffects, true)) {
+        $attackPower -= 4;   // floored once, below (CR 8.15.4)
+    }
+    // IC27_060 Jabba the Hutt: "For this phase, while that unit is defending, the attacker gets +4/+0." One phase marker
+    // per use on the chosen (defending) unit, each +4, and ANY attacker gets it.
+    if ($target !== null && empty($target->removed) && function_exists('_SWUIc27060MarkerCount')) {
+        $attackPower += 4 * _SWUIc27060MarkerCount($target);
+    }
+    // LAW_108 Lando Calrissian: "While this unit is defending, the attacker gets -1/-0."
+    if ($target !== null && empty($target->removed) && ($target->CardID ?? '') === 'LAW_108') {
+        $attackPower -= 1;   // floored once, below (CR 8.15.4)
+    }
+    // JTL_054 Gold Leader: "While this unit is defending, the attacker gets -1/-0."
+    if ($target !== null && empty($target->removed) && ($target->CardID ?? '') === 'JTL_054') {
+        $attackPower -= 1;   // floored once, below (CR 8.15.4)
+    }
+    // HMW_251 Blockade Ship: "Enemy ground units get -1/-0 while attacking."
+    // A CROSS-ARENA aura: the Blockade Ship sits in SPACE and debuffs the GROUND arena, so the source's
+    // own arena is irrelevant and only the ATTACKER's is checked. "While attacking" is unqualified, so it
+    // applies whether the target is a unit or a base — which is why this sits with the other attack-power
+    // adjustments rather than in a target-conditional branch.
+    // "ENEMY" is relative to the Blockade Ship's controller, so the debuff is owed by any attacker whose
+    // OPPONENT fields one. _SWUCountActiveUnitsWithCardID is the blanked-aware count, so a Blockade Ship
+    // that has lost its abilities correctly stops debuffing.
+    // ⚠ It STACKS: HMW_251 is non-unique and each copy is its own continuous effect, so two of them are
+    // -2/-0 (the HMW_145 Origin Tree Shyyyo lesson — count the copies, do not break on the first).
+    if ($attacker !== null && empty($attacker->removed)
+            && strpos((string)$attackerMzID, 'GroundArena') !== false) {
+        $blockade = 0;
+        foreach (OpponentsOf(intval($attacker->Controller ?? 0)) as $bsOpp) {
+            $blockade += _SWUCountActiveUnitsWithCardID(intval($bsOpp), 'HMW_251');
+        }
+        if ($blockade > 0) $attackPower -= $blockade;   // floored once, below (CR 8.15.4)
+    }
+    // SEC_042 Cassian Andor: "While this unit is defending, the attacker gets -2/-0."
+    if ($target !== null && empty($target->removed) && ($target->CardID ?? '') === 'SEC_042') {
+        $attackPower -= 2;   // floored once, below (CR 8.15.4)
+    }
+    // JTL_259 Retrofitted Airspeeder: "While attacking a space unit, this unit gets -1/-0."
+    if (_SWUAttackerGrants($attacker, 'JTL_259') && $target !== null && empty($target->removed)
+        && strpos((string)$targetMzID, 'SpaceArena') !== false) {
+        $attackPower -= 1;   // floored once, below (CR 8.15.4)
+    }
+    // "+N power for this attack" one-shot bonuses (Surprise Strike SOR_220, attack-with
+    // riders SOR_227/SOR_240). SWUCombatDamage removes the markers once it has used them; this only reads them.
+    foreach (($attacker->TurnEffects ?? []) as $te) {
+        if (preg_match('/^SWU_ATK_POWER_(\d+)$/', (string)$te, $atkM)) $attackPower += intval($atkM[1]);
+    }
+    // One floor, after every addition and subtraction (CR 8.15.4) — Cantina Braggart 0 −2 +Raid 2 attacks for 0.
+    // $attackFloorLoss = how much that floor removed (1 -4 = -3 → 3). A power that GROWS later in this same combat (LAW_086 The Stranger's
+    // defender-first hit raises Grit) is still ONE sum — it must pay back this loss before it adds anything (Petranaki P-45: the -4/-0 of
+    // TWI_072 was floored at 0 first, then Grit's +4 was added to the 0 and the Stranger dealt 4 instead of 1).
+    $attackFloorLoss = max(0, -intval($attackPower));
+    $attackPower = max(0, intval($attackPower));
+    // IC27_126 Saw Gerrera's phase-long double — multiplicative, so after Raid and every "+N for this attack" above.
+    // Not when the attack deals its remaining HP INSTEAD of its power (LOF_206): that replaces power outright.
+    if (!$hpAsDamage) {
+        $attackPower *= _SWUPowerMultiplier($attacker);
+    }
+    // MULTIPLICATIVE modifiers come LAST (CR v9.0 8.15.2: additive, then subtractive, then multiplicative), after
+    // every addition and subtraction above — SEC_137 Dryden Vos "double this unit's power for this attack".
+    // A value can't go below 0 (CR 8.15.4), so it is the clamped total that doubles. Consumed with the attack.
+    if (is_array($attacker->TurnEffects ?? null) && in_array('SWU_ATK_DOUBLE', $attacker->TurnEffects, true)) {
+        $attackPower = max(0, intval($attackPower)) * 2;
+    }
+    return compact('attackPower', 'attackBasePower', 'attackFloorLoss', 'sor130VsDamaged', 'shd138VsBounty',
+        'shd007Deployed', 'ic27086VsCheap', 'sec139Overwhelm');
+}
+
 $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) {
     global $playerID, $gDeferredReplacements;
     // parts[3] (optional) = the active/attacker player. When a combat-pause resume commits damage from the
@@ -3206,136 +3367,15 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
         $target = $found;
     }
 
-    // UNFLOORED until every addition and subtraction is in (CR 8.15.4) — floored once below, before multipliers.
-    $attackPower = intval(ObjectCurrentPowerRaw($attacker));
-    $attackBasePower = max(0, $attackPower); // LAW_086: snapshot pre-modifier power to recompute Grit after a defender-first hit
-    // Raid: +N power for this attack only (CR 7.6.7). A unit that has lost all abilities (e.g. SEC_038
-    // Condemn while attacking, SEC_054) gets no Raid — value keywords honor suppression here, since the
-    // generated GetKeyword_*_Value readers don't gate on SWUKeywordSuppressed/LostAbilities themselves.
-    $raidVal = LostAbilities($attacker) ? null : GetKeyword_Raid_Value($attacker);
-    if ($raidVal !== null && $raidVal > 0) $attackPower += $raidVal;
-    // LOF_206 Battle Droid action: "For this attack, it deals damage equal to its remaining HP
-    // instead of its power." Replace power entirely with current remaining HP (measured here, at
-    // damage-deal, before the defender's simultaneous counter resolves). Marker is attack-duration.
-    if (is_array($attacker->TurnEffects ?? null) && in_array('SWU_HP_AS_DAMAGE', $attacker->TurnEffects)) {
-        $attackPower = max(0, intval(ObjectCurrentHP($attacker)) - intval($attacker->Damage ?? 0));
-    }
-    // ⚠ "A DAMAGED UNIT" EXCLUDES BASES. A base is not a unit, but it does carry a Damage field, so a
-    // gate written as `Damage > 0` alone fires when attacking a damaged BASE — which is the common case
-    // in the mid-game, not an edge. Three gates below shared that defect (SOR_130, ASH_241, SEC_139)
-    // while the correct idiom was already in use a few lines away (SHD_007, SEC_033, ASH_054).
-    // Hoisted into one predicate so a fourth card cannot reintroduce it.
-    $vsDamagedUnit = ($target !== null && empty($target->removed)
-        && strpos((string)$targetMzID, 'Base') === false
-        && intval($target->Damage ?? 0) > 0);
-    // SOR_130 First Legion Snowtrooper: while attacking a DAMAGED unit, +2/+0 and
-    // gains Overwhelm (both combat-time, depend on the defender's damage at declaration).
-    $sor130VsDamaged = ($attacker->CardID === 'SOR_130' && $vsDamagedUnit);
-    if ($sor130VsDamaged) $attackPower += 2;
-    // SHD_138 Jango Fett: while attacking a unit WITH A BOUNTY, +3/+0 and gains Overwhelm (both combat-time,
-    // depend on the defender having a Bounty at declaration).
-    $shd138VsBounty = ($attacker->CardID === 'SHD_138'
-        && $target !== null && empty($target->removed)
-        && ObjectHasBounty($target) > 0);
-    if ($shd138VsBounty) $attackPower += 3;
-    // SHD_007 Moff Gideon — front Action's chosen attacker gets +1/+0 while attacking a unit; the deployed
-    // passive gives each friendly ≤3-cost unit +1/+0 AND Overwhelm while attacking an enemy unit.
-    $shd007VsUnitTarget = $target !== null && empty($target->removed)
-        && strpos((string)$targetMzID, 'Base') === false;
-    $shd007Front = $shd007VsUnitTarget && is_array($attacker->TurnEffects ?? null)
-        && in_array('SHD_007_FRONT', $attacker->TurnEffects, true);
-    $shd007Deployed = $shd007VsUnitTarget
-        && intval(CardCost($attacker->CardID ?? '')) <= 3
-        && _SWULeaderDeployed(intval($attacker->Controller ?? $player), 'SHD_007');
-    if ($shd007Front || $shd007Deployed) $attackPower += 1;
-    // IC27_086 Enfys Nest: "While attacking a unit that costs 3 or less, this unit gets +2/+0 and gains Overwhelm." The
-    // defender's PRINTED cost (a token unit costs 0, a leader unit its leader cost); a unit, never a base.
-    $ic27086VsCheap = $shd007VsUnitTarget && _SWUAttackerGrants($attacker, 'IC27_086') && !LostAbilities($attacker)
-        && intval(CardCost($target->CardID ?? '')) <= 3;
-    if ($ic27086VsCheap) $attackPower += 2;
-    // ASH_207 Heroic Purrgil — "While attacking using Ambush, this unit gets +2/+0." Marker set when the
-    // Ambush entry-trigger attack proceeds; attack-duration.
-    if (($attacker->CardID ?? '') === 'ASH_207' && is_array($attacker->TurnEffects ?? null)
-        && in_array('SWU_AMBUSH_ATTACK', $attacker->TurnEffects, true)) {
-        $attackPower += 2;
-    }
-    // ASH_241 Marrok's Fiend Fighter (Support) — "+2/+0 while attacking a damaged unit." Own or Support-
-    // lent (Overwhelm rides the keyword snapshot separately). Combat-time, depends on defender's damage now.
-    if (_SWUAttackerGrants($attacker, 'ASH_241') && $vsDamagedUnit) {   // "unit" — never a damaged base
-        $attackPower += 2;
-    }
-    // SEC_033 Sly Moore: "each enemy unit gets -2/-0 while attacking a base this phase." The marker sits
-    // on the (enemy) attacker; reduce its power only when the target is a base.
-    if (_SWUSlyMooreDebuffs($attacker) && strpos((string)$targetMzID, 'Base') !== false) {
-        $attackPower -= 2;   // floored once, below (CR 8.15.4)
-    }
-    // ASH_054 Pointless to Resist (upgrade) — "Attached unit gets -3/-0 while attacking a base."
-    if (strpos((string)$targetMzID, 'Base') !== false && _SWUUnitHasUpgrade($attacker, 'ASH_054')) {
-        $attackPower -= 3;   // floored once, below (CR 8.15.4)
-    }
-    // SEC_139 Miraj Scintel: "While a friendly unit is attacking a damaged unit, the attacker gains
-    // Overwhelm." Field-passive — any friendly attacker, while its controller controls SEC_139.
-    $sec139Overwhelm = false;
-    if ($vsDamagedUnit) {   // "a damaged unit" — a damaged BASE must not arm this either
-
-        foreach (GetUnitsInPlay(intval($attacker->Controller ?? $player)) as $u) {
-            if (!empty($u->removed)) continue;
-            if (($u->CardID ?? '') === 'SEC_139') { $sec139Overwhelm = true; break; }
-        }
-    }
-    // LOF_090 Inquisitor's Lightsaber: attached unit gains "While attacking a Force unit, +2/+0."
-    if (_SWUUnitHasUpgrade($attacker, 'LOF_090') && $target !== null && empty($target->removed)
-        && TraitContains($target, 'Force')) $attackPower += 2;
-    // SOR_071 Electrostaff: "While attached unit is defending, the attacker gets -1/-0." If the
-    // defender (host of this upgrade) is being attacked, reduce the attacker's power by 1.
-    if ($target !== null && empty($target->removed) && _SWUUnitHasUpgrade($target, 'SOR_071')) {
-        $attackPower -= 1;   // floored once, below (CR 8.15.4)
-    }
-    // TWI_072 I Have the High Ground: "Each enemy unit gets -4/-0 while attacking that unit this phase."
-    // The marker sits on the protected (defending) unit; reduce the attacker's power by 4 vs it.
-    if ($target !== null && empty($target->removed)
-        && is_array($target->TurnEffects ?? null) && in_array('TWI_072', $target->TurnEffects, true)) {
-        $attackPower -= 4;   // floored once, below (CR 8.15.4)
-    }
-    // IC27_060 Jabba the Hutt: "For this phase, while that unit is defending, the attacker gets +4/+0." One phase marker
-    // per use on the chosen (defending) unit, each +4, and ANY attacker gets it.
-    if ($target !== null && empty($target->removed) && function_exists('_SWUIc27060MarkerCount')) {
-        $attackPower += 4 * _SWUIc27060MarkerCount($target);
-    }
-    // LAW_108 Lando Calrissian: "While this unit is defending, the attacker gets -1/-0."
-    if ($target !== null && empty($target->removed) && ($target->CardID ?? '') === 'LAW_108') {
-        $attackPower -= 1;   // floored once, below (CR 8.15.4)
-    }
-    // JTL_054 Gold Leader: "While this unit is defending, the attacker gets -1/-0."
-    if ($target !== null && empty($target->removed) && ($target->CardID ?? '') === 'JTL_054') {
-        $attackPower -= 1;   // floored once, below (CR 8.15.4)
-    }
-    // HMW_251 Blockade Ship: "Enemy ground units get -1/-0 while attacking."
-    // A CROSS-ARENA aura: the Blockade Ship sits in SPACE and debuffs the GROUND arena, so the source's
-    // own arena is irrelevant and only the ATTACKER's is checked. "While attacking" is unqualified, so it
-    // applies whether the target is a unit or a base — which is why this sits with the other attack-power
-    // adjustments rather than in a target-conditional branch.
-    // "ENEMY" is relative to the Blockade Ship's controller, so the debuff is owed by any attacker whose
-    // OPPONENT fields one. _SWUCountActiveUnitsWithCardID is the blanked-aware count, so a Blockade Ship
-    // that has lost its abilities correctly stops debuffing.
-    // ⚠ It STACKS: HMW_251 is non-unique and each copy is its own continuous effect, so two of them are
-    // -2/-0 (the HMW_145 Origin Tree Shyyyo lesson — count the copies, do not break on the first).
-    if ($attacker !== null && empty($attacker->removed)
-            && strpos((string)$attackerMzID, 'GroundArena') !== false) {
-        $blockade = 0;
-        foreach (OpponentsOf(intval($attacker->Controller ?? 0)) as $bsOpp) {
-            $blockade += _SWUCountActiveUnitsWithCardID(intval($bsOpp), 'HMW_251');
-        }
-        if ($blockade > 0) $attackPower -= $blockade;   // floored once, below (CR 8.15.4)
-    }
-    // SEC_042 Cassian Andor: "While this unit is defending, the attacker gets -2/-0."
-    if ($target !== null && empty($target->removed) && ($target->CardID ?? '') === 'SEC_042') {
-        $attackPower -= 2;   // floored once, below (CR 8.15.4)
-    }
-    // JTL_259 Retrofitted Airspeeder: "While attacking a space unit, this unit gets -1/-0."
-    if (_SWUAttackerGrants($attacker, 'JTL_259') && $target !== null && empty($target->removed)
-        && strpos((string)$targetMzID, 'SpaceArena') !== false) {
-        $attackPower -= 1;   // floored once, below (CR 8.15.4)
+    $hpAsDamage = is_array($attacker->TurnEffects ?? null) && in_array('SWU_HP_AS_DAMAGE', $attacker->TurnEffects);
+    ['attackPower' => $attackPower, 'attackBasePower' => $attackBasePower, 'attackFloorLoss' => $attackFloorLoss,
+        'sor130VsDamaged' => $sor130VsDamaged, 'shd138VsBounty' => $shd138VsBounty, 'shd007Deployed' => $shd007Deployed,
+        'ic27086VsCheap' => $ic27086VsCheap, 'sec139Overwhelm' => $sec139Overwhelm]
+        = _SWUAttackDamage(intval($player), $attacker, $attackerMzID, $target, $targetMzID, $hpAsDamage);
+    // The one-shot bonuses are used up by this attack.
+    if (is_array($attacker->TurnEffects ?? null)) {
+        $attacker->TurnEffects = array_values(array_filter($attacker->TurnEffects,
+            fn($e) => $e !== 'SWU_ATK_DOUBLE' && !preg_match('/^SWU_ATK_POWER_\d+$/', (string)$e)));
     }
     // "Deals combat damage before the defender" ordering — the colloquial "Shoot First". Sources:
     // the SHOOT_FIRST marker (SOR_217 Shoot First grant) OR SOR_198 Han Solo's innate deal-first.
@@ -3379,35 +3419,6 @@ $customDQHandlers["SWUCombatDamage"] = function($player, $parts, $lastDecision) 
         } elseif ($gdDefending && !$defenderFirst) {
             $hasShootFirst = true;
         }
-    }
-    // "+N power for this attack" one-shot bonuses (Surprise Strike SOR_220, attack-with
-    // riders SOR_227/SOR_240). Summed into attack power and consumed so they don't persist
-    // as a stat (the attacker's ObjectCurrentPower is unchanged before/after).
-    if (is_array($attacker->TurnEffects ?? null)) {
-        $keptTE = [];
-        foreach ($attacker->TurnEffects as $te) {
-            if (preg_match('/^SWU_ATK_POWER_(\d+)$/', (string)$te, $atkM)) $attackPower += intval($atkM[1]);
-            else $keptTE[] = $te;
-        }
-        $attacker->TurnEffects = $keptTE;
-    }
-    // One floor, after every addition and subtraction (CR 8.15.4) — Cantina Braggart 0 −2 +Raid 2 attacks for 0.
-    // $attackFloorLoss = how much that floor removed (1 -4 = -3 → 3). A power that GROWS later in this same combat (LAW_086 The Stranger's
-    // defender-first hit raises Grit) is still ONE sum — it must pay back this loss before it adds anything (Petranaki P-45: the -4/-0 of
-    // TWI_072 was floored at 0 first, then Grit's +4 was added to the 0 and the Stranger dealt 4 instead of 1).
-    $attackFloorLoss = max(0, -intval($attackPower));
-    $attackPower = max(0, intval($attackPower));
-    // IC27_126 Saw Gerrera's phase-long double — multiplicative, so after Raid and every "+N for this attack" above.
-    // Not when the attack deals its remaining HP INSTEAD of its power (LOF_206): that replaces power outright.
-    if (!(is_array($attacker->TurnEffects ?? null) && in_array('SWU_HP_AS_DAMAGE', $attacker->TurnEffects))) {
-        $attackPower *= _SWUPowerMultiplier($attacker);
-    }
-    // MULTIPLICATIVE modifiers come LAST (CR v9.0 8.15.2: additive, then subtractive, then multiplicative), after
-    // every addition and subtraction above — SEC_137 Dryden Vos "double this unit's power for this attack".
-    // A value can't go below 0 (CR 8.15.4), so it is the clamped total that doubles. Consumed with the attack.
-    if (is_array($attacker->TurnEffects ?? null) && in_array('SWU_ATK_DOUBLE', $attacker->TurnEffects, true)) {
-        $attackPower = max(0, intval($attackPower)) * 2;
-        $attacker->TurnEffects = array_values(array_filter($attacker->TurnEffects, fn($e) => $e !== 'SWU_ATK_DOUBLE'));
     }
     // "HAD N power" — the power-at-defeat family (SEC_035 Darth Sion "7+", HMW_109 Tireless Magnaguard
     // "5+"). An attacker's power at the moment it is defeated includes everything folded into its ATTACK
@@ -5133,7 +5144,7 @@ function _SWUOfferCombatPreventions(int $activePlayer): bool {
         if (($a->CardID ?? '') !== 'ASH_062' && _SWUAsh062Provider($a) !== null) Ash062PreventTrigger($activePlayer, $aMz);
         // SKY_003 Kylo Ren (deployed) — a friendly unit attacking: its team's Kylo controller may have it deal its remaining HP.
         $sky003Seat = _SWUSky003Provider($a);
-        if ($sky003Seat > 0) Sky003AttackOffer($sky003Seat, intval($a->UniqueID ?? 0));
+        if ($sky003Seat > 0) Sky003AttackOffer($sky003Seat, intval($a->UniqueID ?? 0), _SWUSky003DamageChoice($activePlayer, $a, $aMz));
     }
     // Each defending unit, protected from the attacker's damage (in its controller's frame).
     $defs = array_values(array_filter(explode(',', GetSWUVar('SWU_CURRENT_DEFENDER_UIDS', '')), fn($x) => intval($x) > 0));
@@ -5154,6 +5165,19 @@ function _SWUOfferCombatPreventions(int $activePlayer): bool {
     }
     $playerID = $saved;
     return array_sum(_SWUPendingDecisionsBySeat()) > $before;
+}
+
+// The two numbers the SKY_003 prompt shows: this attack's damage with remaining HP and with power, against its current
+// target. Null when there is no single target to measure (TWI_135 Maul's two defenders) — the prompt then stays wordless.
+function _SWUSky003DamageChoice(int $activePlayer, $attacker, string $attackerMz): ?array {
+    if (count(array_filter(explode(',', GetSWUVar('SWU_CURRENT_DEFENDER_UIDS', '')), fn($x) => intval($x) > 0)) > 1) return null;
+    $uid = intval(GetSWUVar('SWU_CURRENT_DEFENDER_UID', '0'));
+    $targetMz = $uid > 0 ? SWUFindMzByUID($uid) : GetSWUVar('SWU_CURRENT_DEFENDER', '');
+    if ($targetMz === null || $targetMz === '') return null;
+    $target = GetZoneObject($targetMz);
+    if ($target === null) return null;
+    return ['hp'    => _SWUAttackDamage($activePlayer, $attacker, $attackerMz, $target, $targetMz, true)['attackPower'],
+            'power' => _SWUAttackDamage($activePlayer, $attacker, $attackerMz, $target, $targetMz, false)['attackPower']];
 }
 
 // Would COMBAT damage still reach $protected in the current attack? Both prevention offers below are bagged at
@@ -5243,10 +5267,11 @@ function _SWUSky003Provider($attacker): int {
     return 0;
 }
 // Offered ONCE per attack, at the combat commit, to the PASSIVE'S controller (not the attacker's). The attacker rides as a UniqueID.
-function Sky003AttackOffer(int $seat, int $attackerUID): void {
+function Sky003AttackOffer(int $seat, int $attackerUID, ?array $damage = null): void {
     global $playerID; $playerID = $seat;
     DecisionQueueController::AddDecision($seat, 'YESNO', '-', 1,
-        tooltip: 'Have_this_unit_deal_combat_damage_equal_to_its_remaining_HP_instead_of_its_power?');
+        tooltip: $damage === null ? 'Have_this_unit_deal_combat_damage_equal_to_its_remaining_HP_instead_of_its_power?'
+            : "Deal_{$damage['hp']}_combat_damage_(remaining_HP)_instead_of_{$damage['power']}_(power)?");
     DecisionQueueController::AddDecision($seat, 'CUSTOM', "SKY_003_ATTACK|{$attackerUID}", 1);
     SetSWUVar('SWU_PENDING_DEF_REACTION', '1');
 }

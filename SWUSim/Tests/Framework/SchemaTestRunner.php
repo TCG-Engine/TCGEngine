@@ -1992,6 +1992,19 @@ class SchemaTestRunner {
                     }
                 }
 
+            } elseif (preg_match('/^P(\d+)DECISIONNUMBERS:([\d,]+)$/', $line, $m)) {
+                // Only the NUMBERS in the pending prompt, in order — for a prompt that quotes computed amounts
+                // ("deal 5 … instead of 6"). Rewording it does not break the test; a wrong or swapped amount does.
+                $p       = intval($m[1]);
+                $pending = $g->state->pendingDecision($p);
+                if ($pending === null) {
+                    $failures[] = "{$line}: expected a pending decision, but none found";
+                } else {
+                    preg_match_all('/\d+/', (string)($pending->Tooltip ?? ''), $nums);
+                    $got = implode(',', $nums[0]);
+                    if ($got !== $m[2]) $failures[] = "{$line}: expected prompt numbers {$m[2]}, got '{$got}' from '" . ($pending->Tooltip ?? '') . "'";
+                }
+
             } elseif (preg_match('/^P(\d+)DECISIONTOOLTIP:(.+)$/', $line, $m)) {
                 // Exact-match the pending decision's tooltip — lets a test assert an offered pool/amount
                 // that is embedded in the prompt (e.g. "Distribute_up_to_6_Advantage_among_friendly_units")

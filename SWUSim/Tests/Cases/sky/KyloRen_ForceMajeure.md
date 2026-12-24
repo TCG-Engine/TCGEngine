@@ -261,7 +261,7 @@ WithP2GroundArena: SOR_046:1:0
 - P1>AttackGroundArena:0:0
 
 ## EXPECT
-P1DECISIONTOOLTIP:Have_this_unit_deal_combat_damage_equal_to_its_remaining_HP_instead_of_its_power?
+P1DECISIONTYPE:YESNO
 P2GROUNDARENAUNIT:0:DAMAGE:0
 
 ---
