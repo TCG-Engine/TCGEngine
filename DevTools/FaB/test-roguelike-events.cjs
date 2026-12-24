@@ -177,7 +177,10 @@ test('Savage expedition supplies work with every background and only heal after 
             const kit = events.starterLoadout(hero, background, 'savage_lands');
             assert.deepEqual([...base.deck], [...starter.core, ...build.cards]);
             assert.equal(kit.deck.length, base.deck.length + (expanded ? 10 : supplied ? 4 : 0));
-            assert.equal(kit.gear.length, base.gear.length + (expanded ? 3 : supplied ? 2 : 0));
+            assert.deepEqual([...base.gear], [...build.gear, 'ironrot_plate']);
+            const armor = expanded ? ['ironrot_plate', 'ironrot_helm', 'ironrot_gauntlet', 'ironrot_legs']
+                : hero === 'kano' ? [] : ['ironrot_plate'];
+            assert.deepEqual([...kit.gear], [...build.gear, ...armor]);
             if (expanded) {
                 assert.ok(kit.gear.includes('ironrot_legs'));
                 assert.equal(kit.deck.slice(base.deck.length).filter(card => card.endsWith('_blue')).length, 3);

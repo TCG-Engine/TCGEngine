@@ -73,7 +73,7 @@
             const build = starter.backgrounds[background];
             const act = content.world?.regions[campaign]?.act;
             const kit = act?.starterKits?.[hero];
-            const gear = [...build.gear, 'ironrot_plate', ...(kit?.gear ?? [])];
+            const gear = [...build.gear, ...(kit?.gear ?? ['ironrot_plate'])];
             return {gear, inventory: [...gear], deck: [...starter.core, ...build.cards, ...(kit?.cards ?? [])],
                 ...(kit ? {rations: act.trailRecovery} : {})};
         }

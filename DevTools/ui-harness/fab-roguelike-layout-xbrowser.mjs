@@ -634,9 +634,8 @@ for (const name of (process.env.ENGINES || 'chromium,firefox,webkit').split(',')
             await page.reload();
             const start = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
             assert.equal(start.deck.length, size);
-            const supplies = ['ironrot_helm', 'ironrot_gauntlet'];
-            if (hero !== 'Kano') supplies.push('ironrot_legs');
-            assert.deepEqual(start.gear.slice(-supplies.length), supplies);
+            if (hero === 'Kano') assert.deepEqual(start.gear, ['crucible_of_aetherweave']);
+            else assert.deepEqual(start.gear.slice(-4), ['ironrot_plate', 'ironrot_helm', 'ironrot_gauntlet', 'ironrot_legs']);
             assert.deepEqual(start.inventory, start.gear);
         }
 

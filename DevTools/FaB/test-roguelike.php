@@ -84,8 +84,12 @@ if ($content['world'] !== null) {
                 'hero' => $hero, 'background' => $background, 'opponent' => 'rogue001', 'round' => 0,
                 'health' => $starter['startHealth'], 'powers' => [],
                 'deck' => [...$starter['core'], ...$build['cards'], ...$kit['cards']],
-                'gear' => [...$build['gear'], 'ironrot_plate', ...$kit['gear']]];
+                'gear' => [...$build['gear'], ...$kit['gear']]];
             $prepared = FaBRoguelikeEncounter($input);
+            if ($hero === 'kano') {
+                checkRoguelike($prepared['deck']['equipment'] === [] && $prepared['deck']['weapons'] === $build['gear'],
+                    "Kano should start with only his weapon for $background");
+            }
             checkRoguelike($prepared['deck']['mainDeck'] === $input['deck'], "Invalid starting kit for $background");
         }
     }

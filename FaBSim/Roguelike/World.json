@@ -21,21 +21,21 @@
         "wardUsesPerFight": 4,
         "starterKits": {
           "dash": {
-            "gear": ["ironrot_helm", "ironrot_gauntlet", "ironrot_legs"],
+            "gear": ["ironrot_plate", "ironrot_helm", "ironrot_gauntlet", "ironrot_legs"],
             "cards": [
               "zero_to_sixty_red", "zipper_hit_red", "throttle_red", "high_speed_impact_red",
               "t_bone_red", "jump_start_red", "payload_red", "under_loop_blue", "zipper_hit_blue", "zero_to_sixty_blue"
             ]
           },
           "lexi": {
-            "gear": ["ironrot_helm", "ironrot_gauntlet", "ironrot_legs"],
+            "gear": ["ironrot_plate", "ironrot_helm", "ironrot_gauntlet", "ironrot_legs"],
             "cards": [
               "boltn_shot_red", "searing_shot_red", "snatch_red", "entwine_lightning_red",
               "endless_arrow_red", "remorseless_red", "scar_for_a_scar_red", "searing_shot_blue", "boltn_shot_blue", "sleep_dart_blue"
             ]
           },
           "kano": {
-            "gear": ["ironrot_helm", "ironrot_gauntlet"],
+            "gear": [],
             "cards": ["zap_red", "scalding_rain_red", "aether_spindle_red", "zap_blue"]
           }
         },
