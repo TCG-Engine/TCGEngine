@@ -81,16 +81,25 @@ for (const [engine, driver] of Object.entries({ chromium, firefox, webkit })) {
       const btns = [...id('swuPassControl').querySelectorAll('.swu-init-pass-btn:not([hidden]), .swu-m-takeinit:not([hidden]) .swu-m-takeinit-btn')].filter(vis).map((b) => ({ t: b.textContent.trim(), r: R(b) }));
       const clipped = [...id('swuPassControl').querySelectorAll('.swu-init-pass-btn, .swu-m-takeinit-btn')].filter(vis).filter((b) => { const sp = b.querySelector('span'); const bb = b.getBoundingClientRect(), sb = sp.getBoundingClientRect(); return sb.width > bb.width - 8 || sb.right > bb.right - 4; }).map((b) => b.textContent.trim());
       const hs = id('myHandSlot'), hr = R(hs), ft = R(document.querySelector('.swu-m-footer-stack')), hcard = hs.querySelector('[data-mzid]');
-      const hand = { inFooter: document.querySelector('.swu-m-footer-stack').contains(hs), r: hr, ft,
-        hit: hcard ? (() => { const b = hcard.getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!e && hcard.contains(e); })() : null };
+      // The hand is a FAN (Stage 3, 2026-12-24): the slot is tall headroom (starts above the footer on purpose) and each card is tucked behind the band below, so the old
+      // "slot rect inside the footer rect" test no longer holds. What must still be true: the slot belongs to the pinned footer and ends inside it and the viewport, every card's TOP is
+      // on screen, the card really shows (the visible part above the slot bottom is a real chunk of its height), and a tap on a card's visible part reaches a hand card (nothing covers it).
+      const cardEls = [...hs.querySelectorAll('[data-mzid]')], cardRs = cardEls.map((c) => c.getBoundingClientRect());
+      const visFrac = cardRs.map((q) => Math.max(0, Math.min(q.bottom, hr.b) - Math.max(q.top, 0)) / (q.height || 1));
+      const reach = cardEls.length ? (() => { const q = cardRs[cardRs.length - 1], e = document.elementFromPoint(q.x + q.width * 0.5, q.y + Math.min(q.height * 0.25, (hr.b - q.y) * 0.5)); return !!e && !!e.closest('#myHandSlot [data-mzid]'); })() : null;
+      const hand = { inFooter: document.querySelector('.swu-m-footer-stack').contains(hs), r: hr, ft, n: cardEls.length, minTop: cardRs.length ? Math.min(...cardRs.map((q) => q.top)) : null,
+        minVis: visFrac.length ? Math.min(...visFrac) : null, hit: reach };
       const ptr = (n) => { const e = id(n + 'TurnPtr'); return { on: e.classList.contains('is-on'), c: e.style.getPropertyValue('--ptr-c').trim() }; };
       return {
         cls: root.className, rw: root.clientWidth, hscroll: document.documentElement.scrollWidth > innerWidth + 1, rootScroll: root.scrollHeight - root.clientHeight,
         hud: R(id('swuSidebar')), hudPos: getComputedStyle(id('swuSidebar')).position, hudBtns: ['swuUndoBtn', 'swuGearBtn', 'swuChatBtn', 'swuRoundNumber', 'swuPhaseName'].map((i) => vis(id(i))),
         dock: !!id('swuTrayDock'), trayShown: vis(id('swuTray')), logShown: vis(id('swuLogPanel')), oldLabel: !!document.querySelector('#swuMobileRoot > #swuSidebar #swuLogLabel'),
         radius: [mine, theirs].map((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius)),
-        outsideMine: inside(mine, ['myBaseSlot', 'myLeaderSlot', 'mySpaceArenaSlot', 'myGroundArenaSlot', 'myHandSlot', 'myPileRow', 'swuMyWho', 'swuMyResBadge', 'swuPassControl']),
+        outsideMine: inside(mine, ['myBaseSlot', 'myLeaderSlot', 'mySpaceArenaSlot', 'myGroundArenaSlot', 'myPileRow', 'swuMyWho', 'swuMyResBadge', 'swuPassControl']),
         outsideTheirs: inside(theirs, ['theirBaseSlot', 'theirLeaderSlot', 'theirSpaceArenaSlot', 'theirGroundArenaSlot', 'theirPileRow', 'swuTheirWho', 'swuTheirResBadge', 'swuTheirHandPile']),
+        // The fanned hand: #myHandSlot is not in the full-containment list above (its box includes transparent, click-through headroom for a lifted card, which pokes ABOVE the mat on short screens).
+        // Its HORIZONTAL extent must still sit inside the mat, whatever the card count (the fixture hand can be a single card, so measuring card boxes would be vacuous).
+        fanOut: (() => { const sl = id('myHandSlot').getBoundingClientRect(), mr = mine.getBoundingClientRect(); return { slot: [Math.round(sl.left), Math.round(sl.right)], mat: [Math.round(mr.left), Math.round(mr.right)], out: sl.left < mr.left - 1 || sl.right > mr.right + 1 }; })(),
         mineR: R(mine), theirsR: R(theirs), mine: pileInfo('my'), theirs: pileInfo('their'),
         names: [id('swuMyName').textContent, id('swuTheirName').textContent],
         chipIn: ctrl && ctrl.parentNode && ctrl.parentNode.id, ghosts: [...document.querySelectorAll('.swu-band-noinit')].filter(vis).length,
@@ -108,6 +117,7 @@ for (const [engine, driver] of Object.entries({ chromium, firefox, webkit })) {
     check(tag, 'mats are ROUNDED (>= 14px)', m.radius.every((r) => r >= 14), JSON.stringify(m.radius));
     check(tag, "every seat's content sits INSIDE its own mat (mine)", m.outsideMine.length === 0, m.outsideMine.join(','));
     check(tag, "every seat's content sits INSIDE its own mat (theirs)", m.outsideTheirs.length === 0, m.outsideTheirs.join(','));
+    check(tag, "the fanned hand's slot sits horizontally INSIDE my mat (its transparent lift headroom above the mat is not content)", !m.fanOut.out, JSON.stringify(m.fanOut));
     check(tag, 'their mat is above mine, they do not overlap', m.theirsR.b <= m.mineR.y + 1, JSON.stringify([m.theirsR, m.mineR]));
     for (const [who, p] of [['mine', m.mine], ['theirs', m.theirs]]) {
       const xs = p.kids.map((k) => k.x);
@@ -125,7 +135,7 @@ for (const [engine, driver] of Object.entries({ chromium, firefox, webkit })) {
     check(tag, 'resources are text lines, no pip rows (phone), and credits only when there are some', /Resources/.test(m.meters[0] || '') && /Resources/.test(m.meters[1] || '') && m.pipRows === 0, JSON.stringify([m.meters, m.pipRows]));
     check(tag, 'line 3 buttons: [Initiative][Pass] side by side, in the viewport, "Initiative" never Keep/Take', m.btns.length === 2 && m.btns[0].t === 'Initiative' && m.btns[1].t === 'Pass' && Math.abs(m.btns[0].r.y - m.btns[1].r.y) <= 2 && m.btns[1].r.r <= m.iw + 0.5 && m.btns[0].r.x >= 0 && m.btns[1].r.b <= m.ih + 1, JSON.stringify(m.btns));
     check(tag, 'the button labels fit their buttons (nothing clipped, "INITIATIVE" included)', m.clipped.length === 0, JSON.stringify(m.clipped));
-    check(tag, 'the HAND is in the pinned footer, inside the viewport, and a tap on its card reaches it (the footer does not cover it)', m.hand.inFooter && m.hand.r.b <= m.hand.ft.b + 1 && m.hand.r.y >= m.hand.ft.y - 1 && m.hand.r.b <= m.ih + 1 && m.hand.hit === true, JSON.stringify(m.hand));
+    check(tag, 'the fanned HAND is in the pinned footer (its slot ends inside the footer + viewport), every card top is on screen, >=40% of each card shows, and a tap on a card reaches it (the footer does not cover it)', m.hand.inFooter && m.hand.n > 0 && m.hand.r.b <= m.hand.ft.b + 1 && m.hand.r.b > m.hand.ft.y && m.hand.r.b <= m.ih + 1 && m.hand.minTop >= 0 && m.hand.minVis >= 0.4 && m.hand.hit === true, JSON.stringify(m.hand));
     check(tag, 'Pass is pinned in reach (the sticky footer ends inside the viewport)', m.footer.b <= m.ih + 1 && m.footer.b >= m.ih - 40, JSON.stringify([m.footer, m.ih]));
     check(tag, 'exactly one turn pointer is lit, in its base colour', m.ptrs.filter((p) => p.on).length === 1 && m.ptrs.filter((p) => p.on).every((p) => /\S/.test(p.c)), JSON.stringify(m.ptrs));
     check(tag, "the opponent's hand slot stays hidden (summarised by the pile)", !m.inactiveHandSlot);
@@ -176,7 +186,11 @@ for (const [engine, driver] of Object.entries({ chromium, firefox, webkit })) {
     const rp = await page.evaluate(() => { const e = document.getElementById('myResourcesSlot'), b = e.getBoundingClientRect(); return { open: e.classList.contains('is-open'), w: b.width, bottom: b.bottom, ih: innerHeight, shown: getComputedStyle(e).display !== 'none' }; });
     check(tag, 'tapping "You · Resources" opens the resource panel (a slide-up inside the viewport)', rp.open && rp.shown && rp.w > 200 && rp.bottom <= rp.ih + 1, JSON.stringify(rp));
     await page.screenshot({ path: join(OUT, `${engine}-${w}x${h}-resources.png`) });
-    await page.click('#swuMyResBadge .swu-res-badge-btn'); await page.waitForTimeout(200);
+    // Owner 2026-12-24: the open panel (bottom sheet) now covers the badge, which lives in the pinned footer line, so the badge no longer toggles it.
+    // It closes by tapping ELSEWHERE (the HUD's round label, a non-interactive spot).
+    await page.mouse.click(40, 44); await page.waitForTimeout(300);
+    const rpClosed = await page.evaluate(() => !document.getElementById('myResourcesSlot').classList.contains('is-open'));
+    check(tag, 'tapping elsewhere (the HUD) closes the resource panel', rpClosed, String(rpClosed));
 
     // ── sticky HUD + Pass stay put while the board scrolls ──────────────────────────────────────────────────────────
     await page.evaluate(() => { const r = document.getElementById('swuMobileRoot'); r.scrollTop = r.scrollHeight; }); await page.waitForTimeout(300);

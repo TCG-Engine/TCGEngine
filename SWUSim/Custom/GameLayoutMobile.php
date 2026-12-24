@@ -945,7 +945,10 @@ html:has(#swuMobileRoot.swu-m2:not(.swu-m3)) #turn-miasma-overlay .turn-edge-gly
     clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
 }
 /* MY band: line 1 (You · resources), line 2 (name · chip) */
-#swuMobileRoot.swu-m2 .swu-m-l1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+#swuMobileRoot.swu-m2 .swu-m-l1 { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 24px; }
+#swuMobileRoot.swu-m2 .swu-m-wholine { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin: 6px 0 3px; padding: 0 2px; }   /* 6px: the clipped foot of the fan never touches the text */
+#swuMobileRoot.swu-m2 .swu-m-wholine > .swu-band-who { flex: 1 1 auto; min-width: 0; }
+#swuMobileRoot.swu-m2 .swu-m-wholine > .swu-m-l1 { flex: none; }
 #swuMobileRoot.swu-m2 .swu-band-role { display: block; font: 700 10px/1 var(--swu-font-label); letter-spacing: 0.185em; text-transform: uppercase;
     color: rgba(198,208,220,0.62); text-shadow: 0 1px 4px rgba(0,0,0,0.85); }
 #swuMobileRoot.swu-m2 .swu-band-who { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 24px; }
@@ -1077,7 +1080,7 @@ html:has(#swuMobileRoot.swu-m2:not(.swu-m3)) #turn-miasma-overlay .turn-edge-gly
     color: rgba(198,208,220,0.62); text-shadow: 0 1px 4px rgba(0,0,0,0.85); white-space: nowrap; }
 #swuMobileRoot.swu-m2 .swu-band-pipsn b { font-size: 13px; letter-spacing: 0; color: #eef2f6; }
 #swuMobileRoot.swu-m2 .swu-band-pips--credit .swu-band-pipsn b { color: #f2d98f; }
-#swuMobileRoot.swu-m2 #swuMatMine .swu-m-l1 .swu-band-meters { flex-direction: row; align-items: center; gap: 12px; }
+#swuMobileRoot.swu-m2 #swuMyWholine .swu-m-l1 .swu-band-meters { flex-direction: row; align-items: center; gap: 12px; }
 </style>
 
 
@@ -1541,6 +1544,10 @@ html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-tbl-name::befor
     content: attr(data-role); display: block; margin-bottom: 3px;
     font: 700 10px/1 var(--swu-font-label); letter-spacing: 0.185em; color: rgba(198,208,220,0.62); text-shadow: 0 1px 4px rgba(0,0,0,0.85);
 }
+/* owner 2026-12-24: no "You" label on any board (Teammate / Opponent keep theirs) */
+html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-tbl-name[data-role="You"]::before,
+html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-tbl-name[data-role="You"]::before,
+#swuMobileRoot.swu-t2 .swu-tbl-name[data-role="You"]::before { content: none; display: none; }
 /* the initiative token, as the band's gold chip beside the name — present on the HOLDER's band only (updateInitiative() parks it there) */
 html.swu-table-wide #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control,
 html:not(.swu-table-wide) #swuMobileRoot.swu-t2 .swu-m-band .swu-init-control { order: 2; flex: none; width: auto; height: auto; flex-direction: row; gap: 0; margin: 0; }
@@ -1771,24 +1778,25 @@ html:not(.swu-table-wide) #swuMobileRoot.swu-t2.swu-table3 { grid-template-rows:
             <div class="swu-m-arena-col"><div class="swu-arena-glow" aria-hidden="true"></div><div class="swu-m-label">My Ground</div>
                 <div id="myGroundArenaSlot" class="swu-m-scroll"></div></div>
         </div>
-        <!-- Band line 1: You · Resources · Credits. The badge keeps its engine ids; the band paints its own text beside the count. -->
-        <div class="swu-m-l1">
-            <span class="swu-band-role">You</span>
-            <div id="swuMyResBadge" class="swu-res-badge" data-motion-anchor="myResources-0">
-                <div class="swu-res-badge-btn is-clickable" title="View your resources" onclick="swuToggleMyResources()">
-                    <img class="swu-res-img" src="./Assets/Icons/swusim-resource-badge.webp" alt="Resources">
-                    <span id="swuMyResCount">0/0</span>
-                </div>
-            </div>
-        </div>
-        <!-- Band line 2: the name, and the initiative chip (updateInitiative() moves the token here when you hold it). -->
-        <div id="swuMyWho" class="swu-band-who"><span id="swuMyName" class="swu-band-name"></span><span class="swu-band-noinit">No Initiative</span></div>
         <!-- The pinned footer: your HAND, then band line 3 — Purge ‖ Discard · Deck │ [Initiative][Pass]. Both are sticky, so the hand and
              Pass are always in reach. ⚠ The hand has to be INSIDE the pinned part: with only the band pinned, the content (HUD + mats) is
              taller than a phone, so at load the pinned band sat ON TOP of the hand and swallowed taps on it (found by swusim-discard-pile-pick). -->
         <div class="swu-m-footer-stack">
         <div class="swu-m-section is-mine"><div class="swu-m-label">My Hand</div>
             <div id="myHandSlot" class="swu-m-scroll"></div></div>
+        <!-- The name line (owner 2026-12-24: no "You" label; the name + initiative chip and the resources moved INTO the pinned footer, directly above the piles, so they never float over units):
+             name · the initiative chip (updateInitiative() moves the token into #swuMyWho when you hold it) on the left, resources (+ credits) on the right. The badge keeps its engine ids. -->
+        <div id="swuMyWholine" class="swu-m-wholine">
+            <div id="swuMyWho" class="swu-band-who"><span id="swuMyName" class="swu-band-name"></span><span class="swu-band-noinit">No Initiative</span></div>
+            <div class="swu-m-l1">
+                <div id="swuMyResBadge" class="swu-res-badge" data-motion-anchor="myResources-0">
+                    <div class="swu-res-badge-btn is-clickable" title="View your resources" onclick="swuToggleMyResources()">
+                        <img class="swu-res-img" src="./Assets/Icons/swusim-resource-badge.webp" alt="Resources">
+                        <span id="swuMyResCount">0/0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div id="swuMyControlBand" class="swu-m-band is-mine">
             <!-- Initiative token default home; updateInitiative() moves it into #swuMyWho / #swuTheirWho -->
             <div id="swuInitControl" class="swu-init-control">
@@ -2327,5 +2335,284 @@ html:not(.swu-table-wide) #swuMobileRoot.swu-t2.swu-table3 { grid-template-rows:
     });
   })();
 </script>
+
+<?php if ($swuTblOn) { ?>
+<!-- ════════ MY HAND: FULL CARDS, FANNED — TABLE layout (3P / 4P / 2v2) — gameboard redesign fan Stage 2, owner 2026-12-23 ════════
+     The same Arena fan as the 2P desktop board (GameLayout.php #swuHandFanCss — a table-scoped COPY of its knobs/hover/script, so the 2P output is untouched). TABLE ONLY: the phone never emits this block,
+     and window.SWU_HAND_FULLCARDS (read by the generated hand render) is set here only. Scoped to #swuMobileRoot.swu-t2, ONE rule set for wide AND narrow:
+       • the hand SLOT is lifted out of its row (position:absolute, bottom = the row's bottom edge) and made tall enough to hold the visible fan + the headroom a hovered card rises into; it is click-through, only the CARDS take the pointer;
+       • the wrapper clips at the row's bottom edge: that edge is the WINDOW edge for the 4P / 2v2 wide strip (fixed at bottom:0) and the top of the footer band for the 3P table and the narrow stack, so the tucked part of every card
+         sits "behind" the band / the screen edge. The hovered card lifts clear of that edge and covers whatever is above it (owner: cover text, never go behind it).
+       • --tfan-h is the row's height (wide 4P strip: --t2-handrow-h; otherwise cardsize + 24px, as the shared static row): card height = --tfan-h x --swu-fan-size.
+     ⚠ ALL the tuning knobs are the custom properties in the first rule below (they live on the table root, not on <html>). -->
+<style id="swuTableFanCss">
+html.swu-hand-fan #swuMobileRoot.swu-t2 {
+    --swu-fan-size:        1.45;
+    --swu-fan-tuck:        0.35;
+    --swu-fan-min-visible: 0.28;
+    --swu-fan-rot-max:     8;
+    --swu-fan-rot-step:    2.6;
+    --swu-fan-gap:         6px;
+    --swu-fan-max-h:       300px;
+    --swu-fan-hover-scale: 1.12;
+    --swu-fan-spread:      14px;
+    --swu-fan-edge-gap:    12px;
+    --swu-fan-dur-in:      300ms;
+    --swu-fan-dur-out:     260ms;
+    --swu-fan-ease-in:     300ms cubic-bezier(0.3, 0.6, 0.25, 1);
+    --swu-fan-ease-out:    260ms cubic-bezier(0.3, 0.5, 0.3, 1);
+    --tfan-h:              calc(var(--swu-cardsize, 80px) + 24px);        /* 3P table + the narrow stack: the shared static hand row */
+    /* derived — leave alone */
+    --swu-fan-card-h:   min(calc(var(--tfan-h) * var(--swu-fan-size)), var(--swu-fan-max-h));
+    --swu-fan-card-w:   calc(var(--swu-fan-card-h) * 0.7166);
+    --swu-fan-vis:      calc(var(--swu-fan-card-h) * (1 - var(--swu-fan-tuck)));
+    --swu-fan-lift:     calc(var(--swu-fan-card-h) * var(--swu-fan-tuck) + var(--swu-fan-edge-gap) + 5px);
+    --swu-fan-head:     calc(var(--swu-fan-card-h) * (var(--swu-fan-tuck) + var(--swu-fan-hover-scale) - 1) + var(--swu-fan-edge-gap) + 8px);
+    --swu-fan-overhang: calc(var(--swu-fan-card-h) * 0.09);
+}
+html.swu-hand-fan.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) { --tfan-h: var(--t2-handrow-h); }   /* 4P / 2v2 wide: the full-width strip at the window edge */
+/* the section that holds my slot: the anchor for the absolute slot, above the arenas/bands so the lifted card covers them */
+html.swu-hand-fan #swuMobileRoot.swu-t2 .swu-tcol > [data-trow="hand"]:has(> #myHandSlot) { position: relative; z-index: 40 !important; overflow: visible; }   /* above the bands / the Initiative-Pass cluster (7) so a lifted card COVERS their text, never slides behind it */
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandSlot {
+    position: absolute; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: calc(var(--swu-fan-vis) + var(--swu-fan-head)) !important; min-height: 0 !important;
+    box-sizing: border-box; padding: 0 !important; margin: 0; display: block; overflow: visible; pointer-events: none; background: none; }
+html.swu-hand-fan.swu-table-wide #swuMobileRoot.swu-t2:not(.swu-table3) #myHandSlot { left: var(--t2-hand-gap); right: calc(var(--t2-actions-w) + var(--t2-hand-gap) * 2); width: auto !important; }   /* !important: the strip's own `.swu-m-scroll{width:100%}` is more specific */   /* the cluster sits over the strip's right end */
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper { box-sizing: border-box; width: 100%; max-width: 100%; height: 100%; margin: 0; padding: var(--swu-fan-head) var(--swu-fan-overhang) 0;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; pointer-events: none; }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper::-webkit-scrollbar { display: none; }
+/* fallback only: a hand too long to keep each card >= --swu-fan-min-visible scrolls, and the scrollbar comes back so it is discoverable */
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper:has(#myHand[data-fan="scroll"]) { scrollbar-width: thin; scrollbar-color: rgba(196,208,220,0.55) transparent; pointer-events: none; }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper:has(#myHand[data-fan="scroll"])::-webkit-scrollbar { display: block; height: 6px; }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper:has(#myHand[data-fan="scroll"])::-webkit-scrollbar-thumb { background: rgba(196,208,220,0.55); border-radius: 3px; }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand { gap: 0 !important; align-items: flex-start !important; justify-content: safe center !important; height: var(--swu-fan-vis) !important; min-height: var(--swu-fan-vis); min-width: 100%; }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span[id] { pointer-events: auto; transform-origin: 50% 60%; z-index: 1;
+    transform: translateY(var(--fy, 0px)) rotate(var(--fr, 0deg));
+    transition: transform var(--swu-fan-ease-out), translate var(--swu-fan-ease-out), transform-origin var(--swu-fan-ease-out), filter var(--swu-fan-ease-out), z-index 0s linear var(--swu-fan-dur-out);
+    will-change: transform; filter: drop-shadow(-5px 2px 6px rgba(0, 0, 0, 0.5)); }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand img { height: var(--swu-fan-card-h) !important; width: var(--swu-fan-card-w) !important; max-width: none !important; border-radius: 9px; object-fit: cover; }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper .selectable-card.swu-fan-lift,
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper .selectable-card.selected-inline {
+    transform: translateY(calc(-1 * var(--swu-fan-lift))) rotate(0deg) scale(var(--swu-fan-hover-scale)); transform-origin: 50% 100%; z-index: 30;
+    transition: transform var(--swu-fan-ease-in), translate var(--swu-fan-ease-in), transform-origin var(--swu-fan-ease-in), filter var(--swu-fan-ease-in), z-index 0s; }
+@media (hover: hover) { html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper .selectable-card:hover {
+    transform: translateY(calc(-1 * var(--swu-fan-lift))) rotate(0deg) scale(var(--swu-fan-hover-scale)); transform-origin: 50% 100%; z-index: 30;
+    transition: transform var(--swu-fan-ease-in), translate var(--swu-fan-ease-in), transform-origin var(--swu-fan-ease-in), filter var(--swu-fan-ease-in), z-index 0s; } }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper .selectable-card.swu-fan-lift { filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.65)); }
+@media (hover: hover) { html.swu-hand-fan #swuMobileRoot.swu-t2 #myHandWrapper .selectable-card:hover { filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.65)); } }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span.swu-fan-lift + span { translate: var(--swu-fan-spread) 0; }
+@media (hover: hover) { html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span:hover + span { translate: var(--swu-fan-spread) 0; } }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span.swu-fan-lift + span + span { translate: calc(var(--swu-fan-spread) / 2) 0; }
+@media (hover: hover) { html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span:hover + span + span { translate: calc(var(--swu-fan-spread) / 2) 0; } }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span:has(+ span.swu-fan-lift) { translate: calc(-1 * var(--swu-fan-spread)) 0; }
+@media (hover: hover) { html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span:has(+ span:hover) { translate: calc(-1 * var(--swu-fan-spread)) 0; } }
+html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span:has(+ span + span.swu-fan-lift) { translate: calc(-0.5 * var(--swu-fan-spread)) 0; }
+@media (hover: hover) { html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span:has(+ span + span:hover) { translate: calc(-0.5 * var(--swu-fan-spread)) 0; } }
+@media (prefers-reduced-motion: reduce) { html.swu-hand-fan #swuMobileRoot.swu-t2 #myHand > span[id] { transition: none; } }
+</style>
+<script>
+(function () {
+    // before the first render: ask the generated hand render for the full-card art (NextTurnRender.php's `_hf_my`). Table only.
+    window.SWU_HAND_FULLCARDS = true;
+    document.documentElement.classList.add('swu-hand-fan');
+    document.addEventListener('error', function (e) {      // a missing full-art file falls back to the crop of the same card
+        var t = e.target; if (!t || t.tagName !== 'IMG' || !t.closest || !t.closest('#myHand')) return;
+        if (t.dataset.fanFallback || t.src.indexOf('/WebpImages/') < 0) return;
+        t.dataset.fanFallback = '1'; t.src = t.src.replace('/WebpImages/', '/concat/');
+    }, true);
+    var root = null;
+    function num(name, dflt) { var v = parseFloat(getComputedStyle(root).getPropertyValue(name)); return isFinite(v) ? v : dflt; }
+    // TOUCH MODEL (owner 2026-12-24, iPad: the first tap used to PLAY the card). Only where the primary input cannot hover ((hover: none): iPad / phone). A mouse (hover: hover) never enters this: it keeps the pure-CSS :hover lift.
+    // First tap on a card LIFTS it (class swu-fan-lift = the same pose as :hover); a tap on the lifted card lets the click through = PLAYS it; a tap anywhere else lowers it. Capture phase, so the first tap never reaches the card's onclick.
+    // During a decision (SelectionMode.active) a single tap selects as before. The engine rewrites #myHand on every redraw, so the class is re-applied by id + art src.
+    var lifted = null;
+    function touchOnly() { return !!(window.matchMedia && window.matchMedia('(hover: none)').matches); }
+    function srcOf(sp) { var im = sp.querySelector('img'); return im ? im.getAttribute('src') : ''; }
+    function lower() { lifted = null; var l = document.querySelectorAll('#myHand > span.swu-fan-lift'); for (var i = 0; i < l.length; i++) l[i].classList.remove('swu-fan-lift'); }
+    document.addEventListener('click', function (e) {
+        if (!touchOnly()) return;
+        var t = e.target, card = t && t.closest ? t.closest('#myHand > span[id]') : null;
+        if (!card) { if (lifted) lower(); return; }
+        if (window.SelectionMode && window.SelectionMode.active) { if (lifted) lower(); return; }
+        if (lifted && lifted.id === card.id) { lower(); return; }
+        e.preventDefault(); e.stopPropagation();
+        lower(); lifted = { id: card.id, src: srcOf(card) }; card.classList.add('swu-fan-lift');
+    }, true);
+    // iOS WebKit fires NO click for a tap on a non-interactive element (a delegated document click never sees it), so "tap elsewhere lowers" listens to pointerdown too.
+    document.addEventListener('pointerdown', function (e) {
+        if (!lifted || !touchOnly()) return;
+        var t = e.target; if (t && t.closest && t.closest('#myHand > span[id]')) return;
+        lower();
+    }, true);
+    var busy = false;
+    function fan() {
+        if (busy) return; busy = true;
+        try {
+            root = root || document.getElementById('swuMobileRoot');
+            var wrap = document.getElementById('myHandWrapper'), hand = document.getElementById('myHand'); if (!wrap || !hand || !root) return;
+            var cards = Array.prototype.filter.call(hand.children, function (c) { return c.id && c.tagName === 'SPAN'; }); var n = cards.length; if (!n) return;
+            var cw = cards[0].offsetWidth; if (!(cw > 0)) return;
+            var cs = getComputedStyle(wrap), W = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            var minVis = num('--swu-fan-min-visible', 0.28), rotMax = num('--swu-fan-rot-max', 8), rotStep = num('--swu-fan-rot-step', 2.6), gap = num('--swu-fan-gap', 6);
+            var slotW = cw + 2;
+            var step = n > 1 ? Math.min(slotW + gap, (W - 4 - slotW) / (n - 1)) : 0;
+            var minStep = Math.max(2, cw * minVis), over = false;
+            if (n > 1 && step < minStep) { step = minStep; over = true; }
+            var c = (n - 1) / 2, dTh = n > 1 ? Math.min(rotStep, rotMax / c) : 0;
+            var R = dTh > 0 ? step / (dTh * Math.PI / 180) : 0;
+            var keep = false;
+            for (var i = 0; i < n; i++) {
+                var th = (i - c) * dTh, y = R > 0 ? R * (1 - Math.cos(th * Math.PI / 180)) : 0, sp = cards[i];
+                sp.style.setProperty('--fr', th.toFixed(2) + 'deg'); sp.style.setProperty('--fy', y.toFixed(1) + 'px');
+                sp.style.marginLeft = (i === 0 ? 1 : (step - slotW + 1)) + 'px';
+                if (lifted) { var on = (sp.id === lifted.id && srcOf(sp) === lifted.src); if (on) keep = true; sp.classList.toggle('swu-fan-lift', on); }
+            }
+            if (lifted && !keep) lifted = null;
+            hand.dataset.fan = over ? 'scroll' : 'fit';
+        } finally { busy = false; }
+    }
+    function watch() {
+        var slot = document.getElementById('myHandSlot'); if (!slot) return;
+        new MutationObserver(fan).observe(slot, { childList: true, subtree: true });
+        if (window.ResizeObserver) new ResizeObserver(fan).observe(slot);
+        window.addEventListener('resize', fan); fan();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+    setInterval(fan, 700);
+})();
+</script>
+<?php } ?>
+
+<?php if ($swuM2) { ?>
+<!-- ════════ MY HAND: FULL CARDS, FANNED — PHONE (2P and 3P/4P Twin Suns boards) — gameboard redesign fan Stage 3, owner 2026-12-23 ════════
+     The same Arena fan as the 2P desktop board and the table (a phone-scoped COPY of their knobs/script: those outputs are untouched). PHONE ONLY: emitted for the redesigned phone board ($swuM2), never for the table
+     or for the Always Two / legacy boards (they keep the square crops); window.SWU_HAND_FULLCARDS (read by the generated hand render) is set here only.
+       • the hand SECTION (inside the pinned footer stack) is exactly as tall as the VISIBLE part of the fan; the slot is lifted out of it (absolute, bottom = the section's bottom edge, i.e. the top of the band line below),
+         tall enough to hold the headroom a lifted card rises into, and click-through: only the CARDS take the pointer. The wrapper clips at that bottom edge, so the tucked part of each card sits "behind" the band.
+       • TOUCH MODEL (no hover on a phone): the first tap on a card LIFTS it (straightens, grows, comes to the front = the preview); a tap on the lifted card PLAYS it (the engine's own click handler); a tap anywhere else lowers it.
+         While a DECISION is picking cards (SelectionMode.active) a single tap selects, exactly as before.
+       • --swu-fan-card-h = clamp(84px, min(26vw, 21vh), 140px): sized off the screen so a portrait phone gets a ~100px card and a landscape phone (short) a ~84px one.
+     ⚠ ALL the tuning knobs are the custom properties in the first rule below (on the phone root, not on <html>). -->
+<style id="swuPhoneFanCss">
+/* 2P phone has ~240px of spare board height (owner 2026-12-24: "make the 2P phone fan cards a little bigger"): ~117px at 390x844 instead of ~101px. The 3P/4P phone (.swu-m3) keeps the smaller size. */
+html.swu-hand-fan #swuMobileRoot.swu-m2:not(.swu-m3) { --swu-fan-card-h: clamp(84px, min(30vw, 24vh), 160px); }
+html.swu-hand-fan #swuMobileRoot.swu-m2 {
+    --swu-fan-card-h:      clamp(84px, min(26vw, 21vh), 140px);
+    --swu-fan-tuck:        0.40;   /* fraction of the card's height tucked behind the band below */
+    --swu-fan-min-visible: 0.28;
+    --swu-fan-rot-max:     8;
+    --swu-fan-rot-step:    2.6;
+    --swu-fan-gap:         4px;
+    --swu-fan-hover-scale: 1.3;    /* the LIFTED card's size: big enough to read, a phone has no hover zoom */
+    --swu-fan-spread:      12px;
+    --swu-fan-edge-gap:    10px;
+    --swu-fan-dur-in:      240ms;
+    --swu-fan-dur-out:     200ms;
+    --swu-fan-ease-in:     240ms cubic-bezier(0.3, 0.6, 0.25, 1);
+    --swu-fan-ease-out:    200ms cubic-bezier(0.3, 0.5, 0.3, 1);
+    /* derived — leave alone */
+    --swu-fan-card-w:   calc(var(--swu-fan-card-h) * 0.7166);
+    --swu-fan-vis:      calc(var(--swu-fan-card-h) * (1 - var(--swu-fan-tuck)));
+    --swu-fan-lift:     calc(var(--swu-fan-card-h) * var(--swu-fan-tuck) + var(--swu-fan-edge-gap) + 5px);
+    --swu-fan-head:     calc(var(--swu-fan-card-h) * (var(--swu-fan-tuck) + var(--swu-fan-hover-scale) - 1) + var(--swu-fan-edge-gap) + 8px);
+    --swu-fan-overhang: calc(var(--swu-fan-card-h) * 0.09);
+}
+/* the section that holds my slot: as tall as the visible fan, the anchor for the absolute slot, above everything in the footer stack so the lifted card COVERS the band text (never slides behind it) */
+html.swu-hand-fan #swuMobileRoot.swu-m2 .swu-m-footer-stack > .swu-m-section.is-mine { position: relative; z-index: 40; overflow: visible; height: var(--swu-fan-vis); min-height: 0; flex: none; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 .swu-m-footer-stack > .swu-m-section.is-mine > .swu-m-label { display: none; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHandSlot {
+    position: absolute; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: calc(var(--swu-fan-vis) + var(--swu-fan-head)) !important; min-height: 0 !important;
+    box-sizing: border-box; padding: 0 !important; margin: 0; display: block; overflow: visible; pointer-events: none; background: none; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHandWrapper { box-sizing: border-box; width: 100%; max-width: 100%; height: 100%; margin: 0; padding: var(--swu-fan-head) var(--swu-fan-overhang) 0;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; pointer-events: none; -webkit-overflow-scrolling: touch; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHandWrapper::-webkit-scrollbar { display: none; }
+/* fallback only: a hand too long to keep each card >= --swu-fan-min-visible scrolls sideways, and a thin scrollbar comes back so it is discoverable */
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHandWrapper:has(#myHand[data-fan="scroll"]) { scrollbar-width: thin; scrollbar-color: rgba(196,208,220,0.55) transparent; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHandWrapper:has(#myHand[data-fan="scroll"])::-webkit-scrollbar { display: block; height: 4px; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHandWrapper:has(#myHand[data-fan="scroll"])::-webkit-scrollbar-thumb { background: rgba(196,208,220,0.55); border-radius: 3px; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHand { gap: 0 !important; align-items: flex-start !important; justify-content: safe center !important; height: var(--swu-fan-vis) !important; min-height: var(--swu-fan-vis); min-width: 100%; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHand > span[id] { pointer-events: auto; transform-origin: 50% 60%; z-index: 1;
+    transform: translateY(var(--fy, 0px)) rotate(var(--fr, 0deg));
+    transition: transform var(--swu-fan-ease-out), translate var(--swu-fan-ease-out), transform-origin var(--swu-fan-ease-out), filter var(--swu-fan-ease-out), z-index 0s linear var(--swu-fan-dur-out);
+    will-change: transform; filter: drop-shadow(-3px 2px 4px rgba(0, 0, 0, 0.5)); -webkit-tap-highlight-color: transparent; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHand img { height: var(--swu-fan-card-h) !important; width: var(--swu-fan-card-w) !important; max-width: none !important; border-radius: 7px; object-fit: cover; }
+/* lifted (a tap; .swu-fan-lift is set by the script below) / marked by a decision: straighten, grow, come to the front. :hover only where a real pointer exists (a phone's sticky :hover would lift the last-tapped card forever). */
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHandWrapper .selectable-card.swu-fan-lift,
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHandWrapper .selectable-card.selected-inline {
+    transform: translateY(calc(-1 * var(--swu-fan-lift))) rotate(0deg) scale(var(--swu-fan-hover-scale)); transform-origin: 50% 100%; z-index: 30; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.7));
+    transition: transform var(--swu-fan-ease-in), translate var(--swu-fan-ease-in), transform-origin var(--swu-fan-ease-in), filter var(--swu-fan-ease-in), z-index 0s; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHand > span.swu-fan-lift + span                { translate: var(--swu-fan-spread) 0; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHand > span.swu-fan-lift + span + span         { translate: calc(var(--swu-fan-spread) / 2) 0; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHand > span:has(+ span.swu-fan-lift)           { translate: calc(-1 * var(--swu-fan-spread)) 0; }
+html.swu-hand-fan #swuMobileRoot.swu-m2 #myHand > span:has(+ span + span.swu-fan-lift)    { translate: calc(-0.5 * var(--swu-fan-spread)) 0; }
+@media (prefers-reduced-motion: reduce) { html.swu-hand-fan #swuMobileRoot.swu-m2 #myHand > span[id] { transition: none; } }
+</style>
+<script>
+(function () {
+    // before the first render: ask the generated hand render for the full-card art (NextTurnRender.php's `_hf_my`). Phone board only.
+    window.SWU_HAND_FULLCARDS = true;
+    document.documentElement.classList.add('swu-hand-fan');
+    document.addEventListener('error', function (e) {      // a missing full-art file falls back to the crop of the same card
+        var t = e.target; if (!t || t.tagName !== 'IMG' || !t.closest || !t.closest('#myHand')) return;
+        if (t.dataset.fanFallback || t.src.indexOf('/WebpImages/') < 0) return;
+        t.dataset.fanFallback = '1'; t.src = t.src.replace('/WebpImages/', '/concat/');
+    }, true);
+    var root = null, lifted = null;     // lifted = { id, src } of the card a tap raised (the engine rewrites #myHand on every redraw, so the class is re-applied by id)
+    function num(name, dflt) { var v = parseFloat(getComputedStyle(root).getPropertyValue(name)); return isFinite(v) ? v : dflt; }
+    function srcOf(sp) { var im = sp.querySelector('img'); return im ? im.getAttribute('src') : ''; }
+    function lower() { lifted = null; var l = document.querySelectorAll('#myHand > span.swu-fan-lift'); for (var i = 0; i < l.length; i++) l[i].classList.remove('swu-fan-lift'); }
+    var busy = false;
+    function fan() {
+        if (busy) return; busy = true;
+        try {
+            root = root || document.getElementById('swuMobileRoot');
+            var wrap = document.getElementById('myHandWrapper'), hand = document.getElementById('myHand'); if (!wrap || !hand || !root) return;
+            var cards = Array.prototype.filter.call(hand.children, function (c) { return c.id && c.tagName === 'SPAN'; }); var n = cards.length; if (!n) { lifted = null; return; }
+            var cw = cards[0].offsetWidth; if (!(cw > 0)) return;
+            var cs = getComputedStyle(wrap), W = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            var minVis = num('--swu-fan-min-visible', 0.28), rotMax = num('--swu-fan-rot-max', 8), rotStep = num('--swu-fan-rot-step', 2.6), gap = num('--swu-fan-gap', 4);
+            var slotW = cw + 2;
+            var step = n > 1 ? Math.min(slotW + gap, (W - 4 - slotW) / (n - 1)) : 0;
+            var minStep = Math.max(2, cw * minVis), over = false;
+            if (n > 1 && step < minStep) { step = minStep; over = true; }
+            var c = (n - 1) / 2, dTh = n > 1 ? Math.min(rotStep, rotMax / c) : 0;
+            var R = dTh > 0 ? step / (dTh * Math.PI / 180) : 0, keep = false;
+            for (var i = 0; i < n; i++) {
+                var th = (i - c) * dTh, y = R > 0 ? R * (1 - Math.cos(th * Math.PI / 180)) : 0, sp = cards[i];
+                sp.style.setProperty('--fr', th.toFixed(2) + 'deg'); sp.style.setProperty('--fy', y.toFixed(1) + 'px');
+                sp.style.marginLeft = (i === 0 ? 1 : (step - slotW + 1)) + 'px';
+                var on = !!(lifted && sp.id === lifted.id && srcOf(sp) === lifted.src);
+                if (on) keep = true;
+                sp.classList.toggle('swu-fan-lift', on);
+            }
+            if (lifted && !keep) lifted = null;       // the card it was is gone (played / the hand changed): nothing stays raised
+            hand.dataset.fan = over ? 'scroll' : 'fit';
+        } finally { busy = false; }
+    }
+    // TOUCH MODEL: capture phase, so the first tap never reaches the card's own onclick (which would play it).
+    document.addEventListener('click', function (e) {
+        var t = e.target, card = t && t.closest ? t.closest('#myHand > span[id]') : null;
+        if (!card) { if (lifted) lower(); return; }
+        if (window.SelectionMode && window.SelectionMode.active) { if (lifted) lower(); return; }     // a decision is picking cards: one tap selects, as before
+        if (lifted && lifted.id === card.id) { lower(); return; }                                       // the lifted card: let the tap through = play it
+        e.preventDefault(); e.stopPropagation();
+        lower(); lifted = { id: card.id, src: srcOf(card) }; card.classList.add('swu-fan-lift');
+    }, true);
+    // iOS WebKit fires NO click for a tap on a non-interactive element (a delegated document click never sees it), so "tap elsewhere lowers" listens to pointerdown too.
+    document.addEventListener('pointerdown', function (e) {
+        if (!lifted) return;
+        var t = e.target; if (t && t.closest && t.closest('#myHand > span[id]')) return;
+        lower();
+    }, true);
+    function watch() {
+        var slot = document.getElementById('myHandSlot'); if (!slot) return;
+        new MutationObserver(fan).observe(slot, { childList: true, subtree: true });
+        if (window.ResizeObserver) new ResizeObserver(fan).observe(slot);
+        window.addEventListener('resize', fan); window.addEventListener('orientationchange', fan); fan();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+    setInterval(fan, 700);
+})();
+</script>
+<?php } ?>
 
 <?php include __DIR__ . '/GameLayoutShared.php'; ?>

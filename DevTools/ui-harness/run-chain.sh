@@ -3,13 +3,13 @@
 # never run two at once), and classify each suite from its exit code and its final `SUMMARY pass=N fail=M` line
 # (the contract in lib/result.mjs).
 #
-#   DevTools/ui-harness/run-chain.sh                      # the 12 board suites, all three engines
+#   DevTools/ui-harness/run-chain.sh                      # the 13 board suites, all three engines
 #   SUITES=gameboard-redesign,hand-no-collapse DevTools/ui-harness/run-chain.sh
 #   ENGINES=chromium DevTools/ui-harness/run-chain.sh     # passed on as ENGINES and ONLY (the suites read one or the other;
 #                                                          a suite with no engine filter simply ignores it)
 #   OUT=/tmp/my-chain TIMEOUT=900 DevTools/ui-harness/run-chain.sh
 #
-# SUITES   comma list of suite names (the part between `swusim-` and `-xbrowser.mjs`). Default: the 12 board suites below.
+# SUITES   comma list of suite names (the part between `swusim-` and `-xbrowser.mjs`). Default: the 13 board suites below.
 # ENGINES  chromium|firefox|webkit (comma list) — exported as ENGINES and ONLY.
 # OUT      output dir (default /tmp/ui-chain-<timestamp>): <suite>.log per suite and progress.log (one line per finished suite).
 # TIMEOUT  seconds per suite before it is killed (default 1500; perl alarm — macOS has no `timeout`).
@@ -24,7 +24,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 OUT="${OUT:-/tmp/ui-chain-$(date +%Y%m%d-%H%M%S)}"
 TIMEOUT="${TIMEOUT:-1500}"
-DEFAULT_SUITES="gameboard-redesign,gameboard-multiseat,gameboard-mobile,table,table3,table-bases-arenas,chat-sidebar-fit,pass-cluster-fit,discard-pile-pick,hand-no-collapse,center-lane,base-health-bar"
+DEFAULT_SUITES="gameboard-redesign,gameboard-multiseat,gameboard-mobile,table,table3,table-bases-arenas,chat-sidebar-fit,pass-cluster-fit,discard-pile-pick,hand-no-collapse,center-lane,base-health-bar,hand-fan"
 SUITES="${SUITES:-$DEFAULT_SUITES}"
 if [ -n "${ENGINES:-}" ]; then export ENGINES ONLY="$ENGINES"; fi
 

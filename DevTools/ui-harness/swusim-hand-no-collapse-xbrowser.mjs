@@ -40,13 +40,24 @@ for (const [engine, launcher] of [['chromium', chromium], ['firefox', firefox], 
     const r = await p.evaluate(() => {
       const slot = document.getElementById('myHandSlot'), their = document.getElementById('theirHandSlot');
       const cards = [...document.querySelectorAll('#myHand > span img')];
-      const inView = cards.filter(i => { const q = i.getBoundingClientRect(); return q.height > 20 && q.top >= 0 && q.bottom <= innerHeight + 1; }).length;
+      // The hand is a FAN now (2026-12-24): each card is tucked ~35-40% below the window edge / behind the band, so "fully inside the viewport" no longer holds. What must hold: every card's top is on
+      // screen, a real chunk of it shows (visible = the card box clipped to the viewport AND the slot's bottom edge), and a tap on its visible part reaches THAT card (the cards overlap, so a few
+      // sample points across the card's width are tried: each card shows >= 28% of its width, so at least one lands on it).
+      const sb = slot ? slot.getBoundingClientRect() : { bottom: innerHeight };
+      const clipB = Math.min(innerHeight, sb.bottom);
+      const shows = cards.map(i => { const q = i.getBoundingClientRect(); const span = i.closest('#myHand > span');
+        const vis = (Math.min(q.bottom, clipB) - Math.max(q.top, 0)) / (q.height || 1);
+        let reach = false;
+        for (let k = 1; k <= 12 && !reach; k++) { const x = q.left + q.width * (k / 13), y = Math.max(0, q.top) + Math.min(q.height * 0.2, (clipB - Math.max(q.top, 0)) * 0.5);
+          const e = document.elementFromPoint(x, y); if (e && span && span.contains(e)) reach = true; }
+        return { top: q.top, h: q.height, vis, reach }; });
+      const inView = shows.filter(c => c.h > 20 && c.top >= 0 && c.top < innerHeight && c.vis >= 0.45 && c.reach).length;
       return { buttons: document.querySelectorAll('.swu-hand-collapse-btn').length,
                collapsed: !!(slot && slot.classList.contains('is-collapsed')) || !!(their && their.classList.contains('is-collapsed')),
-               cards: cards.length, inView };
+               cards: cards.length, inView, shows: shows.map(c => [Math.round(c.top), +c.vis.toFixed(2), c.reach]) };
     });
     check(r.buttons === 0, name, `no hand collapse / expand button (found ${r.buttons})`);
-    check(!r.collapsed && r.cards === 5 && r.inView === 5, name, `the hand is open even with the old "collapsed" setting saved: ${JSON.stringify(r)}`);
+    check(!r.collapsed && r.cards === 5 && r.inView === 5, name, `the (fanned) hand is open even with the old "collapsed" setting saved: all 5 cards have their top on screen, >=45% showing and tappable: ${JSON.stringify(r)}`);
     if (SHOTS) { await p.waitForTimeout(5000); await p.screenshot({ path: `${SHOTS}/handnocollapse-${engine}-${s.label}.png` }); }
     await p.close();
   }
