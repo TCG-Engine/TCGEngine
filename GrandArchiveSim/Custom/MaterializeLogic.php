@@ -48,6 +48,9 @@ function MaterializePhase($additional = false) {
 // The choices are offered to $player in $player's own coordinate space ("my..." = $player's zones), whoever the request's viewer ($playerID) is: ZoneSearch(forPlayer:) searches the right zone and flips the
 // results back, and the field objects are scanned in the viewer's field array but reported as "myField-N".
 function GetMaterializeFloatingChoices($player) {
+    $pending=GetZoneObject(strval(DecisionQueueController::GetVariable("PendingMatCard") ?? ""));
+    if(GACBLFloatingOnly($pending)) return implode('&',GACBLFloatingRefs($player));
+    if(GACBLActiveOnly($pending)) return implode('&',GACBLActivePaymentRefs($player));
     $choices = ZoneSearch("myGraveyard", floatingMemoryOnly:true, forPlayer:$player);
     if(GlobalEffectCount($player, "pwscn0esog_ACTIVE") > 0) {
         $choices = array_merge($choices, ZoneSearch("theirGraveyard", floatingMemoryOnly:true, forPlayer:$player));
@@ -58,8 +61,9 @@ function GetMaterializeFloatingChoices($player) {
     $field = GetZone($fieldArrayName);
     for($i = 0; $i < count($field); ++$i) {
         if($field[$i]->removed) continue;
-        if($field[$i]->CardID !== "fjne9ri261") continue;
+        if($field[$i]->CardID !== "fjne9ri261" && !HasActiveMemory($field[$i])) continue;
         if(HasNoAbilities($field[$i])) continue;
+        if(HasActiveMemory($field[$i]) && HasImmortality($field[$i])) continue;
         $choices[] = "myField-" . $i;
     }
     // VelTech Presidential Card: while paying a VelTech card's memory cost,
@@ -72,7 +76,15 @@ function GetMaterializeFloatingChoices($player) {
             $choices[] = "myField-" . $i;
         }
     }
-    return implode("&", $choices);
+    return implode("&", array_unique($choices));
+}
+
+function HasActiveMemory($obj) {
+    if($obj === null || $obj->removed || HasNoAbilities($obj)) return false;
+    if($obj->CardID === 'uYtifa65aO') return GAStaticProperty($obj->Controller ?? 0, 'activeMemory', $obj) > 0;
+    if(PropertyContains(EffectiveCardSubtypes($obj),'POWERCELL') && GAStaticProperty($obj->Controller ?? 0,'activeMemory',$obj)>0) return true;
+    if($obj->CardID==='IuYNGBL2vQ') return false;
+    return HasGrantedKeyword($obj, 'Active Memory') || HasKeyword_ActiveMemory($obj);
 }
 
 function ShouldQueueCapacitanceMaterialCheck($player) {
@@ -120,12 +132,15 @@ function QueueMaterializeFloatingPaymentChoice($player, $memoryCost) {
     $floatingChoices = explode("&", $floatingIndices);
     $maxChoices = min($memoryCost, count($floatingChoices));
     if($maxChoices <= 0) return;
-    DecisionQueueController::AddDecision($player, "MZMULTICHOOSE", "0|".$maxChoices."|".$floatingIndices, 1,
-        tooltip:"Banish_up_to_".$maxChoices."_floating_memory_cards");
+    $minChoices=(GACBLActiveOnly(GetZoneObject(strval(DecisionQueueController::GetVariable("PendingMatCard") ?? ""))) || GACBLFloatingOnly(GetZoneObject(strval(DecisionQueueController::GetVariable("PendingMatCard") ?? "")))) ? $memoryCost : 0;
+    DecisionQueueController::AddDecision($player, "MZMULTICHOOSE", $minChoices."|".$maxChoices."|".$floatingIndices, 1,
+        tooltip:"Choose_up_to_".$maxChoices."_alternative_memory_payments");
     DecisionQueueController::AddDecision($player, "CUSTOM", "PAYFLOATING|" . $memoryCost, 1);
 }
 
 function CountAvailableMaterializeMemoryPayments($player, $mzCard = "") {
+    if($mzCard!=="" && GACBLFloatingOnly(GetZoneObject($mzCard))) return count(GACBLFloatingRefs($player));
+    if($mzCard!=="" && GACBLActiveOnly(GetZoneObject($mzCard))) return count(GACBLActivePaymentRefs($player));
     $memoryCount = 0;
     $memoryZone = GetMemory($player);
     foreach($memoryZone as $memoryObj) {
@@ -159,7 +174,7 @@ function QueueMaterializePayment($player, $mzCard, $memoryCost, $extraReserveCos
         DecisionQueueController::AddDecision($player, "CUSTOM", "ReserveCard", 100);
     }
 
-    if($memoryCost > 0 && CountEvaporationSynchronRefinement($player) > 0) {
+    if($memoryCost > 0 && !GACBLActiveOnly(GetZoneObject($mzCard)) && !GACBLFloatingOnly(GetZoneObject($mzCard)) && CountEvaporationSynchronRefinement($player) > 0) {
         $maxRefinement = min($memoryCost, CountEvaporationSynchronRefinement($player));
         DecisionQueueController::AddDecision($player, "NUMBERCHOOSE", "0|" . $maxRefinement, 1,
             tooltip:"Choose_refinement_counters_to_remove_for_memory");
@@ -183,6 +198,11 @@ function GAMaterialCanLeave($obj, $trigger = "") {
         if($candidate === $obj) { $owner = $seat; break 2; }
     }
     if($owner !== 1 && $owner !== 2) return false;
+    // Songstress permits only actual materialization, even during the materialize phase.
+    if(PropertyContains(EffectiveCardType($obj), "CHAMPION")
+        && GlobalEffectCount(3 - $owner, "1mqYgiSXvU") > 0
+        && $trigger !== "MATERIALIZE"
+        && ($GLOBALS['gaMaterializingObject'] ?? null) !== $obj) return false;
     if(in_array(GetCurrentPhase(), ["MAT", "AMAT"], true) && intval(GetTurnPlayer()) === $owner) return true;
     foreach(GetField($owner === 1 ? 2 : 1) as $magistrate) {
         if($magistrate === null || $magistrate->removed || $magistrate->CardID !== "taug52u81v" || HasNoAbilities($magistrate)) continue;
@@ -195,7 +215,7 @@ function GetLegalMaterializeChoices($player) {
     $material = GetMaterial($player);
     $choices = [];
     for($i = 0; $i < count($material); ++$i) {
-        if($material[$i]->removed || !GAMaterialCanLeave($material[$i])) continue;
+        if($material[$i]->removed || !GAMaterialCanLeave($material[$i], "MATERIALIZE")) continue;
         if(!CanPlayerUseCardElement($player, $material[$i]->CardID, false, false, false)) continue;
         if(PropertyContains(CardType($material[$i]->CardID), "CHAMPION")
             && !CanMaterializeChampion($player, $material[$i]->CardID)) continue;
@@ -444,7 +464,7 @@ $customDQHandlers["MATERIALIZE"] = function($player, $parts, $lastDecision)
         : (isset($parts[0]) && $parts[0] === "NOCOST");
     //First pay memory cost (unless cost is being ignored)
     $materializeCard = &GetZoneObject($mzCard);
-    if($materializeCard === null || $materializeCard->removed || !GAMaterialCanLeave($materializeCard)) return;
+    if($materializeCard === null || $materializeCard->removed || !GAMaterialCanLeave($materializeCard, "MATERIALIZE")) return;
     if(!CanPlayerUseCardElement($player, $materializeCard->CardID, false, true, false)) return;
 
     global $AllyLink_Cards;
@@ -1020,14 +1040,35 @@ $customDQHandlers["PAYFLOATING"] = function($player, $parts, $lastDecision) {
         $selected = explode("&", $lastDecision);
     }
     $paid = 0;
+    $owed = max(0, intval($parts[0] ?? 0));
+    $pending=GetZoneObject(strval(DecisionQueueController::GetVariable("PendingMatCard") ?? ""));
+    if((GACBLActiveOnly($pending) || GACBLFloatingOnly($pending)) && (count(array_unique($selected))!==$owed || array_diff($selected, GACBLFloatingOnly($pending)?GACBLFloatingRefs($player):GACBLActivePaymentRefs($player)))) {
+        QueueMaterializeFloatingPaymentChoice($player,$owed);
+        return $owed;
+    }
+    $candidates = array_fill_keys(explode('&', GetMaterializeFloatingChoices($player)), true);
+    $selected = array_slice(array_values(array_filter(array_unique($selected),
+        fn($mz) => isset($candidates[$mz]) && $mz !== '')), 0, $owed);
+    // Sacrifice/death hooks can compact zones immediately. Pay from higher indexes
+    // first so subsequent selected references still identify the same objects.
+    usort($selected, fn($a, $b) => intval(substr($b, strrpos($b, '-') + 1))
+        <=> intval(substr($a, strrpos($a, '-') + 1)));
     foreach($selected as $mzCard) {
+        if($paid >= $owed) break;
+        if(!isset($candidates[$mzCard])) continue;
         if($mzCard === "" || $mzCard === "-" || $mzCard === "PASS") continue;
         $banishedObj = GetZoneObject($mzCard);
         if($banishedObj === null || $banishedObj->removed) continue;
+        if(strpos($mzCard, 'myField-') === 0 && HasActiveMemory($banishedObj)) {
+            DoSacrificeFighter($player, $mzCard);
+            if($banishedObj->removed) ++$paid;
+            continue;
+        }
         $banishedCardID = $banishedObj->CardID;
         // A card banished from an OPPONENT's graveyard (Orchestrated Seizure) goes to its owner's banishment, not the payer's.
-        MZMove($player, $mzCard, strpos($mzCard, "their") === 0 ? "theirBanish" : "myBanish");
-        if($banishedCardID !== null) {
+        $moved = MZMove($player, $mzCard, strpos($mzCard, "their") === 0 ? "theirBanish" : "myBanish");
+        if($moved === null) continue;
+        if($banishedCardID !== null && strpos($mzCard, 'Graveyard-') !== false) {
             PelagicFatestoneOnFloatingBanished($player, $banishedCardID);
             WeavingManastreamOnFloatingBanished($player, $banishedCardID);
             // Nico's lash counter and Poisonous Apple's 2 unpreventable damage ("whenever a card with floating memory is banished from your graveyard"): the materialize payment skipped them.
@@ -1061,12 +1102,17 @@ $customDQHandlers["MaterializeXCost"] = function($player, $parts, $lastDecision)
 
 $customDQHandlers["FINISHPAYMATERIALIZE"] = function($player, $parts, $lastDecision) {
     $pending = DecisionQueueController::GetVariable("PendingMatCard");
-    if($pending !== null && $pending !== "" && !GAMaterialCanLeave(GetZoneObject($pending))) {
+    if($pending !== null && $pending !== "" && !GAMaterialCanLeave(GetZoneObject($pending), "MATERIALIZE")) {
         DecisionQueueController::ClearVariable("PendingMatCard");
         DecisionQueueController::ClearVariable("MemoryCost");
         return;
     }
     $memoryCost = max(0, intval(DecisionQueueController::GetVariable("MemoryCost")));
+    if($memoryCost>0 && (GACBLActiveOnly(GetZoneObject(strval($pending ?? ""))) || GACBLFloatingOnly(GetZoneObject(strval($pending ?? ""))))) {
+        QueueMaterializeFloatingPaymentChoice($player,$memoryCost);
+        DecisionQueueController::AddDecision($player,"CUSTOM","FINISHPAYMATERIALIZE",2,dontSkipOnPass:1);
+        return;
+    }
     for($i = 0; $i < $memoryCost; ++$i) {
         MZMove($player, "myMemory-" . $i, "myBanish");//TODO: Make random
     }
@@ -1113,10 +1159,22 @@ function CraggyFatestoneMaterializeTrigger($player, $memoryCost) {
     }
 }
 
+// Scope the departure exception to this exact source object and synchronous move.
+function GAMoveMaterializedCard($player, $mzCard) {
+    $source = GetZoneObjectForPlayerPerspective($player, $mzCard);
+    $previous = $GLOBALS['gaMaterializingObject'] ?? null;
+    $GLOBALS['gaMaterializingObject'] = $source;
+    try {
+        return MZMove($player, $mzCard, "myField");
+    } finally {
+        $GLOBALS['gaMaterializingObject'] = $previous;
+    }
+}
+
 function DoMaterialize($player, $mzCard, $wasPlayed = true) {
     global $customDQHandlers;
     $sourceObject = &GetZoneObject($mzCard);
-    if($sourceObject === null || $sourceObject->removed || !GAMaterialCanLeave($sourceObject)) return;
+    if($sourceObject === null || $sourceObject->removed || !GAMaterialCanLeave($sourceObject, $wasPlayed ? "MATERIALIZE" : "")) return;
     $sourceId = $sourceObject->CardID;
     $pendingMaterializeXCost = DecisionQueueController::GetVariable("PendingMaterializeXCost");
     DecisionQueueController::ClearVariable("PendingMaterializeXCost");
@@ -1270,7 +1328,7 @@ function DoMaterialize($player, $mzCard, $wasPlayed = true) {
         if(in_array(1, $history, true)) $incomingObj->Counters['gaLineageUnplayed'] = $history;
 
         // Move new champion to field
-        $newObj = MZMove($player, $mzCard, "myField");
+        $newObj = $wasPlayed ? GAMoveMaterializedCard($player, $mzCard) : MZMove($player, $mzCard, "myField");
 
         // Preserve rested/awake state when leveling up an existing champion.
         if($newObj !== null && $existingStatus !== null) {
@@ -1339,6 +1397,8 @@ function DoMaterialize($player, $mzCard, $wasPlayed = true) {
                 break;
             }
         }
+
+        if($existingChampionCardID !== null && $newObj !== null) { GACBLSongwardenLevel($player); GACBLCondenseLevel($player); }
 
         // Sanctum of Esoteric Truth (k45swaf8ur): whenever your champion levels up,
         // you may put two cards from hand/memory on bottom of deck, then draw two.
@@ -1573,7 +1633,7 @@ function DoMaterialize($player, $mzCard, $wasPlayed = true) {
             $sourceObject->Owner = intval($sourceObject->PlayerID ?? $player);
             $sourceObject->Controller = intval($player);
         }
-        $newObj = MZMove($player, $mzCard, "myField");
+        $newObj = $wasPlayed ? GAMoveMaterializedCard($player, $mzCard) : MZMove($player, $mzCard, "myField");
         if($newObj !== null && $sourceId === "1keruycrwi" && $chosenMaterializeX !== null && $chosenMaterializeX > 0) {
             AddCounters($player, $newObj->GetMzID(), "gem", $chosenMaterializeX);
         }

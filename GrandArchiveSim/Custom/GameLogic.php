@@ -1,7 +1,20 @@
 <?php
+require_once __DIR__ . "/SongDeck.php";
+require_once __DIR__ . "/CompiledCards.php";
+require_once __DIR__ . "/ProgramLinks.php";
+require_once __DIR__ . "/CBLAutomatons.php";
+require_once __DIR__ . "/CBLSpells.php";
+require_once __DIR__ . "/CBLRemaining.php";
+
 
 $debugMode = true;
-$customDQHandlers = [];
+$customDQHandlers = $customDQHandlers ?? [];
+$customDQHandlers['GACompiledCost'] = 'GAResolveCompiledCost';
+$customDQHandlers['GAProgramLink'] = 'GAResolveDirectProgramLink';
+$customDQHandlers['CBLCultivationCost'] = 'GACBLCultivationCost';
+$customDQHandlers['GAInnerChampionCost'] = function($player, $parts, $lastDecision) {
+    GAResolveInnerChampionCost($player, $parts, $lastDecision);
+};
 $_computingPowerLifeSwap = false;
 
 include_once __DIR__ . '/../../Core/ShortcutPreferences.php';
@@ -459,6 +472,7 @@ $Imbue_Cards = [];
 $Imbue_Cards["7cx66hjlgx"] = 3; // Verdigris Decree (WIND)
 $Imbue_Cards["ipl6gt7lh9"] = 3; // Cerulean Decree (WATER)
 $Imbue_Cards["tjej4mcnqs"] = 3; // Vermilion Decree (FIRE)
+$Imbue_Cards["ZL2XMQDUER"] = 2; // Windswept Slash (WIND)
 $Imbue_Cards["3zb9p4lgdl"] = 2; // Fractal of Rain (WATER)
 $Imbue_Cards["coxpnjvt9y"] = 2; // Suffocating Miasma (UMBRA)
 $Imbue_Cards["cy3gme0xxw"] = 1; // Cultivate (WIND)
@@ -902,6 +916,7 @@ function GetDivineRelicRegaliaChoices($player) {
 // Crux Sight (P9Y1Q5cQ0F): "As an additional cost you may pay (2). If you do,
 // banish this card as it resolves and return a crux card from graveyard to hand."
 // No condition â€” always offer when affordable; recovery may fizzle at resolution.
+$additionalActivationCosts["cwpAUBSxIr"] = ['unpreventableChampionDamage' => 4]; // Blistering Insight
 $additionalActivationCosts["P9Y1Q5cQ0F"] = [
     'prompt'       => 'Pay_2_additional_reserve_to_banish_and_recover_crux?',
     'extraReserve' => 2,
@@ -912,6 +927,7 @@ $additionalActivationCosts["P9Y1Q5cQ0F"] = [
 // from your graveyard as you activate this card. Each one pays for (1) of this card's cost."
 // Only active when Class Bonus is met.
 $Kindle_Cards = [];
+$Kindle_Cards["w6vhzerqIU"] = 6; // Scherzo Con Brio
 $Kindle_Cards["1ym2py8u7q"] = 3; // Glowering Conflagration (FIRE)
 $Kindle_Cards["xllhbjr20n"] = 3; // Lu Xun, Pyre Strategist (FIRE) - Kindle 3
 $Kindle_Cards["0s6solta0h"] = 4; // Rapid Combustion (FIRE) - Kindle 4
@@ -1300,6 +1316,7 @@ function PlacePregameStartingChampion($player, $mzID) {
         return null;
     }
 
+    $cblTrialEligible=GACBLTrialStartEligible($player,$obj);
     DecisionQueueController::StoreVariable("SuppressNextEnter", "YES");
     $newObj = MZMove($player, $mzID, "myField");
     if($newObj === null) {
@@ -1308,6 +1325,7 @@ function PlacePregameStartingChampion($player, $mzID) {
         return null;
     }
 
+    if($cblTrialEligible) $newObj->Counters["cblStartingTrial"] = 1;
     $newObj->TurnEffects = array_values(array_filter(
         $newObj->TurnEffects ?? [],
         fn($effect) => $effect !== "ENTERED_THIS_TURN"
@@ -1735,6 +1753,12 @@ function ActionMapInner($actionCard, $allowDuringDecisionQueue = false)
             // pre-activation cost. A refused click leaves the card in banishment with its permission
             // tag intact and falls through (nothing changes). Each branch only supplies what is
             // specific to its permission: variables, tag stripping, and pre-activation side effects.
+            $compiled = GetZoneObject($actionCard);
+            $compiledWindow = HasOpportunity($playerID);
+            if(($compiledWindow || ($currentPhase === "MAIN" && $playerID == $turnPlayer))
+                && GACanActivateCompiled($playerID, $compiled, $compiledWindow)) {
+                if(ActivateBanishedCard($playerID, $actionCard, ['vars' => ['activationSourceZoneOverride' => 'myBanish']])) return "PLAY";
+            }
             $peerObj = GetZoneObject($actionCard);
             if($playerID == $turnPlayer && $peerObj !== null && !$peerObj->removed && in_array("PEER_DEPTHS_PLAYABLE", $peerObj->TurnEffects ?? [], true)) {
                 if(ActivateBanishedCard($playerID, $actionCard, [
@@ -1934,6 +1958,9 @@ function ActionMapInner($actionCard, $allowDuringDecisionQueue = false)
             $undoBefore = CaptureUndoVersion($playerID);
             if($currentPhase == "MAIN" && $playerID == $turnPlayer) {
                 SaveUndoVersion($playerID);
+            }
+            if($currentPhase === "MAIN" && $playerID == $turnPlayer && GACBLTrialMaterialPermission($playerID,GetZoneObject($actionCard))) {
+                GACBLActivateTrialMaterial($playerID,$actionCard);return "PLAY";
             }
             // Bagua of Vital Demise (imdj3c7oh0): may activate from material deck when SC faces West
             if($currentPhase == "MAIN" && $playerID == $turnPlayer) {
@@ -2154,6 +2181,7 @@ function ActionMapInner($actionCard, $allowDuringDecisionQueue = false)
 // tags/variables that differ between the real activation and the pre-check).
 function ActivationBlockedBeforeAnnounce($player, $sourceObject, $ignoreCost, $ignoreElementRequirement, $consume = true) {
     if(!GAMaterialCanLeave($sourceObject)) return true;
+    if(GACBLActionLocked($player) && PropertyContains(EffectiveCardType($sourceObject), "ACTION")) return true;
     $cardID = $sourceObject->CardID;
     if(GAStaticProperty(1, "blockNonAdvancedActivations", $sourceObject) + GAStaticProperty(2, "blockNonAdvancedActivations", $sourceObject) > 0) return true;
     // Corhazi Outlook lockdown (opponent's effect): blocks every activation.
@@ -2286,6 +2314,12 @@ function ActivationHandCardsExcludingSource($player, $sourceObject) {
 function MandatoryActivationCostBlocker($player, $sourceObject) {
     $cardID = $sourceObject->CardID;
     switch($cardID) {
+        case 'Iil0B90S7b': case 'Lvuf0KmHIW':
+            if(empty(GenericSacrificeCostCandidates($cardID))) return 'Required sacrifice is unavailable.';
+            break;
+        case "NAoHvCVul6":
+            if(empty(GACompiledChoices($player, true))) return "Decompile Program requires a compiled Program.";
+            break;
         case "cnqsm3n9yv": // Turbo Charge: sacrifice a Powercell
         case "dlx7mdk0xh": // Atmos Armor Type-Hermes: sacrifice a Powercell
             if(empty(ZoneSearch("myField", cardSubtypes: ["POWERCELL"]))) return CardName($cardID) . " requires a Powercell to sacrifice.";
@@ -2451,6 +2485,14 @@ function ActivationExtraHandCardCost($cardID) {
 // Intercession's discount read the activating card's _sourceZone, which only exists once announced).
 function ActivationAffordabilityRefused($player, $obj, $ignoreCost, $sourceZone = null) {
     if($ignoreCost || $obj === null || !isset($obj->CardID)) return false;
+    if(CardCost_aria($obj->CardID) >= 0) {
+        $champion = GetPlayerChampion($player);
+        $ariaNeeded = CalculateActivationAriaCost($player, $obj);
+        if($champion === null || GetCounterCount($champion, 'aria') < $ariaNeeded) {
+            SetFlashMessage("Cannot activate " . CardName($obj->CardID) . ": not enough aria counters.");
+            return true;
+        }
+    }
     if(ActivationHasAlternativeReserveCost($obj->CardID)) return false;
     $preview = clone $obj;
     if($sourceZone !== null && $sourceZone !== "") $preview->_sourceZone = $sourceZone;
@@ -2459,7 +2501,7 @@ function ActivationAffordabilityRefused($player, $obj, $ignoreCost, $sourceZone 
         $excludedMzID = SelectionMetadataMzID($obj);
     }
     $needed = PreviewActivateReserveCost($player, $preview) + ActivationExtraHandCardCost($obj->CardID) - ActivationKindleReduction($obj->CardID);
-    if(CountAvailableReservePayments($player, $excludedMzID) >= $needed) return false;
+    if(CountAvailableReservePayments($player, $excludedMzID, $obj) >= $needed) return false;
     if(CanAffordAlternativeActivationCost($player, $obj)) return false;
     SetFlashMessage("Cannot activate " . CardName($obj->CardID) . ": not enough cards to pay its reserve cost.");
     return true;
@@ -2468,6 +2510,8 @@ function ActivationAffordabilityRefused($player, $obj, $ignoreCost, $sourceZone 
 // Whether the activation of $sourceObject ignores its element requirement through a tag or a pending
 // variable -- a non-consuming mirror of the computation at the top of DoActivateCard.
 function ActivationIgnoreElementPreview($sourceObject) {
+    global $playerID;
+    if(GACBLCultivationBypass($playerID,$sourceObject)) return true;
     if($sourceObject->CardID === "pn9gQjV3Rb" && GetCounterCount($sourceObject, "_seiryuuBanished") > 0) return true;
     if(in_array("_devisedConspiracy", $sourceObject->TurnEffects ?? [])) return true;
     return DecisionQueueController::GetVariable("peerDepthsIgnoreElement") === "YES"
@@ -2567,7 +2611,7 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
     if(!GAMaterialCanLeave($sourceObject) || (GABanishFaceDown($sourceObject) && !empty($sourceObject->Counters['_sealFaceDown']))) return;
 
     $activationResumeContext = [];
-    foreach(['activationSourceZoneOverride','temporaryActivationCopyCardID','threeVisitsActivationSource','peerDepthsIgnoreElement','shadowreaverIgnoreElement','limitlessDefianceFreeReserve'] as $key) {
+    foreach(['activationSourceZoneOverride','temporaryActivationCopyCardID','singingOriginal','threeVisitsActivationSource','peerDepthsIgnoreElement','shadowreaverIgnoreElement','limitlessDefianceFreeReserve'] as $key) {
         $value = DecisionQueueController::GetVariable($key);
         if($value !== null) $activationResumeContext[$key] = $value;
     }
@@ -2625,7 +2669,7 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
 
     // Link-style flags are reused below when the link targets are declared (pure lookups).
     global $AllyLink_Cards, $ChampionLink_Cards, $UnitLink_Cards, $NonChampionObjectLink_Cards, $WeaponLink_Cards;
-    $hasAllyLink = isset($AllyLink_Cards[$sourceObject->CardID]);
+    $hasAllyLink = isset($AllyLink_Cards[$sourceObject->CardID]) && !GACBLProgramLink($sourceObject->CardID);
     $hasChampionLink = isset($ChampionLink_Cards[$sourceObject->CardID]);
     $hasUnitLink = isset($UnitLink_Cards[$sourceObject->CardID]);
     $hasNonChampionObjectLink = isset($NonChampionObjectLink_Cards[$sourceObject->CardID]);
@@ -2635,6 +2679,9 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
         $sourceObject->CardID === "pn9gQjV3Rb" &&
         GetCounterCount($sourceObject, "_seiryuuBanished") > 0
     );
+    if(GACBLCultivationBypass($player,$sourceObject) || ($sourceObject->CardID === "pvWCL7XNkN" && (GADeclarationData($sourceObject)["cultivation"]["mode"] ?? "") === "1")) {
+        $ignoreElementRequirement=true;$sourceObject->Counters['cblCultivationBypass']=1;
+    }
     if(!$ignoreElementRequirement && in_array("_devisedConspiracy", $sourceObject->TurnEffects ?? [])) {
         $ignoreElementRequirement = true;
     }
@@ -2741,6 +2788,7 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
     $temporaryCopyCardID = DecisionQueueController::GetVariable("temporaryActivationCopyCardID");
     if($temporaryCopyCardID !== null && $temporaryCopyCardID !== "" && $temporaryCopyCardID === $obj->CardID) {
         AddTurnEffect("EffectStack-" . $obj->mzIndex, "TEMPORARY_ACTIVATION_COPY");
+        GACommitSungCopy($player, $obj);
         DecisionQueueController::ClearVariable("temporaryActivationCopyCardID");
     }
     $threeVisitsSource = DecisionQueueController::GetVariable("threeVisitsActivationSource");
@@ -2869,6 +2917,12 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
     //1.7 Calculating Reserve Cost
 
     $reserveCost = CalculateActivationReserveCost($player, $obj, false);
+    if(!$ignoreCost && CardCost_aria($obj->CardID) >= 0) {
+        $ariaCost = CalculateActivationAriaCost($player, $obj, false);
+        $championMZ = FindChampionMZ($player);
+        RemoveCounters($player, $championMZ, 'aria', $ariaCost);
+        $obj->Counters['ariaPaid'] = $ariaCost;
+    }
 
 
 
@@ -3048,20 +3102,29 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
             DecisionQueueController::AddDecision($player,"CUSTOM","DTRPrepareCost|EffectStack-".$obj->mzIndex,100);
         }
     }
+    if($obj->CardID === "LbJw8635LV" && !GACBLClashRest($player,$obj)) return;
+    DecisionQueueController::StoreVariable("cblArcaneReserveCard", $obj->CardID);
     $hasDTRAlternativeCost = !$ignoreCost && GADTRCanPayAlternative($player,$obj);
     if($hasDTRAlternativeCost) DecisionQueueController::AddDecision($player,"CUSTOM","DTRAlternativeCost|".$obj->CardID."|".$reserveCost,100);
     $hasAdditionalCost = false;
     if(isset($additionalActivationCosts[$obj->CardID])) {
         $costEntry = $additionalActivationCosts[$obj->CardID];
-        $extraReserve = $costEntry['extraReserve'];
-        $hand = GetZone("myHand");
-        $conditionMet = !isset($costEntry['condition']) || $costEntry['condition']($player);
-        if($conditionMet && count($hand) >= $reserveCost + $extraReserve) {
-            $hasAdditionalCost = true;
-            $prompt = $costEntry['prompt'];
-            DecisionQueueController::AddDecision($player, "YESNO", "-", 100, tooltip:$prompt);
-            DecisionQueueController::AddDecision($player, "CUSTOM",
-                "DeclareAdditionalCost|" . $obj->CardID . "|" . $reserveCost . "|" . $extraReserve, 100);
+        if(isset($costEntry['unpreventableChampionDamage'])) {
+            // Hold damage triggers until every activation cost has been paid.
+            $obj->Counters['activationTargets'] ??= '{}';
+            $champion = FindChampionMZ($player);
+            if($champion !== null && $champion !== "") DealUnpreventableDamage($player, $obj->CardID, $champion, intval($costEntry['unpreventableChampionDamage']));
+        } else {
+            $extraReserve = $costEntry['extraReserve'];
+            $hand = GetZone("myHand");
+            $conditionMet = !isset($costEntry['condition']) || $costEntry['condition']($player);
+            if($conditionMet && count($hand) >= $reserveCost + $extraReserve) {
+                $hasAdditionalCost = true;
+                $prompt = $costEntry['prompt'];
+                DecisionQueueController::AddDecision($player, "YESNO", "-", 100, tooltip:$prompt);
+                DecisionQueueController::AddDecision($player, "CUSTOM",
+                    "DeclareAdditionalCost|" . $obj->CardID . "|" . $reserveCost . "|" . $extraReserve, 100);
+            }
         }
     }
 
@@ -3623,7 +3686,7 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
     // generated ability body never pays it (Fling Food, Shield Fragmentation): the sacrifice is chosen first, then
     // the reserve cost is paid, the same order as Blazing Throw.
     $hasGenericSacrificeCost = false;
-    if((!$ignoreCost || $obj->CardID === '9jiUWCU8dP') && function_exists('GenericSacrificeCostCandidates') && GenericSacrificeCostCandidates($obj->CardID) !== null) {
+    if((!$ignoreCost || in_array($obj->CardID,['9jiUWCU8dP','Iil0B90S7b','Lvuf0KmHIW'],true)) && function_exists('GenericSacrificeCostCandidates') && GenericSacrificeCostCandidates($obj->CardID) !== null) {
         $sacrificeCandidates = GenericSacrificeCostCandidates($obj->CardID);
         $sacrificeCount = $obj->CardID === "dnqUeoEgJi" ? 2 : 1;
         if(count($sacrificeCandidates) < $sacrificeCount) {
@@ -3772,7 +3835,15 @@ function DoActivateCard($player, $mzCard, $ignoreCost = false, $declaredHorticou
         DecisionQueueController::AddDecision($player, "CUSTOM", "AvatarSuzakuQuestCost|" . $reserveCost, 100);
     }
 
-    if(!$hasDTRAlternativeCost && !$hasEightOfHeartsCost && !$hasHorticounterCost && !$hasSparklingAdornmentCost && !$hasPenumbralWaltzCost && !$hasPowerforgedBurstCost && !$hasAdditionalCost && !$hasSongOfFrostAltCost && !$hasBrewAltCost && !$hasScryAltCost && !$hasDominatingStrikeAltCost && !$hasKindlingFlareCost && !$hasRavishingFinaleCost && !$hasExpungeCost && !$hasInterventionCost && !$hasBreakApartCost && !$hasCoronationCost && !$hasResoluteStandFree && !$hasVeritaAltCost && !$hasEdelsteinAltCost && !$hasBrusqueNeigeAltCost && !$hasRefabricationAltCost && !$hasAwakenOmbreCost && !$hasFurnaceDroneCost && !$hasDevotionsPriceCost && !$hasUnmakeDualityCost && !$hasObscuredOfferingCost && !$hasBrokenPromisesCost && !$hasPrimordialRitualCost && !$hasUndeniableTruthCost && !$hasBlazingThrowCost && !$hasGenericSacrificeCost && !$hasGenericGraveyardBanishCost && !$hasGenericDiscardCost && !$hasConvergeReflectionsCost && !$hasSmashObeliskCost && !$hasSlimeKingCost && !$hasClashOfFatesAltCost && !$hasWindsOfDestinyAltCost && !$hasAvatarSuzakuQuestCost && !$hasInnervateAgilityCost && !$hasGoldenGambitCost && !$hasSacrificePlayCost && !$hasDecomposeCost && !$hasArgusReserveAltCost && !$hasPowercellSacrificeCost && !$hasOverlordPowercellCost && !$hasMemoryInvocationCost && !$hasPiccardaStaticCost && !$hasZenaAltCost && !$hasCryogenicRitualCost && !$hasEnsnaringFumesAltCost) {
+    $hasCultivationCost=$obj->CardID==='pvWCL7XNkN' && !empty($obj->Counters['cblCultivationBypass']);
+    if($hasCultivationCost) {
+        $choices=GACBLCultivationFuel($player);
+        DecisionQueueController::AddDecision($player,'MZCHOOSE',implode('&',$choices),100,tooltip:'Banish_a_Neos_card_for_element_bypass');
+        DecisionQueueController::AddDecision($player,'CUSTOM','CBLCultivationCost|'.$reserveCost,100,dontSkipOnPass:1);
+    }
+    $hasDecompileCost = $obj->CardID === 'NAoHvCVul6' && !$ignoreCost;
+    if($hasDecompileCost) GAQueueCompiledCost($player, true, $reserveCost);
+    if(!$hasCultivationCost && !$hasDecompileCost && !$hasDTRAlternativeCost && !$hasEightOfHeartsCost && !$hasHorticounterCost && !$hasSparklingAdornmentCost && !$hasPenumbralWaltzCost && !$hasPowerforgedBurstCost && !$hasAdditionalCost && !$hasSongOfFrostAltCost && !$hasBrewAltCost && !$hasScryAltCost && !$hasDominatingStrikeAltCost && !$hasKindlingFlareCost && !$hasRavishingFinaleCost && !$hasExpungeCost && !$hasInterventionCost && !$hasBreakApartCost && !$hasCoronationCost && !$hasResoluteStandFree && !$hasVeritaAltCost && !$hasEdelsteinAltCost && !$hasBrusqueNeigeAltCost && !$hasRefabricationAltCost && !$hasAwakenOmbreCost && !$hasFurnaceDroneCost && !$hasDevotionsPriceCost && !$hasUnmakeDualityCost && !$hasObscuredOfferingCost && !$hasBrokenPromisesCost && !$hasPrimordialRitualCost && !$hasUndeniableTruthCost && !$hasBlazingThrowCost && !$hasGenericSacrificeCost && !$hasGenericGraveyardBanishCost && !$hasGenericDiscardCost && !$hasConvergeReflectionsCost && !$hasSmashObeliskCost && !$hasSlimeKingCost && !$hasClashOfFatesAltCost && !$hasWindsOfDestinyAltCost && !$hasAvatarSuzakuQuestCost && !$hasInnervateAgilityCost && !$hasGoldenGambitCost && !$hasSacrificePlayCost && !$hasDecomposeCost && !$hasArgusReserveAltCost && !$hasPowercellSacrificeCost && !$hasOverlordPowercellCost && !$hasMemoryInvocationCost && !$hasPiccardaStaticCost && !$hasZenaAltCost && !$hasCryogenicRitualCost && !$hasEnsnaringFumesAltCost) {
         // No additional cost â€” store default and queue normal reserve + opportunity
         DecisionQueueController::StoreVariable("additionalCostPaid", "NO");
 
@@ -3899,6 +3970,10 @@ $customDQHandlers["ZenaReserveCost"] = function($player, $parts, $lastDecision) 
 };
 
 $customDQHandlers["ReserveCard"] = function($player, $parts, $lastDecision) {
+    if(!empty(GACBLLucanRefs($player))) {
+        $fn=$GLOBALS["reservePaymentAbilities"]["y1LIFjBPc3:0"] ?? null;
+        if($fn!==null) {$fn($player);return;}
+    }
     $excludedMzID = $parts[0] ?? null;
     $source = GetReservePaymentChoiceSource($player, true, $excludedMzID);
     $tooltip = "Choose_a_card_to_pay_reserve_cost";
@@ -4139,6 +4214,8 @@ $customDQHandlers["GenericSacrificeCost"] = function($player, $parts, $lastDecis
             TriggerPowercellSacrifice($player);
         }
         EndTriggeredAbilityBatch();
+    } elseif(in_array($cardID,['Iil0B90S7b','Lvuf0KmHIW'],true)) {
+        if(!GAProgramSacrifice($player,$lastDecision,$candidates)) return;
     } else {
         DoSacrificeFighter($player, $lastDecision);
     }
@@ -4154,6 +4231,8 @@ $customDQHandlers["GenericSacrificeCost"] = function($player, $parts, $lastDecis
 // cost handled here. Fling Food: a Food item. Shield Fragmentation: a Shield item. Primeval Ritual: an ally.
 function GenericSacrificeCostCandidates($cardID) {
     switch($cardID) {
+        case 'Iil0B90S7b': global $playerID; return array_values(array_filter(GABeatriceSacrificeChoices($playerID),fn($r)=>!HasImmortality(GetZoneObject($r))));
+        case 'Lvuf0KmHIW': global $playerID; return array_values(array_filter(GACBLNamedEssences($playerID),fn($r)=>!HasImmortality(GetZoneObject($r))));
         case "9jiUWCU8dP": return array_values(array_filter(ZoneSearch("myField"),fn($ref)=>GetCounterCount(GetZoneObject($ref),"time")>0));
         case "dnqUeoEgJi": return ZoneSearch("myField", ["ITEM"], cardSubtypes: ["POWERCELL"]);
         case "pVHGi99Svy": return ZoneSearch("myField", ["ITEM"], cardSubtypes: ["FOOD"]);
@@ -6614,6 +6693,20 @@ function GAFieldAbilityCostTable() {
     static $table = null;
     if($table !== null) return $table;
     $table = [
+        "uPXj1y5aas:0" => ['reserve'=>4, 'sacrifice'=>true, 'noAutoRest'=>true],
+        "4uXTAYUlqI:0" => ['rest' => true],
+        "gzJ0m8vc3v:0" => ['rest' => true],
+        "qCz3qp0VOw:1" => ['reserve'=>3, 'sacrifice'=>true, 'noAutoRest'=>true],
+        "eCDeb9da5k:0" => ['reserve'=>2, 'sacrifice'=>true, 'noAutoRest'=>true],
+        "0jgcHR7wFp:0" => ['reserve'=>'GACBLHalfAngelCost', 'banish'=>true, 'noAutoRest'=>true],
+        "CykXeNguVH:0" => ['banish'=>true, 'noAutoRest'=>true],
+        "Ttol9EPJyO:0" => ['reserve'=>'GACBLTwirlingCost', 'noAutoRest'=>true],
+        "xWVqUTczMK:0" => ['reserve'=>4, 'sacrifice'=>true, 'noAutoRest'=>true, 'bonus'=>'class'],
+        "Co4e64y6YJ:0" => ['banish'=>true, 'noAutoRest'=>true],
+        "Lvuf0KmHIW:0" => ['reserve'=>2, 'discardSelf'=>true, 'noAutoRest'=>true],
+        "C6uWRWrnHL:0" => ['reserve'=>2, 'rest'=>true],
+        "sPBk7xPbXw:0" => ['reserve'=>2, 'rest'=>true, 'compiledCost'=>true],
+        "H7UiwwSLS5:0" => ['reserve'=>3, 'banishInnerChampion'=>true, 'noAutoRest'=>true],
         "y7o97Xbidv:0" => ["banishGraveyard"=>["floating"=>true], "noAutoRest"=>true, "bonus"=>"mordred"],
         "mekutzp19y:0" => ["rest"=>true],
         "AMI6WJBmQc:0" => ["reserve"=>2,"discardSelf"=>true,"noAutoRest"=>true],
@@ -6801,6 +6894,8 @@ function GAPayFieldAbilityCost($player, $mzCard, $cardID, $abilityIndex, $spec) 
     $reserve = GAFieldAbilityReserveAmount($player, $mzCard, $spec);
     if(!empty($spec['growingBoon'])) GARecordGrowingBoonActivation($player, $cardID);
     for($ri = 0; $ri < $reserve; ++$ri) DecisionQueueController::AddDecision($player, "CUSTOM", "ReserveCard", 100);
+    if(!empty($spec['compiledCost'])) GAQueueCompiledCost($player, false);
+    if(!empty($spec['banishInnerChampion'])) GAQueueInnerChampionCost($player, $mzCard);
     if(!empty($spec['banishGraveyard'])) {
         $filter = $spec['banishGraveyard'];
         $candidates = !empty($filter['any']) ? ZoneSearch("myGraveyard") : (!empty($filter['floating']) ? ZoneSearch("myGraveyard", floatingMemoryOnly: true) : ZoneSearch("myGraveyard", cardElements: [$filter['element']]));
@@ -6874,6 +6969,8 @@ function GAInstallFieldAbilityCostPrereqs(array &$prereqTable) {
                 $candidates = !empty($filter['any']) ? ZoneSearch("myGraveyard") : (!empty($filter['floating']) ? ZoneSearch("myGraveyard", floatingMemoryOnly: true) : ZoneSearch("myGraveyard", cardElements: [$filter['element']]));
                 if(empty($candidates)) return false;
             }
+            if(!empty($spec['compiledCost']) && empty(GACompiledChoices($player))) return false;
+            if(!empty($spec['banishInnerChampion']) && empty(GAInnerChampionCostChoices($player, $mzID))) return false;
             if(!empty($spec['banishMaterial']) && empty(ZoneSearch("myMaterial"))) return false;
             if(!empty($spec['sacrificeAllyLink']) && empty(GAAllyLinkSacrificeCandidates())) return false;
             if(!empty($spec['sacrificeFood']) && empty(ZoneSearch("myField", ["ITEM"], cardSubtypes: ["FOOD"]))) return false;
@@ -7156,6 +7253,12 @@ function BanishAfterAdd($player, $CardID="-", $TurnEffects="-", $Counters="-") {
     $banish = &GetBanish($player);
     if(empty($banish)) return;
     $added = $banish[count($banish)-1];
+    // Record the event, not the current contents: leaving banishment does not undo it.
+    if(PropertyContains(EffectiveCardElement($added), "ARCANE")) {
+        $turnIndex = json_decode(GetMacroTurnIndex(), true) ?: [];
+        $turnIndex['ArcaneEnteredBanish'][$player] = true;
+        SetMacroTurnIndex(json_encode($turnIndex));
+    }
     // Call OnBanishedFromMemory hook if this card came from memory
     if(isset($added->_sourceZone)) {
         $sourceZone = $added->_sourceZone;
@@ -7519,6 +7622,9 @@ function OnCardActivated($player, $mzCard) {
     $astralBanishOnly = $obj->CardID === "e3aebjvwbc" ? ($obj->Counters["astralBanishOnly"] ?? "NO") : "NO";
     $astralBanishedNames = $obj->CardID === "e3aebjvwbc" ? ($obj->Counters["astralBanishedNames"] ?? "") : "";
     if($obj->CardID === "Dtr3jPRAFJ") DecisionQueueController::StoreVariable("resolvedSpectralSpecterOnly", $obj->Counters["spectralSpecterOnly"] ?? "NO");
+    if(GACBLProgramLink($obj->CardID) && GAProgramDeclarationHost($obj)===null) {
+        MZMove($player,$mzCard,'myGraveyard');DecisionQueueController::CleanupRemovedCards();return;
+    }
     $cardType = CardType($obj->CardID);
     $turnPlayer = GetTurnPlayer();
     ClearDamageSourcesDealtThisResolution();
@@ -7641,6 +7747,11 @@ function OnCardActivated($player, $mzCard) {
         $obj = MoveEffectStackCardToField($player, $mzCard);
         $obj->Controller = $player;
     } else if(PropertyContains($cardType, "PHANTASIA")) {
+        if(GACBLProgramLink($obj->CardID) && GAProgramDeclarationHost($obj) === null) {
+            $obj = MZMove($player, $mzCard, "myGraveyard");
+            DecisionQueueController::CleanupRemovedCards();
+            return;
+        }
         // Ally Link fizzle check: validate the link target is still legal at resolution time
         global $AllyLink_Cards;
         if(isset($AllyLink_Cards[$obj->CardID])) {
@@ -9511,7 +9622,29 @@ function DoActivatedAbility($player, $mzCard, $abilityIndex = 0) {
     global $customDQHandlers;
     $sourceObject = &GetZoneObject($mzCard);
     if($sourceObject === null || (isset($sourceObject->removed) && $sourceObject->removed)) return;
-    if(TotalWhiteoutSuppressesActivatedAbilities($sourceObject)) return;
+    if(TotalWhiteoutSuppressesActivatedAbilities($sourceObject) || GACBLActivatedBlocked($sourceObject)) return;
+    $relicTax=GACBLRelicTax($sourceObject);
+    $declaredCBL = (intval($abilityIndex)===0 && in_array($sourceObject->CardID,["YA9dJPu2vn","SdmHej1Kah","bF6ZlKj0Hn","qCz3qp0VOw"],true)) || ($sourceObject->CardID==="uPXj1y5aas" && intval($abilityIndex)===1);
+    if($relicTax>0 && !$declaredCBL) {
+        if(CountAvailableReservePayments($player)<$relicTax || !CanActivateAbility($player,$mzCard,$abilityIndex))return;
+        for($i=0;$i<$relicTax;++$i)DecisionQueueController::AddDecision($player,'CUSTOM','ReserveCard',100);
+    }
+    if($sourceObject->CardID==='uPXj1y5aas' && intval($abilityIndex)===1) {
+        GACBLActivate($player,$mzCard,1);return;
+    }
+    if(intval($abilityIndex)===0 && in_array($sourceObject->CardID,['YA9dJPu2vn','SdmHej1Kah','bF6ZlKj0Hn','qCz3qp0VOw'],true)) {
+        if(intval($abilityIndex)===0) GACBLActivate($player,$mzCard);
+        return;
+    }
+    if($sourceObject->CardID === 'xWVqUTczMK' && intval($abilityIndex) === 0
+        && (HasNoAbilities($sourceObject) || !IsClassBonusActive($player, CardClasses('xWVqUTczMK'))
+            || CountAvailableReservePayments($player) < 4)) return;
+    if($sourceObject->CardID === 'C6uWRWrnHL' && (HasNoAbilities($sourceObject) || !CanActivateAbility($player,$mzCard,$abilityIndex))) return;
+    if($sourceObject->CardID === 'sPBk7xPbXw' && (HasNoAbilities($sourceObject) || $sourceObject->Status != 2 || CountAvailableReservePayments($player) < 2 || empty(GACompiledChoices($player)))) return;
+    if($sourceObject->CardID === 'Co4e64y6YJ' && !GACanActivateCoruscantIEM($player, $mzCard)) return;
+    if($sourceObject->CardID === 'H7UiwwSLS5' && intval($abilityIndex) === 0
+        && (HasNoAbilities($sourceObject) || CountAvailableReservePayments($player) < 3
+            || empty(GAInnerChampionCostChoices($player, $mzCard)))) return;
     if(($sourceObject->CardID === "81gvGHkuVb" && intval($abilityIndex) === 0)
         || ($sourceObject->CardID !== "81gvGHkuVb" && GALorraineAscendantSource($sourceObject) && intval($abilityIndex) >= 0 && intval($abilityIndex) === GALorraineAscendantDynamicIndex($sourceObject))) {
         GALorraineAscendantPay($player, $sourceObject);
@@ -10093,14 +10226,30 @@ function QueueEnterTriggeredAbility($player, $mzID, $copiedCardID = "") {
     if($obj === null || $obj->removed || HasNoAbilities($obj)) return false;
     $hasBaseEnter = isset($enterAbilities[$obj->CardID . ":0"]);
     $hasCopiedEnter = ($copiedCardID !== "" && isset($enterAbilities[$copiedCardID . ":0"]));
-    if(!$hasBaseEnter && !$hasCopiedEnter) return false;
+    $hasInheritedEnter = $obj->CardID !== 'pLR4sC9lLq'
+        && PropertyContains(EffectiveCardType($obj), 'CHAMPION') && IsBeatriceBonusActive($player)
+        && ChampionHasInLineage($player, 'pLR4sC9lLq');
+    if(!$hasBaseEnter && !$hasCopiedEnter && !$hasInheritedEnter) return false;
+    if($hasInheritedEnter) {
+        BeginTriggeredAbilityBatch();
+        $context = ['enterSourceUniqueID'=>intval($obj->UniqueID ?? 0)];
+        QueueTriggeredAbility($player, 'pLR4sC9lLq', 'ENTER', $context, $mzID);
+        if($hasBaseEnter || $hasCopiedEnter) {
+            QueueTriggeredAbility($player, $obj->CardID, 'ENTER',
+                array_merge($context, ['enterCopiedCardID'=>$copiedCardID]), $mzID);
+        }
+        EndTriggeredAbilityBatch();
+        return true;
+    }
 
     $stackObj = AddEffectStack(
         CardID:$obj->CardID,
         Controller:$player,
         TriggerType:"ENTER",
         TriggerSourceUniqueID:intval($obj->UniqueID ?? 0),
-        TriggerCopiedCardID:$copiedCardID
+        TriggerCopiedCardID:$copiedCardID,
+        Counters:array_merge(["enterWasToken"=>strval(IsTokenObject($obj)), "enterSourceUniqueID"=>strval($obj->UniqueID)],
+            $obj->CardID === "atE924DCnV" ? ["cblCascadeStep"=>strval(GACBLCascadeStep($obj))] : [])
     );
     if($stackObj === null) return false;
 
@@ -10494,6 +10643,11 @@ function QueueAttackTriggeredAbility($controller, $cardID, $mzID, $sourceMZ = nu
         'mzID' => NormalizeMzIDForController($mzID, $controller),
         'wasPrepared' => GAWasPreparedForTrigger($sourceMZ ?? $mzID),
     ];
+    $defenderRef = GetCombatTargetMZ();
+    $defender = $defenderRef !== null && $defenderRef !== "" ? GetZoneObject($defenderRef) : null;
+    $context['attackDefenderController'] = strval($defender->Controller ?? 0);
+    $attackSource = GetZoneObject($sourceMZ ?? $mzID);
+    $context['attackSourceImbued'] = $attackSource !== null && in_array('IMBUED', $attackSource->TurnEffects ?? [], true) ? 'YES' : 'NO';
     $selfUniqueID = GetFieldObjectUniqueID($mzID, $controller);
     if ($selfUniqueID !== null) $context['selfUniqueID'] = strval($selfUniqueID);
     // OnAttackTrigger deliberately passes the same $mzID (the attacker's) into context for every
@@ -10602,12 +10756,15 @@ function DoAllyDestroyed($player, $mzCard, $uniqueRule = false) {
         return;
     }
     // Snapshot the departing object before OnLeaveField/cleanup can invalidate the zone reference.
+    $cblLapithDeathGrants = HasNoAbilities($obj) ? 0 : GACBLLapithGrants($obj);
+    $cblDeathLinks = GACBLLinkedPrograms($obj);
+    $programDeathGrants = GAProgramDeathGrants($obj);
     $destroyedObj = clone $obj;
     $controller = $destroyedObj->Controller;
     $suppressed = HasNoAbilities($destroyedObj);
     // Snapshot context the On Death ability closure needs, since it now resolves later
     // (via QueueAllyDestroyedTriggeredAbility) instead of synchronously right here.
-    $allyDestroyedContext = [];
+    $allyDestroyedContext = ['cblDeathLinks'=>strval($cblDeathLinks)];
     if($destroyedObj->CardID === "pB4ngDOM6F") $allyDestroyedContext["dtrMistyCost"] = strval(GADTRReserveCost($destroyedObj));
     if($destroyedObj->CardID === "ejvddohjdu") {
         $allyDestroyedContext['LustrousSlimeBuffCount'] = strval(GetCounterCount($destroyedObj, "buff"));
@@ -10658,10 +10815,16 @@ function DoAllyDestroyed($player, $mzCard, $uniqueRule = false) {
     }
     $isChampion = PropertyContains(EffectiveCardType($destroyedObj), "CHAMPION");
     $animatedPotionDeath = is_array($destroyedObj->Counters ?? null) && !empty($destroyedObj->Counters["potion_animate"]);
+    // Leave-field/link cleanup can compact the field while sacrificing attachments.
+    // Keep following the original object rather than its former array slot.
+    $liveDestroyedRef = FindFieldMzByUniqueID(intval($destroyedObj->UniqueID ?? 0));
+    if($liveDestroyedRef === "") return;
+    $mzCard = NormalizeMZForPlayerPerspective($player, $liveDestroyedRef);
     $movedDestroyedObj = MZMove($player, $mzCard, $dest);
     GACaptureKilledCardDestination($destroyedObj, $movedDestroyedObj);
     if(strpos($dest, "Graveyard") !== false
         && (($movedDestroyedObj !== null && $movedDestroyedObj->Location === "Graveyard") || IsTokenObject($destroyedObj))) {
+        GACBLLapithDeath($controller,$cblLapithDeathGrants);
         DispatchMacroListeners("ObjectDied", intval($controller), [
             "cardID" => $destroyedObj->CardID, "type" => EffectiveCardType($destroyedObj),
             "subtypes" => EffectiveCardSubtypes($destroyedObj),
@@ -10701,6 +10864,7 @@ function DoAllyDestroyed($player, $mzCard, $uniqueRule = false) {
             $customDQHandlers["AbilityActivated"]($controller, [$destroyedObj->CardID, $ai], null);
         }
     }
+    for($pi=0;$pi<$programDeathGrants;++$pi) GAProgramEvent($controller,'C6uWRWrnHL','GrantedAbility',$destroyedObj);
     if(!$suppressed) {
         QueueAllyDestroyedTriggeredAbility($controller, $destroyedObj->CardID, $allyDestroyedMzID, $allyDestroyedContext);
     }
@@ -10987,10 +11151,12 @@ function CataleptConstellationHoldsLock($obj) {
 // "Can't wake up" locks that hold against every wake-up, not only the wake up phase: Briar, Schwartz King and a unit held by Cataleptic Constellation.
 function GAWakeUpLocked($obj) {
     if($obj === null) return false;
-    return $obj->CardID === "r1zd9ys1qc" || CataleptConstellationHoldsLock($obj);
+    return GAStaticProperty($obj->Controller ?? 0, "cannotWake", $obj) > 0
+        || $obj->CardID === "r1zd9ys1qc" || CataleptConstellationHoldsLock($obj);
 }
 
 function WakeUpPhase() {
+    while(RemoveGlobalEffect(GetTurnPlayer(), "1mqYgiSXvU")) {} // Songstress expires before next-turn triggers.
     GADTRBeginTurn(GetTurnPlayer());
     // Backstop: no explicit removed-card protection should still be "in progress" once a new turn
     // begins. This guards against any dispatch that isn't wired to
@@ -11022,6 +11188,7 @@ function WakeUpPhase() {
 
     for($i = 0; $i < count($field); ++$i) {
         if(!$field[$i]->removed) {
+            if(GAStaticProperty($field[$i]->Controller ?? $turnPlayer, "cannotWake", $field[$i]) > 0) continue;
             // Briar, Schwartz King (r1zd9ys1qc): can't wake up
             if($field[$i]->CardID === "r1zd9ys1qc") {
                 continue;
@@ -11129,6 +11296,7 @@ function OnEnter($player, $mzID) {
     if(QueueEnterTriggeredAbility($player, $mzID, $copiedCardID)) {
         DispatchMacroListeners("Enter", $player, ["mzID" => $mzID], ["Field"]);
     }
+    GACBLFractalEntered($obj);
 }
 
 function FieldAfterAdd($player, $CardID="-", $Status=2, $Owner="-", $Damage=0, $Controller="-", $TurnEffects="-", $Counters="-", $Subcards="-") {
@@ -11213,12 +11381,20 @@ function FieldAfterAdd($player, $CardID="-", $Status=2, $Owner="-", $Damage=0, $
         }
     }
 
+    $programDeclaration = $cameFromEffectStack && GACBLProgramLink($added->CardID) ? ($added->Counters["activationTargets"] ?? null) : null;
     $dtrDeclaredX = $cameFromEffectStack && in_array($added->CardID,["AMI6WJBmQc","pB4ngDOM6F"],true)
         ? intval($added->Counters["dtrX"] ?? 0) : null;
     if(isset($added->_sourceZone) && $added->_sourceZone !== null && $added->_sourceZone !== "Field" && !PropertyContains(CardType($added->CardID), "CHAMPION")) {
         $added->Counters = [];
     }
     if($dtrDeclaredX !== null) $added->Counters["dtrX"] = $dtrDeclaredX;
+    if($programDeclaration !== null) $added->Counters["activationTargets"] = $programDeclaration;
+
+    GACBLInitializeIncomingLink($added);
+    GACBLFieldEntry($added);
+    $entryStatic=GADTRObjectProperty($added, "entryStatic");
+    if($entryStatic > 0) $added->Counters["static"]=intval($added->Counters["static"] ?? 0)+$entryStatic;
+    GACBLCapacitorEntry($added);
 
     // Track that this card entered the field this turn (for Tempest Downfall etc.)
     $added->TurnEffects[] = "ENTERED_THIS_TURN";
@@ -11315,9 +11491,11 @@ function FieldAfterAdd($player, $CardID="-", $Status=2, $Owner="-", $Damage=0, $
         AddCounters($player, "myField-" . (count($field) - 1), "refinement", 1);
     }
 
+    if(GACBLProgramLink($added->CardID)) GAProgramEstablishLink($player, $added);
+
     // Ally Link: if the entering card has Ally Link, establish the link via Subcards
     global $AllyLink_Cards;
-    if(isset($AllyLink_Cards[$added->CardID])) {
+    if(isset($AllyLink_Cards[$added->CardID]) && !GACBLProgramLink($added->CardID)) {
         $linkTargetMZ = DecisionQueueController::GetVariable("linkTargetMZ");
         if(!empty($linkTargetMZ) && $linkTargetMZ !== "-") {
             $phantasiaMZ = "myField-" . (count($field) - 1);
@@ -11782,6 +11960,10 @@ function FieldAfterAdd($player, $CardID="-", $Status=2, $Owner="-", $Damage=0, $
         return;
     }
 
+    if(GACBLProgramLink($added->CardID) && !$cameFromEffectStack && empty($added->Counters['cblGrantedAllyLink'])) {
+        GAQueueDirectProgramLink($player, $added);
+        return;
+    }
     if($deferEnterUntilAfterGlimpse) {
         QueueFinalizeFieldEntryEnterAfterGlimpse($player, $enteredMzID);
         return;
@@ -12470,9 +12652,10 @@ function ResolveBeforeRecollectionPhaseStart($turnPlayer) {
                 case "qktid6zlyt": // Kaleidoscope Barrette: empower X, then preserve top card if X >= 4
                     if(!HasNoAbilities($field[$i])) {
                         $phantasiaCount = count(ZoneSearch("myField", ["PHANTASIA"]));
-                        Empower($turnPlayer, $phantasiaCount, "qktid6zlyt");
+                        $deferred = Empower($turnPlayer, $phantasiaCount, "qktid6zlyt");
                         if($phantasiaCount >= 4) {
-                            PutTopDeckCardIntoMaterialPreserved($turnPlayer);
+                            if($deferred) DecisionQueueController::AddDecision($turnPlayer, "CUSTOM", "GAPreserveAfterEmpower", 1);
+                            else PutTopDeckCardIntoMaterialPreserved($turnPlayer);
                         }
                     }
                     break;
@@ -13229,8 +13412,8 @@ function RecollectionPhase() {
     // Merlin L1 Inherited Effect: Whenever an opponent recollects 3+ cards,
     // for every 3 cards recollected, they put a sheen counter on a unit they control.
     $opponent = ($turnPlayer == 1) ? 2 : 1;
-    if(IsMerlinBonusActive($opponent) && count($memory) >= 3) {
-        $sheenSets = intval(floor(count($memory) / 3));
+    if(IsMerlinBonusActive($opponent) && GACBLRecollectableCount($turnPlayer) >= 3) {
+        $sheenSets = intdiv(GACBLRecollectableCount($turnPlayer), 3);
         global $playerID;
         $oppZone = $turnPlayer == $playerID ? "myField" : "theirField";
         $oppUnits = ZoneSearch($oppZone, ["ALLY", "CHAMPION"]);
@@ -13271,6 +13454,7 @@ function RecollectionPhase() {
         if($fObj->removed || $fObj->CardID !== "DNe5dvCNA1" || HasNoAbilities($fObj)) continue;
         $recollectReduce += GetCounterCount($fObj, "frost");
     }
+    if(GACBLRecollectChoice($turnPlayer,$recollectReduce)) return;
     $recollectCount = max(0, count($memory) - $recollectReduce);
     for($i=count($memory)-1; $i>=count($memory)-$recollectCount; --$i) {
         MZMove($turnPlayer, "myMemory-" . $i, "myHand");
@@ -13292,6 +13476,7 @@ function DrawPhase() {
 }
 
 function MainPhase() {
+    GACBLDissonanceMain();
     ResolveTotalWhiteoutMainPhase(GetTurnPlayer());
     // --- Wither Upkeep ---
     // At the beginning of a player's main phase, if they control objects with wither counters,
@@ -13436,6 +13621,9 @@ function BeforeEndOpportunityPhase() {
 
 function BeforeEndPhase() {
     global $playerID;
+    GACBLDelayedEnd(GetTurnPlayer());
+    GACBLMireEnd(GetTurnPlayer());
+    GAProgramEndEvents(GetTurnPlayer());
     GADTRPhaseEvents(GetTurnPlayer(),"BeginEnd");
 
     // BANISH_SELF TurnEffect: move any field card tagged BANISH_SELF to banishment.
@@ -14297,7 +14485,7 @@ function GAKanaloaBuffsAlly($obj) {
 function ObjectCurrentPower($obj) {
     $power = (is_array($obj->Counters ?? null) && isset($obj->Counters["potion_animate_power"]))
         ? intval($obj->Counters["potion_animate_power"])
-        : CardPower($obj->CardID);
+        : ($obj->Counters['_overrides']['power'] ?? CardPower($obj->CardID));
     foreach($obj->TurnEffects ?? [] as $effect) {
         if(strpos($effect, "2zh208013h_POWER_") === 0) {
             $power = intval(substr($effect, strlen("2zh208013h_POWER_")));
@@ -16288,6 +16476,16 @@ function ObjectCurrentPower($obj) {
             $power += intval(substr($te, strlen("FACET_POWER_")));
         }
     }
+    foreach($obj->TurnEffects as $te) {
+        if(str_starts_with($te, "ZJAzPDXr3F_POWER_")) $power += intval(substr($te,strlen("ZJAzPDXr3F_POWER_")));
+    }
+    // Let My Thunder Be Heard: each resolved Finale grants an independent turn bonus.
+    foreach($obj->TurnEffects as $te) {
+        if(str_starts_with($te, "CBL_POWER_")) $power += intval(substr($te, strlen("CBL_POWER_")));
+        if(str_starts_with($te, "REWb9iR49h_POWER_")) {
+            $power += intval(substr($te, strlen("REWb9iR49h_POWER_")));
+        }
+    }
     // Crystallized Anthem (XfAJlQt9hH): +X POWER for Memorite objects at recollection
     foreach($obj->TurnEffects as $te) {
         if(strpos($te, "CRYSTALLIZED_ANTHEM_POWER_") === 0) {
@@ -16541,6 +16739,9 @@ function ObjectCurrentLevel($obj) {
     $cardCurrentEffects = explode(",", CardCurrentEffects($obj));
     foreach($cardCurrentEffects as $effectID) {
         switch($effectID) {
+            case "CBL_RISING_AMPLITUDE":
+                $cardLevel += 4;
+                break;
             case "9GWxrTMfBz"://Cram Session
                 $cardLevel += 1;
                 break;
@@ -16873,7 +17074,7 @@ function ObjectCurrentLevel($obj) {
 function ObjectCurrentHP($obj) {
     $cardLife = (is_array($obj->Counters ?? null) && isset($obj->Counters["potion_animate_life"]))
         ? intval($obj->Counters["potion_animate_life"])
-        : CardLife($obj->CardID);
+        : ($obj->Counters['_overrides']['life'] ?? CardLife($obj->CardID));
     foreach($obj->TurnEffects ?? [] as $te) {
         if(strpos($te, "2zh208013h_HP_") === 0) {
             $cardLife = intval(substr($te, strlen("2zh208013h_HP_")));
@@ -17637,6 +17838,12 @@ $customDQHandlers["DrawAfterGlimpse"] = function($player, $parts, $lastDecision)
     $amount = intval($parts[0] ?? 0);
     if($amount <= 0) return;
     Draw($player, $amount);
+};
+
+$customDQHandlers["RecoverAfterGlimpse"] = function($player, $parts, $lastDecision) {
+    $amount = intval($parts[0] ?? 0);
+    if($amount <= 0) return;
+    RecoverChampion($player, $amount);
 };
 
 function QueueMillAfterGlimpse($player, $amount=1) {
@@ -18932,11 +19139,13 @@ $revealAbilities = [];
 
 function DoSacrificeFighter($player, $mzCard, $uniqueRule = false) {
     $obj = GetZoneObject($mzCard);
+    $capacitor=$obj!==null && $obj->CardID==='BWuKDfyzNH' && !HasNoAbilities($obj) ? clone $obj : null;
     $isHerb = $obj !== null && PropertyContains(CardSubtypes($obj->CardID), "HERB");
     $controller = $obj !== null ? $obj->Controller : $player;
     $isAlly = $obj !== null && PropertyContains(EffectiveCardType($obj), "ALLY");
     $isIschemicSoldier = $obj !== null && $obj->CardID === "Hb9JCa6lM5" && !HasNoAbilities($obj);
     DoAllyDestroyed($player, $mzCard, $uniqueRule);
+    if($capacitor!==null && FindFieldMzByUniqueID($capacitor->UniqueID)==='') QueueTriggeredAbility($controller,$capacitor->CardID,'AUTOMATON_EVENT');
     if($isHerb) TriggerHerbSacrificeEffects($controller, 1);
     if($isIschemicSoldier) DrawIntoMemory($controller, 2);
     if($isAlly) {
@@ -19138,6 +19347,8 @@ function ScavengeCardMatches($cardID, $kind, $value) {
         case "element":
             $matches = CardElement($cardID) === $value;
             break;
+        case "itemSubtype":
+            return PropertyContains(CardType($cardID), "ITEM") && PropertyContains(CardSubtypes($cardID), $value);
         case "allySubtype":
             $matches = PropertyContains(CardType($cardID), "ALLY") && PropertyContains(CardSubtypes($cardID), $value);
             break;
@@ -19171,8 +19382,9 @@ function IsAeneanSpellCardID($cardID) {
 
 function HasElysianAura($obj) {
     if($obj === null || $obj->removed || HasNoAbilities($obj)) return false;
+    if(GADTRObjectProperty($obj, "elysianAura") > 0) return true;
     if($obj->CardID === "HHtlkEeyQR") return true;
-    if($obj->CardID === "3DCP7WmBpx") return true;
+    if($obj->CardID === "3DCP7WmBpx" || $obj->CardID === "HZTUxaRJJA") return true;
     if($obj->CardID === "YTO70fFsBY") return true;
     if($obj->CardID === "172utOanGk") return true;
     if($obj->CardID === "JQQXhhIla9") return true;
@@ -19193,7 +19405,7 @@ function PlayerControlsElysianAura($player) {
 function PlayerControlsElysianObject($player) {
     $field = GetField($player);
     foreach($field as $obj) {
-        if($obj === null || $obj->removed || HasNoAbilities($obj)) continue;
+        if($obj === null || $obj->removed) continue;
         if(PropertyContains(EffectiveCardSubtypes($obj), "ELYSIAN")) return true;
     }
     return false;
@@ -20491,7 +20703,7 @@ function MaterialSelectionMetadata($obj) {
     }
 
     // Framework Sidearm (p4lgdlx7md): [Class Bonus] pay (3) to activate from material deck
-    if (CanActivateFrameworkSidearmFromMaterial($turnPlayer, $obj)) {
+    if (CanActivateFrameworkSidearmFromMaterial($turnPlayer, $obj) || GACBLTrialMaterialPermission($turnPlayer,$obj)) {
         return json_encode(['color' => 'rgba(0, 255, 0, 0.95)']);
     }
 
@@ -20568,6 +20780,10 @@ function BanishSelectionMetadata($obj) {
     $currentPhase = GetCurrentPhase();
     $turnEffects = $obj->TurnEffects ?? [];
     if(in_array("PEER_DEPTHS_PLAYABLE", $turnEffects, true)) {
+        return json_encode(['color' => 'rgba(0, 255, 0, 0.95)']);
+    }
+
+    if($currentPhase === "MAIN" && GACanActivateCompiled($turnPlayer, $obj)) {
         return json_encode(['color' => 'rgba(0, 255, 0, 0.95)']);
     }
 
@@ -20881,7 +21097,7 @@ function AddTurnEffect($mzCard, $effectID) {
     if($effectID === "IMBUED" && PropertyContains(EffectiveCardSubtypes($obj), "ANGEL") && CardinalOfDivineRiteInPlay()) return;
     // Striking Illuminance (2lukkhisu5): one "+1 POWER" marker per luxem card revealed from memory (ObjectCurrentPower counts them), so they must stack.
     // Scorchfire Assassin (o4h8cfo21a): +2 POWER marker per preparation counter removed, so they must stack too.
-    $isStackingEffect = strpos($effectID, "RANGED_") === 0 || $effectID === "aKgdkLSBza" || $effectID === "qzzadf9q1v-POWER" || $effectID === "2lukkhisu5_REVEAL_POWER" || $effectID === "o4h8cfo21a" || $effectID === "n67ghdh1t6";
+    $isStackingEffect = in_array($effectID, ["CBL_PREVENT_INSTANCE", "CBL_FROSTBITE", "CBL_STRATUS"], true) || str_starts_with($effectID, "CBL_DISTANT_PREVENT_") || str_starts_with($effectID, "DTR_ATTACK_POWER_") || str_starts_with($effectID, "DTR_NEXT_ATTACK_POWER_") || str_starts_with($effectID, "CBL_POWER_") || str_starts_with($effectID, "ZJAzPDXr3F_POWER_") || str_starts_with($effectID, "REWb9iR49h_POWER_") || strpos($effectID, "RANGED_") === 0 || $effectID === "aKgdkLSBza" || $effectID === "qzzadf9q1v-POWER" || $effectID === "2lukkhisu5_REVEAL_POWER" || $effectID === "o4h8cfo21a" || $effectID === "n67ghdh1t6";
     if($isStackingEffect || !in_array($effectID, $obj->TurnEffects)) {
         array_push($obj->TurnEffects, $effectID);
     }
@@ -21063,6 +21279,8 @@ $ephemerateCards = [
     "1Awcc4Owca"=>['cost'=>3,'condition'=>fn($player)=>GetHauntCount($player)>=3],
     "0LcN8mTQQG"=>['cost'=>10,'costModifier'=>fn($player)=>min(7,GetHauntCount($player))],
 ];
+$ephemerateCards["6xrqJvMjHX"] = ['cost' => 6]; // In Vitro Nostalgia
+$ephemerateCards["e98gIgkwfC"] = ['cost' => 3]; // Casella's Encore
 $ephemerateCards["0r7j97g2zh"] = ['cost' => 2]; // Evercurrent Raider
 $ephemerateCards["4vjkezn49t"] = ['cost' => 4]; // Vengeful Paramour
 $ephemerateCards["sm68d3we64"] = ['cost' => 3, 'extraCostHandler' => 'EphemerateBanishFloating']; // Sunken Battle Priest
@@ -21231,7 +21449,7 @@ function CanPayEphemerate($player, $cardID, $sourceObj = null) {
     return true;
 }
 
-function CountAvailableReservePayments($player, $excludedMzID = null) {
+function CountAvailableReservePayments($player, $excludedMzID = null, $cardSubject = null) {
     $available = 0;
     $hand = GetHand($player);
     $handZone = ReservePaymentSourceZoneName($player, "Hand");
@@ -21240,7 +21458,7 @@ function CountAvailableReservePayments($player, $excludedMzID = null) {
         if($excludedMzID !== null && $excludedMzID === ($handZone . "-" . $i)) continue;
         ++$available;
     }
-    return $available + count(GetReservablePaymentSources($player, $excludedMzID));
+    return max(0,$available + count(GetReservablePaymentSources($player, $excludedMzID)) + GACBLLucanCount($player,$cardSubject) - intval($GLOBALS["gaAbilityTaxBudget"] ?? 0));
 }
 
 function CanActivateFrameworkSidearmFromMaterial($player, $obj) {
@@ -21263,7 +21481,7 @@ function CanAffordActivationReserve($player, $obj) {
     if(isset($obj->Location) && $obj->Location === "Hand" && isset($obj->mzIndex)) {
         $excludedMzID = SelectionMetadataMzID($obj);
     }
-    return CountAvailableReservePayments($player, $excludedMzID) >= PreviewActivateReserveCost($player, $obj);
+    return CountAvailableReservePayments($player, $excludedMzID, $obj) >= PreviewActivateReserveCost($player, $obj);
 }
 
 function CanAffordAlternativeActivationCost($player, $obj) {
@@ -21300,6 +21518,7 @@ function CanAffordCardActivation($player, $obj) {
     return CanAffordActivationReserve($player, $obj) || CanAffordAlternativeActivationCost($player, $obj);
 }
 
+$untilBeginTurnEffects["1cFzG361bX"] = true; // Preemptive Ward
 $untilBeginTurnEffects["RYBF1HBTCS"] = true;
 // Orchestrated Seizure (pwscn0esog): activated in the opponent's end phase, so its pending marker must survive the opponent's end-of-turn expiry (which clears BOTH players' "until end of turn"
 // global effects) until the owner's materialize phase promotes it to pwscn0esog_ACTIVE (MaterializePhase()).
@@ -21315,6 +21534,7 @@ $untilBeginTurnEffects["qtRBz9azeZ-"] = true;
 
 // Peaceful Reunion: never auto-expire (cleared manually at caster's RecollectionPhase)
 $foreverEffects["wr42i6eifn"] = true;
+$foreverEffects["1mqYgiSXvU"] = true; // Cleared explicitly at the caster's next WakeUpPhase.
 // Freydis permanent distant: Ranger units are always distant for the rest of the game
 $foreverEffects["FREYDIS_PERMANENT_DISTANT"] = true;
 $foreverEffects["l61ubi93jx"] = true; // Seize Fate damage replacement lasts for the game.
@@ -22181,6 +22401,7 @@ function RecoverChampion($player, $amount=1) {
         if(PropertyContains(EffectiveCardType($obj), "CHAMPION")) {
             $actualRecovered = $obj->Damage - max(0, $obj->Damage - $amount);
             $obj->Damage = max(0, $obj->Damage - $amount);
+            GACBLRecovered($player,$actualRecovered);
             if($actualRecovered > 0 && function_exists('GATelemetryBumpTurn')) {
                 GATelemetryBumpTurn(intval($player), 'healed', intval($actualRecovered));
             }
@@ -22228,7 +22449,45 @@ function RecoverChampion($player, $amount=1) {
     return null;
 }
 
+// Returns true when a replacement choice is queued. Native callers with later
+// instructions must queue their continuation; authored calls are awaited by codegen.
 function Empower($player, $amount, $sourceID) {
+    if(intval($amount) <= 0) return false;
+    if(GACanReplaceEmpower($player)) {
+        DecisionQueueController::AddDecision($player, "YESNO", "yes:Aria_counters|no:Empower", 1,
+            tooltip:"Put_".intval($amount)."_aria_counters_on_Casella_instead_of_empowering?");
+        DecisionQueueController::AddDecision($player, "CUSTOM", "GAResolveEmpower|".intval($amount)."|".rawurlencode($sourceID), 1, dontSkipOnPass:1);
+        return true;
+    }
+    GAApplyEmpower($player, $amount, $sourceID);
+    return false;
+}
+
+$customDQHandlers["GAResolveEmpower"] = function($player, $parts, $lastDecision) {
+    $amount = intval($parts[0] ?? 0);
+    if($amount <= 0) return;
+    if($lastDecision === "YES" && GACanReplaceEmpower($player)) {
+        $champion = GetPlayerChampion($player);
+        $champion->Counters["aria"] = GetCounterCount($champion, "aria") + $amount;
+        return;
+    }
+    GAApplyEmpower($player, $amount, rawurldecode($parts[1] ?? ""));
+};
+
+// Native multi-step effects use the same ordered continuation boundary as authored awaits.
+$customDQHandlers["GADrawAfterEmpower"] = function($player, $parts, $lastDecision) { Draw($player, 1); };
+$customDQHandlers["GAPreserveAfterEmpower"] = function($player, $parts, $lastDecision) { PutTopDeckCardIntoMaterialPreserved($player); };
+$customDQHandlers["GAVigorAfterEmpower"] = function($player, $parts, $lastDecision) {
+    $ref = $parts[0] ?? '';
+    $obj = GetZoneObject($ref);
+    if($obj !== null && !$obj->removed) AddTurnEffect($ref, "VIGOR");
+};
+$customDQHandlers["GACrescendoAfterEmpower"] = function($player, $parts, $lastDecision) {
+    VolcanicCrescendoAfterEmpower($player, max(0, intval($parts[0] ?? 0)));
+};
+$customDQHandlers["GAFoundPowerAfterEmpower"] = function($player, $parts, $lastDecision) { FoundPowerAfterEmpower($player); };
+
+function GAApplyEmpower($player, $amount, $sourceID) {
     if(intval($amount) <= 0) return;
     global $playerID;
     $zone = $player == $playerID ? "myField" : "theirField";
@@ -23566,6 +23825,13 @@ function CanChampionLevelUpIntoCard($player, $cardID, $higherLevelOnly = false) 
     // Nameless Champion: "This champion can't level up." Excluded here so the level-up is never offered (refusing it after the memory cost was paid lost that cost).
     if(IsNamelessChampionID($champObj->CardID) && !HasNoAbilities($champObj)) return false;
 
+    if(in_array($cardID, ['38oEAzdP20', 'sPBk7xPbXw'], true)
+        && ChampionNameRoot($champObj->CardID) !== 'beatrice') return false;
+
+    // Casella Lineage requires the current champion to be Casella.
+    if(in_array($cardID, ['AilaEbfFA9', 'H7UiwwSLS5'], true)
+        && ChampionNameRoot($champObj->CardID) !== 'casella') return false;
+
     $currentLevel = intval($champObj->Counters['_overrides']['baseLevel'] ?? CardLevel($champObj->CardID));
     if($targetLevel === ($currentLevel + 1)) return true;
     if($higherLevelOnly) return false;
@@ -24846,9 +25112,7 @@ function OnRestCard($player, $mzCard) {
 
 function OnWakeupCard($player, $mzCard) {
     $obj = &GetZoneObject($mzCard);
-    if($obj !== null && $obj->CardID === "r1zd9ys1qc") {
-        return;
-    }
+    if($obj === null || GAWakeUpLocked($obj)) return;
     // Cataleptic Constellation (lflzwiiewz): can't wake up while controller controls it
     if(isset($obj->Counters['_catcon_controller'])) {
         $lockerPlayer = $obj->Counters['_catcon_controller'];
@@ -25232,16 +25496,16 @@ function EffectiveCardSubtypes($obj) {
     if(GABanishFaceDown($obj)) return null;
     if(GADTRIsGrantedSpecter($obj)) return CardSubtypes($obj->CardID) . ",SPECTER";
     if($obj === null) return null;
-    if(isset($obj->Counters['_overrides']['subtypes'])) {
-        return $obj->Counters['_overrides']['subtypes'];
-    }
-    // Ally Link: Beastsoul Visage (8asbierp5k) linked ally becomes a Beast
-    $subtypes = CardSubtypes($obj->CardID);
+    // Persistent subtype overrides still receive live linked subtype grants.
+    $subtypes = $obj->Counters['_overrides']['subtypes'] ?? CardSubtypes($obj->CardID);
     // Sojourner's Hunt (aqlbuznsz4): becomes a weapon subtype of the controller's choice until end of turn
     foreach(($obj->TurnEffects ?? []) as $subtypeEffect) {
         if(strpos(strval($subtypeEffect), "SOJOURNER_") !== 0) continue;
         $extraSubtype = substr(strval($subtypeEffect), strlen("SOJOURNER_"));
         if(!PropertyContains($subtypes, $extraSubtype)) $subtypes = $subtypes ? $subtypes . "," . $extraSubtype : $extraSubtype;
+    }
+    foreach(GetLinkedCards($obj) as $processor) {
+        if($processor->CardID==='30bJo25MTk' && !HasNoAbilities($processor) && !PropertyContains($subtypes,'AUTOMATON')) $subtypes.=',AUTOMATON';
     }
     $linkedCards = GetLinkedCards($obj);
     foreach($linkedCards as $linkedObj) {
@@ -25635,6 +25899,7 @@ function GetRetortValue($obj) {
 }
 
 function HasStealth($obj) {
+    if($obj !== null && (in_array("CBL_NO_STEALTH", $obj->TurnEffects ?? [], true) || GACBLLapithGrants($obj)>0)) return false;
     if(HasNoAbilities($obj)) return false;
     if(GAStaticProperty($obj->Controller ?? 0, "stealth", $obj) > 0) return true;
     if(HasCardKeywordOverride($obj, "ClassBonusStealth")
@@ -25933,6 +26198,14 @@ function GetProtectiveFractalPrevention($obj) {
     return $count;
 }
 
+// Omnishroud prohibits targets from every activation or triggered ability.
+function HasOmnishroud($obj) {
+    if($obj===null || HasNoAbilities($obj)) return false;
+    if($obj->CardID === '4GFKcHg9NU' && intval($obj->Status ?? 0) === 2) return true;
+    if(in_array('OMNISHROUD',$obj->TurnEffects ?? [],true)) return true;
+    return in_array($obj->CardID,['eCDeb9da5k','fln04uv297','WyNvyDHFdB','T5ZEoIRdZr','XSgcay9ZB7','yT32RI6pqt','dOPqsWYMCQ','tp7eVOsAHU','zS0TJ97QSV','lqILsIDHNc'],true);
+}
+
 /**
  * Check whether a field object currently has Spellshroud.
  * Objects with spellshroud can't be targeted by Spells.
@@ -25942,6 +26215,7 @@ function GetProtectiveFractalPrevention($obj) {
  */
 function HasSpellshroud($obj) {
     if(HasNoAbilities($obj)) return false;
+    if(GAStaticProperty($obj->Controller ?? 0, "spellshroud", $obj) > 0) return true;
     if($obj->CardID === "LtwQoptWzR" && IsClassBonusActive($obj->Controller, ["WARRIOR"])) {
         $advanced = 0;
         foreach(GetBanish($obj->Controller) as $banishedObj) {
@@ -25973,6 +26247,7 @@ function HasSpellshroud($obj) {
     // Data/ProcessKeywordsGA.php has no Spellshroud entry, so HasKeyword_Spellshroud() is never generated and every
     // printed holder needs an entry here (the gates above still apply: lost abilities / NO_SPELLSHROUD turn off these).
     static $printedSpellshroudIDs = [
+        "ZXhKVGYdJs" => true, // Contrapasso Sequence
         "3n5x9fbkn0" => true, // Aquamirage Whisper
         "1mvv1f83ls" => true, // Aethercloak Sentinel
         "dlx7mdk0xh" => true, // Atmos Armor Type-Hermes
@@ -26452,6 +26727,7 @@ function GetRangedValue($obj) {
     }
     foreach(GetLinkedCards($obj) as $linkedObj) {
         if($linkedObj->CardID === "PAymR7JsNp" && !HasNoAbilities($linkedObj)) $ranged += 2;
+        $ranged += GADTRObjectProperty($linkedObj, "linkedRanged");
     }
     if($obj->CardID === "fsudPn5GQH" && IsClassBonusActive($obj->Controller, CardClasses($obj->CardID))) {
         foreach(GetLinkedCards($obj) as $linkedObj) {
@@ -26555,7 +26831,7 @@ function FilterSpellshroudTargets($mzIDs) {
     $filtered = [];
     foreach($mzIDs as $mzID) {
         $obj = GetZoneObject($mzID);
-        if($obj !== null && HasSpellshroud($obj)) continue;
+        if($obj !== null && ($obj->Location ?? "") === "Field" && HasSpellshroud($obj)) continue;
         $filtered[] = $mzID;
     }
     return $filtered;
@@ -26692,9 +26968,10 @@ function CardMemoryCost($obj) {
 }
 
 function ApplyGeneratedReserveLikeCostModifiers($player, $subjectObj, $currentCost, $mode = "reserve") {
-    $evaluators = ["EvaluateReserveCostModifier"];
+    $evaluators = $mode === "aria" ? [] : ["EvaluateReserveCostModifier"];
     if($mode === "play") $evaluators[] = "EvaluatePlayCostModifier";
     if($mode === "activate") $evaluators[] = "EvaluateActivationCostModifier";
+    if($mode === "aria") $evaluators[] = "EvaluateActivationCostModifier";
 
     // The subject is also offered to its own modifiers as their "source". A card still in hand / on the effect stack has no Controller property (generated modifiers read it: "Undefined property: Hand::$Controller"),
     // so the self source carries the activating player as its controller.
@@ -26723,7 +27000,8 @@ function ApplyGeneratedReserveLikeCostModifiers($player, $subjectObj, $currentCo
         }
     }
 
-    if($mode === "activate") $currentCost += GAVoltaicSphereDiscount($player, $subjectObj) + GASurgingObstructionDiscount($player, $subjectObj);
+    if($mode === "activate" || $mode === "aria") $currentCost += GACBLProgressionCost($player,$subjectObj->CardID);
+    if($mode === "activate" || $mode === "aria") $currentCost += GAVoltaicSphereDiscount($player, $subjectObj) + GASurgingObstructionDiscount($player, $subjectObj);
     return max(0, $currentCost);
 }
 
@@ -26867,6 +27145,9 @@ function CreateAllyLink($player, $phantasiaMZ, $allyMZ) {
         $phantasiaObj->Counters = [];
     }
     $phantasiaObj->Counters['linkedToAlly'] = $allyObj->CardID;
+    $phantasiaObj->Counters['linkedHostUID'] = GAEnsureStableFieldIdentity($allyObj);
+    unset($phantasiaObj->Counters['programLinkPending']);
+    GACBLOnLink($phantasiaObj,$allyObj);
     if($allyObj->CardID === "5v9mCHv2qG"
         && PropertyContains(EffectiveCardSubtypes($phantasiaObj), "VELTECH")
         && IsClassBonusActive($allyObj->Controller, CardClasses($allyObj->CardID))) {
@@ -27194,6 +27475,10 @@ function TryLinkShieldReplacement($player, $hostMZ, $hostObj) {
 function GetLinkedAllyMZ($player, $phantasiaObj) {
     if($phantasiaObj === null || $phantasiaObj->removed) return null;
     if(!is_array($phantasiaObj->Counters) || !isset($phantasiaObj->Counters['linkedToAlly'])) return null;
+    if(isset($phantasiaObj->Counters['linkedHostUID'])) {
+        $host = GAProgramLinkedAlly($phantasiaObj);
+        return $host === null ? null : $host->GetMzID();
+    }
     $linkedCardID = $phantasiaObj->Counters['linkedToAlly'];
     foreach(["myField", "theirField"] as $zoneRef) {
         $field = GetZone($zoneRef);
@@ -27280,7 +27565,12 @@ function CheckAndBreakLinks($player, $departingMZ) {
                     if($fObj->CardID !== $hostCardID) continue;
                     if(isset($obj->Counters["linkedHostUID"]) && intval($obj->Counters["linkedHostUID"]) !== intval($fObj->UniqueID)) continue;
                     if(!is_array($fObj->Subcards)) continue;
-                    $fObj->Subcards = array_values(array_filter($fObj->Subcards, fn($id) => $id !== $obj->CardID));
+                    $otherLinkRemains = false;
+                    foreach(array_merge(GetField(1),GetField(2)) as $otherLink) {
+                        if($otherLink !== $obj && !$otherLink->removed && $otherLink->CardID === $obj->CardID
+                            && intval($otherLink->Counters['linkedHostUID'] ?? 0) === intval($fObj->UniqueID)) { $otherLinkRemains = true; break; }
+                    }
+                    if(!$otherLinkRemains) $fObj->Subcards = array_values(array_filter($fObj->Subcards, fn($id) => $id !== $obj->CardID));
                     break 2;
                 }
             }
@@ -28600,7 +28890,10 @@ $customDQHandlers["DongZhouResolve"] = function($player, $parts, $lastDecision) 
         }
     }
     if($skipMode !== 2) {
-        Empower($player, 3, "lrbcgpny3d");
+        if(Empower($player, 3, "lrbcgpny3d")) {
+            if($skipMode !== 3) DecisionQueueController::AddDecision($player, "CUSTOM", "GAVigorAfterEmpower|".$mzID, 1);
+            return;
+        }
     }
     if($skipMode !== 3) {
         AddTurnEffect($mzID, "VIGOR");
@@ -28681,7 +28974,15 @@ $customDQHandlers["SlimeEruptionDeal"] = function($player, $parts, $lastDecision
 function VolcanicCrescendoResolve($player) {
     $count = intval(DecisionQueueController::GetVariable("volcanic_banished_count"));
     $amount = 3 + $count;
-    Empower($player, $amount, "W3FveBmY0Z_TRIGGER_ONLY");
+    if(Empower($player, $amount, "W3FveBmY0Z_TRIGGER_ONLY")) {
+        DecisionQueueController::AddDecision($player, "CUSTOM", "GACrescendoAfterEmpower|".$count, 1);
+        return;
+    }
+    VolcanicCrescendoAfterEmpower($player, $count);
+}
+
+function VolcanicCrescendoAfterEmpower($player, $count) {
+    $amount = 3 + $count;
     $championMZ = FindChampionMZ($player);
     if($championMZ !== null) {
         AddTurnEffect($championMZ, "W3FveBmY0Z-" . $amount);
@@ -29732,7 +30033,14 @@ function SunderingMoonPreventResolve($player) {
 }
 
 function FoundPowerResolve($player) {
-    Empower($player, 3, "8pIXnuI1Df");
+    if(Empower($player, 3, "8pIXnuI1Df")) {
+        DecisionQueueController::AddDecision($player, "CUSTOM", "GAFoundPowerAfterEmpower", 1);
+        return;
+    }
+    FoundPowerAfterEmpower($player);
+}
+
+function FoundPowerAfterEmpower($player) {
     if(!ZoneContainsCardID("myField", "k5wrAxBbF9")) return;
     $hand = ZoneSearch("myHand");
     if(empty($hand)) return;
@@ -29782,17 +30090,39 @@ $customDQHandlers["FabledAzuriteFatestoneEndPhase"] = function($player, $parts, 
  * When $dryRun is false, one-shot effects are consumed exactly as DoActivateCard would.
  */
 function CalculateActivationReserveCost($player, $obj, $dryRun = true) {
+    // A Song's printed cost and numeric modifiers are paid in aria. Explicit
+    // additional reserve payments still use the normal additional-cost handlers.
+    if(CardCost_aria($obj->CardID) >= 0) {
+        global $suspendModifierConsumption;
+        $previous = $suspendModifierConsumption ?? false;
+        $suspendModifierConsumption = $dryRun;
+        try {
+            return ApplyGeneratedReserveLikeCostModifiers($player, $obj, 0, 'reserve');
+        } finally {
+            $suspendModifierConsumption = $previous;
+        }
+    }
+    return CalculateActivationPrimaryCost($player, $obj, $dryRun);
+}
+
+function CalculateActivationAriaCost($player, $obj, $dryRun = true) {
+    if(CardCost_aria($obj->CardID) < 0) return 0;
+    return CalculateActivationPrimaryCost($player, $obj, $dryRun);
+}
+
+function CalculateActivationPrimaryCost($player, $obj, $dryRun = true) {
     $cardID    = $obj->CardID;
     $cardType  = CardType($cardID);
     $opponent  = ($player == 1) ? 2 : 1;
     $turnPlayer = &GetTurnPlayer();
     global $playerID, $Efficiency_Cards, $suspendModifierConsumption;
 
-    $reserveCost = intval(CardCost_reserve($cardID));
+    $ariaCost = intval(CardCost_aria($cardID));
+    $reserveCost = $ariaCost >= 0 ? $ariaCost : intval(CardCost_reserve($cardID));
     if(in_array($cardID,["AMI6WJBmQc","pB4ngDOM6F"],true)) $reserveCost = intval($obj->Counters["dtrX"] ?? ($cardID === "pB4ngDOM6F" ? 1 : 0));
     if($cardID === "vve1szpv86") $reserveCost = max(0, intval($obj->Counters["horticounterX"] ?? 0));
     if($cardID === "4yqL9xtzVi") $reserveCost = 2;
-    if(DecisionQueueController::GetVariable("limitlessDefianceFreeReserve") === "YES") {
+    if($ariaCost < 0 && DecisionQueueController::GetVariable("limitlessDefianceFreeReserve") === "YES") {
         $reserveCost = 0;
     }
     if($cardID === "6ilt42sehq" && IsClassBonusActive($player, explode(",", CardClasses($cardID)))) {
@@ -29814,7 +30144,7 @@ function CalculateActivationReserveCost($player, $obj, $dryRun = true) {
 
     $previousSuspendModifierConsumption = $suspendModifierConsumption ?? false;
     $suspendModifierConsumption = $dryRun;
-    $reserveCost = ApplyGeneratedReserveLikeCostModifiers($player, $obj, $reserveCost, "activate");
+    $reserveCost = ApplyGeneratedReserveLikeCostModifiers($player, $obj, $reserveCost, $ariaCost >= 0 ? "aria" : "activate");
     $suspendModifierConsumption = $previousSuspendModifierConsumption;
     if(DecisionQueueController::GetVariable("tributeSingerDiscountCard") === $cardID) {
         $reserveCost = max(0, $reserveCost - 3);

@@ -4,6 +4,7 @@
 function GATargetIdentity($ref) {
     $obj = GetZoneObject($ref);
     if($obj === null || $obj->removed) return null;
+    if(($obj->Location ?? '') === 'Graveyard') return GAGraveyardTargetIdentity($obj);
     if(($obj->Location ?? '') === 'Field') {
         return ['zone'=>'Field', 'uid'=>GAEnsureStableFieldIdentity($obj),
             'ally'=>PropertyContains(EffectiveCardType($obj), 'ALLY')];
@@ -19,6 +20,12 @@ function GATargetIdentity($ref) {
 }
 function GATargetReference($identity) {
     if(!is_array($identity)) return null;
+    if(($identity['zone'] ?? '') === 'Graveyard') {
+        $record = GAResolveKilledCard('target:'.intval($identity['uid'] ?? 0));
+        if($record === null) return null;
+        global $playerID;
+        return ($record['seat'] === intval($playerID) ? 'my' : 'their').'Graveyard-'.$record['index'];
+    }
     if(($identity['zone'] ?? '') === 'EffectStack') {
         foreach(GetEffectStack() as $i=>$obj) if(!$obj->removed && intval($obj->Counters['activationObjectUID'] ?? 0) === intval($identity['uid'] ?? -1)) return 'EffectStack-'.$i;
         return null;
@@ -41,8 +48,10 @@ function GADeclarationData($obj) {
     return json_decode($obj->Counters['activationTargets'] ?? '{}', true) ?: [];
 }
 function GAActivationTargetSpecs($player, $obj) {
-    global $activationTargetsAbilities;
-    $fn = $activationTargetsAbilities[$obj->CardID . ':0'] ?? null;
+    global $activationTargetsAbilities, $premiereTargetsAbilities, $automatonTargetsAbilities, $enterTargetsAbilities, $killTargetsAbilities;
+    $table = ($obj->TriggerType ?? '') === 'ENTER' ? $enterTargetsAbilities : (($obj->TriggerType ?? '') === 'AUTOMATON_EVENT' ? $automatonTargetsAbilities : (($obj->TriggerType ?? '') === 'PREMIERE' ? $premiereTargetsAbilities : $activationTargetsAbilities));
+    if(($obj->TriggerType ?? '') === 'ON_KILL') $table=$killTargetsAbilities;
+    $fn = $table[$obj->CardID . ':0'] ?? null;
     if($fn === null) return [];
     $old = DecisionQueueController::GetVariable('mzID');
     $oldClasses = $GLOBALS['gaClassBonusSourceClasses'] ?? null;
@@ -53,7 +62,7 @@ function GAActivationTargetSpecs($player, $obj) {
     try {
         $specs = $fn($player);
         if(is_array($specs)) foreach($specs as &$spec) {
-            if(in_array($spec['kind'], ['mode','cost'], true)) continue;
+            if(in_array($spec['kind'], ['mode','cost','player'], true)) continue;
             $spec['targets'] = array_values(array_diff(GAFilterActionTargets($spec['targets']),[GADeclarationSourceRef($obj)]));
         }
         unset($spec);
@@ -70,8 +79,10 @@ function GAActivationTargetSpecs($player, $obj) {
     }
 }
 function GABeginTargetDeclaration($player, $obj, $arguments, $finish = null, $context = []) {
-    global $activationTargetsAbilities;
-    if(!isset($activationTargetsAbilities[$obj->CardID . ':0'])) return false;
+    global $activationTargetsAbilities, $premiereTargetsAbilities, $automatonTargetsAbilities, $enterTargetsAbilities, $killTargetsAbilities;
+    $table = ($obj->TriggerType ?? '') === 'ENTER' ? $enterTargetsAbilities : (($obj->TriggerType ?? '') === 'AUTOMATON_EVENT' ? $automatonTargetsAbilities : (($obj->TriggerType ?? '') === 'PREMIERE' ? $premiereTargetsAbilities : $activationTargetsAbilities));
+    if(($obj->TriggerType ?? '') === 'ON_KILL') $table=$killTargetsAbilities;
+    if(!isset($table[$obj->CardID . ':0'])) return false;
     DecisionQueueController::StoreVariable('isImbued', 'NO');
     $obj->Counters['activationTargets'] = '{}';
     if($obj->CardID === '6ilt42sehq' && isset($obj->Counters['slipstreamTargetUID'])) {
@@ -111,6 +122,8 @@ function GAContinueTargetDeclaration($player, $obj, $payload) {
             SetFlashMessage('The selected mode has no legal targets. Activation canceled.');
             unset($obj->Counters['targetDeclarationToken'], $obj->Counters['activationTargets']);
             DecisionQueueController::ClearVariable('pendingTargetDeclaration');
+            $state = json_decode(base64_decode($payload), true);
+            if (isset($state['context']['singingOriginal'])) $obj->Remove();
             return;
         }
         if(empty($spec['targets']) && $spec['min'] === 0) {
@@ -123,7 +136,7 @@ function GAContinueTargetDeclaration($player, $obj, $payload) {
         if($spec['kind'] === 'split') {
             DecisionQueueController::AddDecision($player, 'MZSPLITASSIGN', $spec['amount'].'|'.$choices, 100, 'Declare_damage_targets');
         } elseif($spec['max'] === 1) {
-            DecisionQueueController::AddDecision($player, $spec['min'] === 0 ? 'MZMAYCHOOSE' : 'MZCHOOSE', $choices, 100, 'Declare_target');
+            DecisionQueueController::AddDecision($player, $spec['min'] === 0 ? 'MZMAYCHOOSE' : 'MZCHOOSE', $choices, 100, $spec['kind'] === 'player' ? 'Declare_target_opponent' : 'Declare_target');
         } else {
             DecisionQueueController::AddDecision($player, 'MZMULTICHOOSE', $spec['min'].'|'.$spec['max'].'|'.$choices, 100, 'Declare_targets');
         }
@@ -135,6 +148,8 @@ function GAContinueTargetDeclaration($player, $obj, $payload) {
     DecisionQueueController::ClearVariable('pendingTargetDeclaration');
     if(is_array($state['finish'] ?? null) && isset($state['finish']['starcallCost'])) {
         GACommitDeclaredStarcall($player,$obj,intval($state['finish']['starcallCost']));
+    } elseif(($state['finish'] ?? '') === 'cblCost') {
+        GACBLPayDeclaredAbility($player,$obj);
     } elseif(($state['finish'] ?? '') === 'opportunity') {
         DecisionQueueController::AddDecision($player, 'CUSTOM', 'EffectStackOpportunity', 100, dontSkipOnPass:1);
     } else {
@@ -142,6 +157,11 @@ function GAContinueTargetDeclaration($player, $obj, $payload) {
         $arguments[] = true;
         foreach($state['context'] ?? [] as $key=>$value) DecisionQueueController::StoreVariable($key,$value);
         DoActivateCard(...$arguments);
+        if (isset($state['context']['singingOriginal'])) {
+            if (!$obj->removed) $obj->Remove();
+            foreach (['singingOriginal','temporaryActivationCopyCardID','activationSourceZoneOverride'] as $key)
+                DecisionQueueController::ClearVariable($key);
+        }
         foreach(['limitlessDefianceFreeReserve','threeVisitsActivationSource','peerDepthsIgnoreElement','shadowreaverIgnoreElement'] as $key) DecisionQueueController::ClearVariable($key);
     }
 }
@@ -150,7 +170,7 @@ $customDQHandlers['GADeclareTarget'] = function($player, $parts, $answer) {
     $key = base64_decode($parts[1] ?? '', true);
     if(!is_array($state) || !is_string($key)) return;
     $obj = GetZoneObject($state['args'][1] ?? '');
-    if(($state['finish'] ?? '') === 'opportunity') {
+    if(in_array($state['finish'] ?? '', ['opportunity','cblCost'],true)) {
         $obj = null;
         foreach(GetEffectStack() as $entry) if(!$entry->removed && ($entry->Counters['targetDeclarationToken'] ?? null) === ($state['token'] ?? null)) $obj = $entry;
     }
@@ -193,13 +213,14 @@ $customDQHandlers['GADeclareTarget'] = function($player, $parts, $answer) {
     $valid = count($refs) >= $spec['min'] && count($refs) <= $spec['max'] && count($refs) === count(array_unique($refs));
     $identities = [];
     foreach($refs as $i=>$ref) {
-        $identity = GATargetIdentity($ref);
+        $identity = GADeclarationIdentity($ref, $spec['kind']);
         if(!in_array($ref, $spec['targets'], true) || $identity === null) $valid = false;
         if($identity !== null) { if($spec['kind'] === 'cost') $identity['isTarget']=false; if($spec['kind'] === 'split') $identity['amount'] = $amounts[$i]; $identities[] = $identity; }
     }
     if($spec['kind'] === 'split' && array_sum($amounts) !== $spec['amount']) $valid = false;
     if($valid && ($spec['constraint'] ?? '') === 'same-cost' && count(array_unique(array_map(fn($ref)=>intval(EffectiveCardReserveCost(GetZoneObject($ref))),$refs))) > 1) $valid=false;
     if($valid && ($spec['constraint'] ?? '') === 'total-cost-4' && array_sum(array_map(fn($ref)=>max(0,intval(EffectiveCardReserveCost(GetZoneObject($ref)))),$refs)) > 4) $valid=false;
+    if($valid && ($spec['constraint'] ?? '') === 'same-graveyard' && count(array_unique(array_map(fn($ref)=>explode('-', $ref)[0],$refs))) > 1) $valid=false;
     if(!$valid) { GAContinueTargetDeclaration($player, $obj, $parts[0]); return; }
     $data = GADeclarationData($obj);
     $data[$key] = $identities;
@@ -272,7 +293,7 @@ function GASetTargetResolutionContext($player, $obj) {
         foreach($specs ?? [] as $spec) {
             if($spec['key'] !== $key || in_array($spec['kind'],['mode','cost'],true)) continue;
             foreach($spec['targets'] as $ref) {
-                $candidate = GATargetIdentity($ref);
+                $candidate = GADeclarationIdentity($ref, $spec['kind']);
                 foreach($identities as $identity) if($candidate !== null && ($candidate['uid'] ?? -1) === ($identity['uid'] ?? -2)) ++$legal;
             }
         }
@@ -454,15 +475,61 @@ function GAPendingDeclaredActivation() {
 }
 
 function GAFilterActionTargets($refs) {
+    $refs = array_values(array_filter($refs, function($ref) {
+        $obj = GetZoneObject($ref);
+        return $obj === null || ($obj->Location ?? '') !== 'Field' || !HasOmnishroud($obj);
+    }));
     $card = $GLOBALS['gaDeclaredSourceCard'] ?? null;
     if($card !== null && !PropertyContains(CardSubtypes($card),'SPELL')) return $refs;
     return FilterSpellshroudTargets($refs);
 }
 
 function GADeclarationSourceRef($obj) {
+    if (($obj->Location ?? '') === 'TempZone') {
+        global $playerID;
+        foreach ([1, 2] as $owner) foreach (GetTempZone($owner) as $i => $candidate)
+            if ($candidate === $obj) return ($owner == $playerID ? 'my' : 'their').'TempZone-'.$i;
+        return '';
+    }
     if(($obj->Location ?? '') === 'EffectStack') {
         foreach(GetEffectStack() as $i=>$candidate) if($candidate === $obj) return 'EffectStack-'.$i;
         return '';
     }
     return $obj->GetMzID();
+}
+
+// A player target is represented by their champion in the chooser, but remains
+// that player if their champion changes. It is not a target on the champion.
+function GADeclarationIdentity($ref, $kind) {
+    if($kind !== 'player') return GATargetIdentity($ref);
+    $obj = GetZoneObject($ref);
+    if($obj === null || $obj->removed) return null;
+    $seat = intval($obj->Controller ?? 0);
+    return in_array($seat,[1,2],true) ? ['zone'=>'Player','uid'=>-$seat,'seat'=>$seat,'ally'=>false] : null;
+}
+function GAReadDeclaredPlayer($key) {
+    $data = json_decode(DecisionQueueController::GetVariable('activationTargets') ?? '{}',true) ?: [];
+    $identity = $data[$key][0] ?? [];
+    return ($identity['zone'] ?? '') === 'Player' ? intval($identity['seat'] ?? 0) : 0;
+}
+function GAGraveyardTargetIdentity($obj) {
+    foreach([1,2] as $seat) {
+        $ordinal = 0;
+        foreach(GetGraveyard($seat) as $card) {
+            if($card->removed) continue;
+            if($card === $obj) {
+                $records = GAKilledCardRegistry();
+                foreach($records as $token=>$record) {
+                    if(str_starts_with($token,'target:') && intval($record['seat']) === $seat && intval($record['ordinal']) === $ordinal)
+                        return ['zone'=>'Graveyard','uid'=>intval(substr($token,7)),'ally'=>false];
+                }
+                $uid = intval(GetUniqueIDCounter()) + 1; SetUniqueIDCounter($uid);
+                $records['target:'.$uid] = ['seat'=>$seat,'ordinal'=>$ordinal,'cardID'=>$obj->CardID];
+                GAStoreKilledCardRegistry($records);
+                return ['zone'=>'Graveyard','uid'=>$uid,'ally'=>false];
+            }
+            ++$ordinal;
+        }
+    }
+    return null;
 }

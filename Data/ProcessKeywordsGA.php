@@ -36,6 +36,7 @@ $keywords = [
     [ 'name' => "Pride" ],
     [ 'name' => "Intercept" ],
     [ 'name' => "Floating Memory" ],
+    [ 'name' => "Active Memory" ],
     [ 'name' => "True Sight" ],
     [ 'name' => "Vigor" ],
     [ 'name' => "Efficiency" ],
@@ -53,6 +54,7 @@ $keywords = [
 
 // Grand Archive Conditions
 $conditions = [
+    [ 'name' => "Beatrice Bonus", 'evalFunction' => "IsBeatriceBonusActive(\$player)", 'isVariable' => false ],
     [ 'name' => "Class Bonus", 'evalFunction' => "IsClassBonusActive(\$player, explode(\",\", CardClasses(\$cardId)))", 'isVariable' => false ],
     [ 'name' => "Level", 'evalFunction' => "PlayerLevel(\$player)", 'isVariable' => true ]
 ];
