@@ -64,12 +64,25 @@ if ($groupByWeek) {
             ORDER BY numPlays DESC";
 }
 
-$result = $conn->query($sql);
-$rows = [];
+// STREAMED, never collected: the whole table is tens of MB as JSON and several times that as PHP arrays, which ran
+// ?groupByWeek=1 out of memory (2026-12-27). MYSQLI_USE_RESULT keeps the rows on the MySQL side until they are fetched. The body
+// is byte-identical to json_encode() of the full list (pinned in DevTools/tdd-regression/test_swudeck_metamatchup_api_streams.php).
+$conn->query('SET SESSION net_write_timeout = 600');   // a slow client must not make MySQL drop the unread rows (default 60 s)
+$result = $conn->query($sql, MYSQLI_USE_RESULT);
+$buf = '[';
+$sep = '';
 if ($result) {
     while ($row = $result->fetch_assoc()) {
-        $rows[] = $row;
+        $buf .= $sep . json_encode($row);
+        $sep = ',';
+        if (strlen($buf) >= 65536) { echo $buf; $buf = ''; }
     }
+    // Rows lost mid-read: leave the JSON unclosed so the client sees a broken response, never a short but valid list.
+    if ($conn->errno) {
+        error_log('MetaMatchupStatsAPI: read failed mid-stream: ' . $conn->error);
+        exit;
+    }
+    $result->free();
 }
 $conn->close();
-echo json_encode($rows);
+echo $buf . ']';
