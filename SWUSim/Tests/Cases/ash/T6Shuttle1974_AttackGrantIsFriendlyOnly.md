@@ -49,3 +49,29 @@ P1GROUNDARENAUNIT:0:POWER:5
 #// covered the board). NAME ONLY — the +2/+2 this ability just granted is visible on the unit's own
 #// badges, and the unit is ringed on the board while the prompt is open, so the sentence stays short.
 P1DECISIONTOOLTIP:Attack_with_Battlefield_Marine?
+
+---
+
+# AlwaysTwo_TeammatesUnit_BuffedButNoAttackOffer
+#// Petranaki P-83 (NON-BUG): "Give another unit +2/+2 for this phase. You may attack with that unit." A teammate's unit takes the buff, but
+#// "attack with" is a controller-only verb: a board controls only its own units, so no attack is offered.
+
+## GIVEN
+CommonSetup4P: ggw/bbk/ggw/bbk
+SkipPreGame: true
+WithAlwaysTwo: 1v1
+WithGamePhase: ActionPhase
+WithActivePlayer: 1
+WithP1SpaceArena: ASH_109:1:0
+WithP1GroundArena: SOR_095:1:0
+WithP3GroundArena: SOR_095:1:0
+
+## WHEN
+- P1>UseUnitAbility:mySpaceArena-0
+- P1>AnswerDecision:p3GroundArena-0
+
+## EXPECT
+P3GROUNDARENAUNIT:0:POWER:5
+P3GROUNDARENAUNIT:0:READY
+P1NODECISION
+P3NODECISION

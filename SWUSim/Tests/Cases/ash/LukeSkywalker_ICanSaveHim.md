@@ -298,3 +298,44 @@ WithP2Deck: [SOR_063 SOR_063]
 ## EXPECT
 P1BASEDMG:0
 P1NODECISION
+
+---
+
+# Deployed_GrievousInPlay_AnotherUnitsAttack_HealsTheUnitNotTheBase
+#// Petranaki P-90 (NON-BUG): HMW_159 General Grievous "Bases can't be healed." Deployed Luke's "heal 2 damage from that unit or from your
+#// base" still triggers on ANOTHER friendly unit's attack: P1 is asked, picks the unit, and it is healed.
+
+## GIVEN
+CommonSetup: gbw/brk/{myLeader:ASH_005:1:1:1;myBaseDamage:4}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1SpaceArena: SOR_237:1:2
+WithP2GroundArena: HMW_159:1:0
+
+## WHEN
+- P1>AttackSpaceArena:0:BASE
+- P1>AnswerDecision:mySpaceArena-0
+
+## EXPECT
+P1SPACEARENAUNIT:0:DAMAGE:0
+P1BASEDMG:4
+P1NODECISION
+
+---
+
+# Deployed_GrievousInPlay_UndamagedAttacker_BaseStaysDamaged
+#// The reported shape: the attacker is undamaged and the base can't be healed, so nothing is healed and nothing is asked.
+
+## GIVEN
+CommonSetup: gbw/brk/{myLeader:ASH_005:1:1:1;myBaseDamage:4}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1SpaceArena: SOR_237:1:0
+WithP2GroundArena: HMW_159:1:0
+
+## WHEN
+- P1>AttackSpaceArena:0:BASE
+
+## EXPECT
+P1BASEDMG:4
+P1NODECISION

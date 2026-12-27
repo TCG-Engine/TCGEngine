@@ -148,7 +148,9 @@ function SWUBotLookahead(int $seat, array $action, callable $read): ?array {
     try {
         // The per-decision memo (BotEvaluator.php) is off while the action runs and empty for the board it leaves.
         if (function_exists('SWUBotMemoSuspend')) SWUBotMemoSuspend();
-        try { $dispatched = _SWUBotLookaheadDispatch($seat, $action); }
+        // A one-shot prep for the OUTERMOST call (SwuValueNet.php settle mode: re-deal the hidden cards), run on the saved board so the restore undoes it.
+        $prep = $GLOBALS['SWUBotLookaheadPrep'] ?? null; unset($GLOBALS['SWUBotLookaheadPrep']);
+        try { if ($prep !== null) $prep(); $dispatched = _SWUBotLookaheadDispatch($seat, $action); }
         finally { if (function_exists('SWUBotMemoResume')) SWUBotMemoResume(); }
         if ($dispatched) $out = $read();
     } finally {
@@ -242,6 +244,8 @@ function _SWUBotLookaheadContinue(int $seat, callable $read, callable $score, in
         return $r;
     };
     if ($depth <= 0 || $budget <= 0 || !function_exists('SWUBotLegalActions') || SWUBotPendingDecisionSeat() !== $seat) return $leaf();
+    // Settle mode (SwuValueNet.php): a prompt after the action phase (the regroup's resourcing) is a later decision, never part of this line's plan.
+    if (!empty($GLOBALS['SWUBotLaActionPhaseOnly']) && GetCurrentPhase() !== 'MAIN') return $leaf();
     $legal = SWUBotLegalActions(strval($GLOBALS['gameName'] ?? ''), $seat);
     // Answers a proposal gates (SWUBotStripGatedAnswers, BotLegalActions.php) leave unless that proposal is on for this decision.
     if (function_exists('SWUBotStripGatedAnswers')) $legal['actions'] = SWUBotStripGatedAnswers((array)($legal['actions'] ?? []));

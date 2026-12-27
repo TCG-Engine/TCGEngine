@@ -146,3 +146,45 @@ WithGamePhase: ActionPhase
 ## WHEN
 ## EXPECT
 P1PASSAVAIL:1
+
+---
+
+# IfYouHaveTheInitiative_TeammateHoldingItDoesNotCount
+#// Petranaki P-80 (NON-BUG): JTL_133 Allegiant General Pryde "On Attack: If you have the initiative, deal 2 indirect damage to a player."
+#// Board 4 holds the initiative; its teammate board 2 attacks with Pryde. "You" is the board, not the team (owner ruling 2026-11-20).
+
+## GIVEN
+CommonSetup4P: bbk/bbk/bbk/bbk
+SkipPreGame: true
+WithAlwaysTwo: 1v1
+WithGamePhase: ActionPhase
+WithActivePlayer: 2
+WithInitiativePlayer: 4
+WithP2GroundArena: JTL_133:1:0
+
+## WHEN
+- P2>AttackGroundArena:0:P1B
+
+## EXPECT
+P1BASEDMG:2
+P2NODECISION
+
+---
+
+# IfYouHaveTheInitiative_TheHoldersOwnPrydeTriggers
+#// The mirror: board 2 holds it itself, so its Pryde asks which player takes the indirect damage.
+
+## GIVEN
+CommonSetup4P: bbk/bbk/bbk/bbk
+SkipPreGame: true
+WithAlwaysTwo: 1v1
+WithGamePhase: ActionPhase
+WithActivePlayer: 2
+WithInitiativePlayer: 2
+WithP2GroundArena: JTL_133:1:0
+
+## WHEN
+- P2>AttackGroundArena:0:P1B
+
+## EXPECT
+P2HASDECISION

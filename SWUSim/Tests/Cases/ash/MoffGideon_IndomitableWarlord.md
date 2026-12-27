@@ -181,3 +181,24 @@ P1GROUNDARENAUNIT:0:HASKEYWORD:Ambush
 P1GROUNDARENAUNIT:0:HASKEYWORD:Saboteur
 P1GROUNDARENAUNIT:0:HASKEYWORD:Support
 P1GROUNDARENAUNIT:0:HASKEYWORD:Overwhelm
+
+---
+
+# Deployed_TrandoshanAndForestPatroller_OnlyTheListedKeywords
+#// Petranaki P-87 / P-88 (NON-BUG), the reported discard pile: HMW_245 Trandoshan Collaborator (Raid 3, Saboteur) and ASH_096 Forest Patroller
+#// (Overwhelm, Restore 1). Gideon's printed list is Ambush, Grit, Hidden, Overwhelm, Saboteur, Sentinel, Shielded, Support, so he takes
+#// Saboteur and Overwhelm but neither Raid nor Restore.
+
+## GIVEN
+CommonSetup: ggk/brk/{myLeader:ASH_008:1:1;discardCardIds:HMW_245,ASH_096}
+SkipPreGame: true
+P1OnlyActions: true
+
+## WHEN
+
+
+## EXPECT
+P1GROUNDARENAUNIT:0:HASKEYWORD:Saboteur
+P1GROUNDARENAUNIT:0:HASKEYWORD:Overwhelm
+P1GROUNDARENAUNIT:0:NOTKEYWORD:Raid
+P1GROUNDARENAUNIT:0:NOTKEYWORD:Restore

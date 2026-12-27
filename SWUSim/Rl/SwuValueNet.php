@@ -109,6 +109,85 @@ function SWUValueNetChoose(array $ctx, ?array $fallbackPick): ?array {
     }
 }
 
+// ── SETTLE MODE (2026-12-25, env SWU_VALUENET_SETTLE=1; unset = the shipped behaviour) ───────────────────────────────────────────────────────────────
+// The logger records positions ONLY at free-play decisions, but a line can end anywhere: mid-regroup after a round-ending pass, at the opponent's prompt, on a finished
+// game. The model never trained on those. Settle mode plays the copy on — each pending prompt answered by the plain heuristic — to the next free-play decision, so what is
+// scored is the kind of position that was recorded. The cards I cannot see are re-dealt on the copy first (my deck's order; the opponent's hand and deck as one pool), so
+// the leaf may read my real hand zone, draws included. A finished game scores 1 / 0 / 0.5. SWU_VALUENET_SETTLE_SAMPLES (default 3): re-deals averaged for a line that
+// crosses a round. Two-seat games only. SWU_VALUENET_LEAF_STATS=1 counts where lines end (coverage keys valuenet:leaf:<move>:<where>), in either mode.
+const SWU_VALUENET_SETTLE_STEPS = 24;
+function _SWUValueNetSettleOn(): bool {
+    return getenv('SWU_VALUENET_SETTLE') === '1' && (!function_exists('GetSeatOrderArray') || count(GetSeatOrderArray()) <= 2);
+}
+function _SWUValueNetWinner(): int {
+    $w = intval(SWUGetGameWinner());
+    return $w !== 0 ? $w : intval($GLOBALS['gWinner'] ?? 0);
+}
+function _SWUValueNetLeafKind(int $seat): string {
+    if (_SWUValueNetWinner() !== 0) return 'over';
+    $p = intval(SWUBotPendingDecisionSeat()); $main = GetCurrentPhase() === 'MAIN';
+    if ($p === 0) return $main ? 'main' : 'between-phases';
+    return ($p === $seat ? 'my-prompt' : 'their-prompt') . ($main ? '' : '-regroup');
+}
+// Re-deal hidden cards by permuting CardIDs in place, so every index, UniqueID and count stays as it was. Own generator (crc32): the engine RNG is never touched.
+function _SWUValueNetRedeal(int $seat, int $sample): void {
+    $pool = function (array $zones, string $salt) {
+        $objs = [];
+        foreach ($zones as $z) foreach ($z as $o) if ($o !== null && empty($o->removed)) $objs[] = $o;
+        $ids = array_map(fn($o) => strval($o->CardID), $objs);
+        $key = $salt . '|' . implode(',', $ids);
+        $rank = []; foreach ($ids as $i => $_) $rank[$i] = crc32(md5($key . '|' . $i));
+        asort($rank); $i = 0;
+        foreach (array_keys($rank) as $from) $objs[$i++]->CardID = $ids[$from];
+    };
+    $opp = SWUBotOpponent($seat); $salt = GetTurnNumber() . '|' . $sample;
+    $pool([GetDeck($seat)], $salt . '|me');
+    $pool([GetHand($opp), GetDeck($opp)], $salt . '|them');
+}
+// Play the copy on to the next free-play decision. true = it got there (or the game ended).
+function _SWUValueNetSettle(int $seat, string $style): bool {
+    $names = ['SWUBotPlan', 'SWUBotCoverage', 'SWUBotLastRule', 'SWUBotLastDecisionDisabled', 'SWUBotFallbackScores', 'SWUBotUnrecognizedDecisions', 'SWUBotLookaheadCalls',
+              'SWUBotLvHoldGuard', 'SWUBotLaActionPhaseOnly', 'playerID'];
+    $saved = []; foreach ($names as $n) if (array_key_exists($n, $GLOBALS)) $saved[$n] = $GLOBALS[$n];
+    $GLOBALS['SWUValueNetSettling'] = true; $GLOBALS['SWUBotPlan'] = []; unset($GLOBALS['SWUBotLaActionPhaseOnly']);
+    try {
+        for ($i = 0; $i < SWU_VALUENET_SETTLE_STEPS; $i++) {
+            if (_SWUValueNetWinner() !== 0) return true;
+            $p = intval(SWUBotPendingDecisionSeat());
+            if ($p === 0) { if (GetCurrentPhase() === 'MAIN') return true; $GLOBALS['SWUValueNetStuck'] = 'phase-' . GetCurrentPhase(); return false; }
+            $GLOBALS['playerID'] = $p;
+            $legal = SWUBotLegalActions(strval($GLOBALS['gameName'] ?? ''), $p);
+            $acts = (array)($legal['actions'] ?? []);
+            if (empty($acts) && ($legal['decisionType'] ?? '') === 'CUSTOM') {   // an automatic step waiting in that seat's queue: the dispatch drained only the actor's
+                SWUBotMemoSuspend();
+                try { (new DecisionQueueController())->ExecuteStaticMethods($p, '-'); if (function_exists('SWUFlushDeferredReplacements')) SWUFlushDeferredReplacements(); } finally { SWUBotMemoResume(); }
+                continue;   // no progress ends at the step cap
+            }
+            if (empty($acts)) { $GLOBALS['SWUValueNetStuck'] = 'no-answers-' . strval($legal['decisionType'] ?? $legal['kind'] ?? ''); return false; }
+            $a = count($acts) === 1 ? $acts[0] : (SWUBotHeuristicChoose($p === $seat ? $style : 'midrange', $acts, $legal) ?? $acts[0]);
+            SWUBotMemoSuspend();
+            try { $ok = _SWUBotLookaheadDispatch($p, $a); } finally { SWUBotMemoResume(); }
+            if (!$ok) { $GLOBALS['SWUValueNetStuck'] = 'dispatch-mode-' . intval($a['mode'] ?? 0); return false; }
+        }
+        $GLOBALS['SWUValueNetStuck'] = 'step-cap-' . strval($legal['decisionType'] ?? '') . '-' . strval($legal['decisionTooltip'] ?? '');
+        return false;
+    } finally {
+        foreach ($names as $n) { if (array_key_exists($n, $saved)) $GLOBALS[$n] = $saved[$n]; else unset($GLOBALS[$n]); }
+        unset($GLOBALS['SWUValueNetSettling']);
+        SWUBotMemoReset();
+    }
+}
+// An answer that names a re-dealt card means nothing on the real board: the plan stops before it and the heuristic answers from there.
+function _SWUValueNetRealPath(array $path, int $handCount): array {
+    foreach ($path as $i => $st) {
+        $ans = strval($st['answer'] ?? '');
+        $bad = preg_match('/Deck|Temp|theirHand|\b[A-Z]{3}_\d{3}\b/i', $ans) === 1;
+        if (!$bad && preg_match_all('/myHand-(\d+)/', $ans, $m)) foreach ($m[1] as $n) if (intval($n) >= $handCount) $bad = true;
+        if ($bad) return array_slice($path, 0, $i);
+    }
+    return $path;
+}
+
 function _SWUValueNetChooseInner(array $ctx, ?array $fallbackPick): ?array {
     if (($ctx['kind'] ?? '') !== 'free-play' || $fallbackPick === null || count($ctx['actions']) < 2) return $fallbackPick;
     $seat = intval($ctx['seat']); $style = strval($ctx['style']);
@@ -124,6 +203,8 @@ function _SWUValueNetChooseInner(array $ctx, ?array $fallbackPick): ?array {
     $hand = SWUValueHandSnapshot($seat);   // BEFORE any lookahead — the hand guard
     $handIdx = []; $i = 0;
     foreach (GetHand($seat) as $zi => $o) { if ($o !== null && empty($o->removed)) $handIdx[$zi] = $i++; }
+    $settle = _SWUValueNetSettleOn(); $stats = getenv('SWU_VALUENET_LEAF_STATS') === '1';
+    $samples = max(1, min(16, intval(getenv('SWU_VALUENET_SETTLE_SAMPLES') ?: 3))); $round0 = intval(GetTurnNumber()); $handZone = count(GetHand($seat));
     $left = SWU_BOT_LOOKAHEAD_BUDGET; $lines = [];
     foreach ($short as $pos => $ci) {
         $a = $cands[$ci]; $h = $hand;
@@ -132,10 +213,36 @@ function _SWUValueNetChooseInner(array $ctx, ?array $fallbackPick): ?array {
             if (isset($handIdx[$zi])) array_splice($h, $handIdx[$zi], 1);
         }
         $read = fn() => ['f' => SWUValueFeatures($seat, $h, $style)] + (isset($model['cardIdx']) ? ['c' => SWUValueCards($seat, $h)] : []);
-        $score = fn(array $r) => SWUValueNetScore($r['f'], $model, $r['c'] ?? null);
+        if ($settle) $read = function () use ($seat, $style, $model) {
+            $ok = _SWUValueNetSettle($seat, $style); $w = _SWUValueNetWinner();
+            if ($w !== 0) return ['win' => $w === $seat ? 1.0 : ($w < 0 ? 0.5 : 0.0), 'end' => 'over', 'round' => intval(GetTurnNumber())];
+            $now = SWUValueHandSnapshot($seat);
+            return ['f' => SWUValueFeatures($seat, $now, $style), 'end' => $ok ? 'main' : 'unsettled:' . strval($GLOBALS['SWUValueNetStuck'] ?? ''), 'round' => intval(GetTurnNumber())]
+                   + (isset($model['cardIdx']) ? ['c' => SWUValueCards($seat, $now)] : []);
+        };
+        elseif ($stats) { $plain = $read; $read = fn() => $plain() + ['end' => _SWUValueNetLeafKind($seat)]; }
+        $score = fn(array $r) => $r['win'] ?? SWUValueNetScore($r['f'], $model, $r['c'] ?? null);
         $share = max(1, intdiv($left, count($short) - $pos));
         $before = intval($GLOBALS['SWUBotLookaheadCalls'] ?? 0);
-        $line = SWUBotLookaheadBest($seat, $a, $read, $score, SWU_BOT_LOOKAHEAD_DEPTH, $share);
+        if (!$settle) $line = SWUBotLookaheadBest($seat, $a, $read, $score, SWU_BOT_LOOKAHEAD_DEPTH, $share);
+        else {
+            $GLOBALS['SWUBotLaActionPhaseOnly'] = true;
+            try {
+                $line = null; $sum = 0.0;
+                for ($n = 0; $n < $samples; $n++) {
+                    $GLOBALS['SWUBotLookaheadPrep'] = fn() => _SWUValueNetRedeal($seat, $n);
+                    $l = SWUBotLookaheadBest($seat, $a, $read, $score, SWU_BOT_LOOKAHEAD_DEPTH, $share);
+                    if ($l === null) break;
+                    $line ??= $l; $sum += $l['_score'];
+                    if ($line['round'] === $round0) { $n++; break; }   // no regroup crossed: one deal is enough
+                }
+                if ($line !== null) { $line['_score'] = $sum / max(1, $n); $line['_path'] = _SWUValueNetRealPath($line['_path'], $handZone); }
+            } finally { unset($GLOBALS['SWUBotLaActionPhaseOnly'], $GLOBALS['SWUBotLookaheadPrep']); }
+        }
+        if ($stats) {
+            $kd = SWUBotActionKind($a);
+            SWUBotRecordCoverage($seat, 'valuenet:leaf:' . $kd . ':' . ($line['end'] ?? 'null'));
+        }
         $left -= intval($GLOBALS['SWUBotLookaheadCalls'] ?? 0) - $before;
         $lines[$pos] = $line;
     }

@@ -464,6 +464,7 @@ $customDQHandlers["DISCARD_FROM_OWN_HAND"] = function ($player, $parts, $lastDec
   $discarded = false;
   $obj = GetZoneObject($lastDecision);
   if ($obj !== null && !($obj->removed ?? false)) {
+    _SWUDeferredDrawNoteCardLeavingHand($targetPlayer, $obj);
     $obj->Remove();
     SWUAddToDiscard($targetPlayer, $obj->CardID, 'HAND'); // sets the LAW_179/LAW_076 counters
     $discarded = true;
@@ -1393,6 +1394,7 @@ function _SWUPlayerDiscardRandom(int $targetPlayer): void
   // RNG_SEED, so the pick stays unpredictable to players AND reproducible on undo/replay.
   $pick = $liveIdx[EngineRandomInt(0, count($liveIdx) - 1)];
   $cid = $hand[$pick]->CardID;
+  _SWUDeferredDrawNoteCardLeavingHand($targetPlayer, $hand[$pick]);
   $hand[$pick]->Remove();
   $GLOBALS['gSWULogDiscardNote'] = 'at random'; // the central discard log line appends it
   SWUAddToDiscard($targetPlayer, $cid, 'HAND');

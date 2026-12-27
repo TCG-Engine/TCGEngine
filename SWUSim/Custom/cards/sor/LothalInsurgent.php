@@ -22,6 +22,7 @@ $whenPlayedAbilities["SOR_190:0"] = function($player, $mzID) {
         // undo→redo made each opponent discard a DIFFERENT card.
         $pick = $liveIdx[EngineRandomInt(0, count($liveIdx) - 1)];
         $cid  = $hand[$pick]->CardID;
+        _SWUDeferredDrawNoteCardLeavingHand($opp, $hand[$pick]);
         $hand[$pick]->Remove();
         unset($hand);
         $GLOBALS['gSWULogDiscardNote'] = 'at random'; // the central discard log line appends it

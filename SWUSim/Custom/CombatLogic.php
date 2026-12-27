@@ -4335,39 +4335,13 @@ function _SWUHmw053AllowsAmbushBases($attackerObj): bool {
     return false;
 }
 
+// The pool is the ordinary attack pool without the base: Ambush is an attack, so every permission ("can attack units in the ground
+// arena" SOR_212, JTL_259, ASH_037) and every restriction (Sentinel, Hidden, "can't be attacked") applies to it alike. It used to be a
+// hand-copied subset that read only the unit's own arena (Petranaki P-84). Firespray re-admits the base; a Sentinel still wins, since
+// the Sentinel return comes first in SWUGetValidAttackTargets.
 function SWUGetValidAmbushTargets(int $opponent, $attackerObj, string $arenaName, ?int $targetSeat = null, ?bool &$sentinelLocked = null): array {
-    $sentinelLocked = false;   // see SWUGetValidAttackTargets
-    $tp          = $targetSeat === null ? 'their' : "p{$targetSeat}";
-    $opArenaZone = "{$tp}{$arenaName}";
-    $oppUnits    = [];
-    $sentinels   = [];
-
-    $oppArena = GetZone($opArenaZone);
-    for ($i = 0; $i < count($oppArena); $i++) {
-        $u = $oppArena[$i];
-        if (SWUObjGone($u)) continue;
-        if (_SWUHiddenBlocksAttack($u)) continue; // Hidden — can't be attacked (incl. Ambush) the phase it was played
-        if (_SWUUnitCantBeAttacked($u)) continue; // LOF_211/LOF_262 phase-duration "can't be attacked"
-        if (_SWUSec012Protected($u) && !HasKeyword_Sentinel($u)) continue; // SEC_012 — damaged a base this phase
-        if (($u->CardID ?? '') === 'ASH_035' && !HasKeyword_Sentinel($u) && _SWUAsh035Protected($u)) continue; // ASH_035 — 2+ exhausted units
-        $oppUnits[] = "{$opArenaZone}-{$i}";
-        if (HasKeyword_Sentinel($u)) $sentinels[] = "{$opArenaZone}-{$i}";
-    }
-
-    $hasSentinelRestriction = !empty($sentinels) && !HasKeyword_Saboteur($attackerObj);
-    if ($hasSentinelRestriction) { $sentinelLocked = true; return $sentinels; }
-
-    // HMW_053 Fett's Firespray widens the pool to include the defending base. Deliberately AFTER the
-    // Sentinel return: Sentinel is a RESTRICTION on what may be attacked and Firespray is a PERMISSION
-    // to attack bases, so the restriction wins and a base must not be offered while a Sentinel stands.
-    if (_SWUHmw053AllowsAmbushBases($attackerObj)) {
-        $oppBase = GetZone("{$tp}Base");
-        for ($i = 0; $i < count($oppBase); $i++) {
-            if (SWUObjGone($oppBase[$i])) continue;
-            $oppUnits[] = "{$tp}Base-{$i}";
-        }
-    }
-    return $oppUnits;
+    $noBases = !_SWUHmw053AllowsAmbushBases($attackerObj);
+    return SWUGetValidAttackTargets($opponent, $attackerObj, $arenaName, $noBases, $targetSeat, $sentinelLocked);
 }
 
 // Twin Suns (Phase 3): Ambush targets unioned across ALL live opponents (per-opponent Sentinel), mirroring
@@ -4466,6 +4440,7 @@ function BeginSWUAttack($player, $attackerMzID, bool $noBases = false) {
     // Exhaust the attacker (CR 6.3.1). This function never gates on the attacker being ready
     // (the FSM does, upstream), so a granted "attack even if exhausted" attack (SOR_110)
     // works by calling here directly on an already-exhausted unit.
+    $statusBefore     = intval($attacker->Status ?? 0);
     $attacker->Status = 0;
 
     $arena        = $attacker->Location; // "GroundArena" or "SpaceArena"
@@ -4473,8 +4448,9 @@ function BeginSWUAttack($player, $attackerMzID, bool $noBases = false) {
     $validTargets = SWUGetAllValidAttackTargets($player, $attacker, $arena, $noBases);
 
     if (empty($validTargets)) {
-        // Nothing to attack; undo exhaust
-        $attacker->Status = 1;
+        // Nothing to attack; undo the exhaust. Back to what it WAS: an "even if it's exhausted" attacker was already
+        // exhausted, and forcing 1 here readied it for free (Petranaki P-89; first seen on LAW_065 4-LOM).
+        $attacker->Status = $statusBefore;
         $playerID = $savedPID;
         return;
     }

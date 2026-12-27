@@ -289,7 +289,7 @@ function SWUBotTracePathFor(?string $deck1, ?string $deck2, string $chooser1, st
 // traces small enough to keep for every game, so the retro can mine them for interactions no test covers.
 function SWUBotTrace(array $ctx, array $all, ?array $pick, string $layer): ?array {
     $path = getenv('SWUBOT_TRACE');
-    if (!$path) return $pick;
+    if (!$path || !empty($GLOBALS['SWUValueNetSettling'])) return $pick;   // settling = an imagined answer inside a lookahead (SwuValueNet.php)
     $seat = intval($ctx['seat']);
     $turn = intval(GetTurnPlayer());
     $isOrdering = ($ctx['tooltip'] ?? '') === 'Choose_trigger_to_resolve';

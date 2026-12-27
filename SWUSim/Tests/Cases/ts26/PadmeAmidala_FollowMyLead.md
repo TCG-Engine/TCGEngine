@@ -514,3 +514,79 @@ WithP4Hand: SOR_095
 ## EXPECT
 SEATCOUNT:4
 P1SELECTABLEEXACT:myGroundArena-0&myGroundArena-1
+
+---
+
+# Front_NoEnemyUnitInReach_NotReadied_TurnPasses
+#// Petranaki P-89: the only enemy unit is in SPACE and both entrants are on the GROUND, so nobody can make an attack that can't target bases.
+#// The Action was let through: it aborted for want of a target, "undid" an exhaust that never happened (READYING the exhausted unit) and never
+#// closed the action, so the same player then attacked the base with it. The Action must soft-pass instead.
+#// No P1OnlyActions here: it would hide the turn.
+
+## GIVEN
+CommonSetup: ggw/rrk/{myLeader:TS26_04;myResources:18}
+SkipPreGame: true
+WithActivePlayer: 1
+WithP1Hand: SEC_097
+WithP2SpaceArena: SOR_237:1:0
+WithP1Deck: [SOR_095 SOR_095]
+WithP2Deck: [SOR_095 SOR_095]
+
+## WHEN
+- P1>PlayHand:0
+- P2>Pass
+- P1>UseLeaderAbility
+
+## EXPECT
+P1GROUNDARENACOUNT:2
+P1GROUNDARENAUNIT:0:EXHAUSTED
+P1GROUNDARENAUNIT:1:EXHAUSTED
+P1LEADER:EXHAUSTED
+P1NODECISION
+P2BASEDMG:0
+TURNPLAYER:2
+NOEXTRAACTION
+
+---
+
+# Front_OffersOnlyTheEntrantsThatCanAttack
+#// Two space entrants and one ground entrant against a lone SPACE enemy: only the two space units are offered.
+
+## GIVEN
+CommonSetup: ggw/rrk/{myLeader:TS26_04;myResources:18}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1Hand: [SOR_095 SOR_237 SOR_237]
+WithP2SpaceArena: SOR_237:1:0
+
+## WHEN
+- P1>PlayHand:0
+- P1>PlayHand:0
+- P1>PlayHand:0
+- P1>UseLeaderAbility
+
+## EXPECT
+P1SELECTABLEEXACT:mySpaceArena-0&mySpaceArena-1
+
+---
+
+# Deployed_NoEnemyUnitInReach_NoChainOffer
+#// Deployed Padmé attacks the base; the unit that entered this phase has no enemy unit to attack, so there is no offer and it stays
+#// exhausted.
+
+## GIVEN
+CommonSetup: bgw/rrk/{myLeader:TS26_04:1:1;myResources:14}
+SkipPreGame: true
+P1OnlyActions: true
+WithP1Hand: SEC_080
+WithP2SpaceArena: SOR_237:1:0
+
+## WHEN
+- P1>PlayHand:0
+- P1>AttackGroundArena:0:BASE
+
+## EXPECT
+P1NODECISION
+P1GROUNDARENAUNIT:1:CARDID:SEC_080
+P1GROUNDARENAUNIT:1:EXHAUSTED
+P2BASEDMG:5

@@ -5079,6 +5079,17 @@ function SWUBeginActionAbility(int $player, string $cardID, string $kind = 'Acti
     SWULogBeginAction($player, $cardID, $kind, $entry);
 }
 
+// Report that the hand card $card is about to leave $player's hand. Call it BEFORE $card->Remove(): the position is counted among
+// the LIVE cards. Every "draw … then discard" path goes through here (P-81: IC27_155 Han Solo's random discard shifted a drawn Rey).
+function _SWUDeferredDrawNoteCardLeavingHand(int $player, $card): void {
+    if (GetSWUVar('SWU_DEFER_DRAW', '') === '') return;
+    $ord = 0;
+    foreach (GetHand($player) as $h) {
+        if ($h === $card) { _SWUDeferredDrawNoteHandRemoval($player, $ord); return; }
+        if (empty($h->removed)) $ord++;
+    }
+}
+
 function _SWUDeferredDrawNoteHandRemoval(int $player, int $ordinal): void {
     if (GetSWUVar('SWU_DEFER_DRAW', '') === '') return;
     $bag = json_decode(GetSWUVar('SWU_DEFER_DRAW_BAG', '[]'), true) ?: [];
@@ -9762,10 +9773,14 @@ function _SWUBaseUpgradeIndexByUID(int $player, string $hostMz, int $uid): int {
 // this one)." A continuous passive: while HMW_234 is in play and its controller has a Tatooine base, that
 // player's units enter ready. "Including this one" means HMW_234's OWN entry also readies — it isn't in
 // play yet at entry-status time, so its own CardID short-circuits the "controls HMW_234" check.
+// "FRIENDLY" spans the team (Team Suns / Always Two, P-82), but "while YOU control" is the Dragon's controller: one board must hold
+// both the Dragon and the Tatooine base. SWUTeammatesOf is empty outside a team game.
 function _SWURitualDragonEntersReady(int $player, string $cardID): bool {
-    if (!_SWUControlsBaseWithTrait($player, 'Tatooine')) return false;
-    if ($cardID === 'HMW_234') return true;   // self-inclusion on its own entry
-    return _SWUCountActiveUnitsWithCardID($player, 'HMW_234') > 0;
+    if ($cardID === 'HMW_234' && _SWUControlsBaseWithTrait($player, 'Tatooine')) return true;   // self-inclusion on its own entry
+    foreach (array_merge([$player], SWUTeammatesOf($player)) as $seat) {
+        if (_SWUControlsBaseWithTrait($seat, 'Tatooine') && _SWUCountActiveUnitsWithCardID($seat, 'HMW_234') > 0) return true;
+    }
+    return false;
 }
 
 // ─── Twin Suns seat helpers (Phase 1) ─────────────────────────────────────────

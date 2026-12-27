@@ -122,3 +122,110 @@ P1GROUNDARENAUNIT:1:CARDID:SHD_197
 P1GROUNDARENAUNIT:1:READY
 P1GROUNDARENAUNIT:2:CARDID:SOR_095
 P1GROUNDARENAUNIT:2:READY
+
+---
+
+# AlwaysTwo_TeammatesUnitEntersReady
+#// Petranaki P-82: a teammate's units are FRIENDLY. P1 controls Ritual Dragon and a Tatooine base (JTL_030); teammate P3 plays SOR_095 from a
+#// non-Tatooine base and it enters READY. The passive read only the entering unit's own controller.
+
+## GIVEN
+CommonSetup4P: bbk/bbk/bbk/bbk/{myBase:JTL_030}
+SkipPreGame: true
+WithAlwaysTwo: 1v1
+WithGamePhase: ActionPhase
+WithActivePlayer: 3
+WithP1GroundArena: HMW_234:1:0
+WithP3Resources: 10
+WithP3Hand: SOR_095
+
+## WHEN
+- P3>PlayHand:0
+
+## EXPECT
+P3GROUNDARENAUNIT:0:CARDID:SOR_095
+P3GROUNDARENAUNIT:0:READY
+
+---
+
+# TeamSuns_TeammatesTOKENEntersReady
+#// The created-token route in Team Suns: teammate P3's SEC_097 Beloved Orator and its Spy token both enter ready off P1's Dragon.
+
+## GIVEN
+CommonSetup4P: bbk/bbk/bbk/bbk/{myBase:JTL_030}
+SkipPreGame: true
+WithTeams: true
+WithActivePlayer: 3
+WithP1GroundArena: HMW_234:1:0
+WithP3Resources: 10
+WithP3Hand: SEC_097
+
+## WHEN
+- P3>PlayHand:0
+
+## EXPECT
+P3GROUNDARENACOUNT:2
+P3GROUNDARENAUNIT:0:READY
+P3GROUNDARENAUNIT:1:READY
+
+---
+
+# AlwaysTwo_EnemyUnitEntersExhausted
+#// An ENEMY board gains nothing from P1's Dragon.
+
+## GIVEN
+CommonSetup4P: bbk/bbk/bbk/bbk/{myBase:JTL_030}
+SkipPreGame: true
+WithAlwaysTwo: 1v1
+WithGamePhase: ActionPhase
+WithActivePlayer: 2
+WithP1GroundArena: HMW_234:1:0
+WithP2Resources: 10
+WithP2Hand: SOR_095
+
+## WHEN
+- P2>PlayHand:0
+
+## EXPECT
+P2GROUNDARENAUNIT:0:EXHAUSTED
+
+---
+
+# AlwaysTwo_DragonAndTatooineOnDifferentBoards_Exhausted
+#// "While YOU control a Tatooine base" is the Dragon's controller. P1 has the Tatooine base, teammate P3 has the Dragon: neither board
+#// satisfies the condition, so P1's unit enters exhausted. Catches a check that mixes the two boards.
+
+## GIVEN
+CommonSetup4P: bbk/bbk/bbk/bbk/{myBase:JTL_030}
+SkipPreGame: true
+WithAlwaysTwo: 1v1
+WithGamePhase: ActionPhase
+WithActivePlayer: 1
+WithP3GroundArena: HMW_234:1:0
+WithP1Resources: 10
+WithP1Hand: SOR_095
+
+## WHEN
+- P1>PlayHand:0
+
+## EXPECT
+P1GROUNDARENAUNIT:0:EXHAUSTED
+
+---
+
+# TwinSuns_OpponentsUnitEntersExhausted
+#// Free-for-all: no teammates, so another seat's unit is never friendly.
+
+## GIVEN
+CommonSetup4P: bbk/bbk/bbk/bbk/{myBase:JTL_030}
+SkipPreGame: true
+WithActivePlayer: 3
+WithP1GroundArena: HMW_234:1:0
+WithP3Resources: 10
+WithP3Hand: SOR_095
+
+## WHEN
+- P3>PlayHand:0
+
+## EXPECT
+P3GROUNDARENAUNIT:0:EXHAUSTED

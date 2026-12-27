@@ -2668,7 +2668,11 @@ window.SWU_PILOT_LEADERS = <?php echo json_encode([
             sm.allowedZones.some(function(z) { return z && z.zone === 'myResources'; }));
         if (selectingResource) return; // keep the panel open until the player confirms / picks
         var badge = document.getElementById('swuMyResBadge');
-        if (!panel.contains(e.target) && e.target !== badge && !(badge && badge.contains(e.target))) {
+        // The click's PATH, not contains(e.target): opening the panel makes the counter repaint, and once the pips wrap onto a second
+        // line that repaint replaces the very pip that was clicked before this listener runs. A detached target is "outside" of
+        // everything, so the panel closed in the same click (Petranaki P-86: fine early on, dead once enough resources wrapped).
+        var path = e.composedPath();
+        if (path.indexOf(panel) < 0 && (!badge || path.indexOf(badge) < 0)) {
             panel.classList.remove('is-open');
         }
     });
