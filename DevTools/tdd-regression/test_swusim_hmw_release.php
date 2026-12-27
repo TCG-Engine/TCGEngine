@@ -58,7 +58,9 @@ $withHmw = $r['mainDeck']; $withHmw[0] = 'HMW_059';
 $checks['premier accepts an HMW card'] = SWUCheckFormat('premier', $r['leader'], $r['base'], $withHmw, []) === [];
 $withIc27 = $r['mainDeck']; $withIc27[0] = 'IC27_022';
 $checks['premier accepts an IC27 card (released 2026-11-21; was refused)'] = SWUCheckFormat('premier', $r['leader'], $r['base'], $withIc27, []) === [];
-$checks['preview still accepts an IC27 card (released)'] = SWUCheckFormat('preview', $r['leader'], $r['base'], $withIc27, []) === [];
+// Amended 2026-12-27 (owner): this list is mostly symbol-A cards, which Premier Preview now rotates out (test_swusim_preview_rotation.php),
+// so the probe uses Eternal Preview, which never rotates.
+$checks['eternal-preview still accepts an IC27 card (released)'] = SWUCheckFormat('eternal-preview', $r['leader'], $r['base'], $withIc27, []) === [];
 $checks['open accepts an IC27 card'] = SWUCheckFormat('open', $r['leader'], $r['base'], $withIc27, []) === [];
 
 // Reprint aliasing is untouched: HMW reprints still load their implemented originals; HMW-only cards load as themselves.

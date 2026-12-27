@@ -70,12 +70,19 @@ $checks['fixture resolves'] = !empty($r['success']);
 $withSky = $r['mainDeck']; $withSky[0] = 'SKY_139';   // Bash
 $checks['premier refuses a SKY card']  = !empty(SWUCheckFormat('premier', $r['leader'], $r['base'], $withSky, []));
 $checks['eternal refuses a SKY card']  = !empty(SWUCheckFormat('eternal', $r['leader'], $r['base'], $withSky, []));
-$checks['preview accepts a SKY card']  = SWUCheckFormat('preview', $r['leader'], $r['base'], $withSky, []) === [];
+// Amended 2026-12-27 (owner): this list is mostly symbol-A cards, which Premier Preview now rotates out, so the "preview accepts a
+// SKY card" probe uses a LAW-only list (17 units x3). The rotation itself is pinned in test_swusim_preview_rotation.php.
+$units = array_slice(array_values(array_filter(array_keys($GLOBALS['titleData']),
+    fn($id) => preg_match('/^LAW_\d+$/', $id) && CardType($id) === 'Unit')), 0, 17);
+$rotated = array_merge($units, $units, $units);
+$checks['CONTROL: the rotated list is legal in preview'] = SWUCheckFormat('preview', 'LAW_001', 'HMW_022', $rotated, []) === [];
+$rotatedSky = $rotated; $rotatedSky[0] = 'SKY_139';
+$checks['preview accepts a SKY card']  = SWUCheckFormat('preview', 'LAW_001', 'HMW_022', $rotatedSky, []) === [];
 $checks['eternal-preview accepts a SKY card'] = SWUCheckFormat('eternal-preview', $r['leader'], $r['base'], $withSky, []) === [];
 $checks['open accepts a SKY card']     = SWUCheckFormat('open', $r['leader'], $r['base'], $withSky, []) === [];
 // Premier's bans still bite inside the preview pool.
-$withBan = $r['mainDeck']; $withBan[0] = 'ASH_248';
-$checks['preview still refuses a Premier-banned card'] = !empty(SWUCheckFormat('preview', $r['leader'], $r['base'], $withBan, []));
+$withBan = $rotated; $withBan[0] = 'ASH_248';
+$checks['preview still refuses a Premier-banned card'] = !empty(SWUCheckFormat('preview', 'LAW_001', 'HMW_022', $withBan, []));
 
 $bad = array_keys(array_filter($checks, fn($v) => !$v));
 echo empty($bad) ? "PASS (" . count($checks) . " checks)\n" : "FAIL: " . implode(' | ', $bad) . "\n";

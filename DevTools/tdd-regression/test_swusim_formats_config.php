@@ -151,8 +151,11 @@ foreach ($previewBases as $pf => $bf) {
     $checks["$pf is a room format iff $bf is"] =
         SWUFormatIsRoomFormat($pf) === SWUFormatIsRoomFormat($bf);
     // The point of existing: the preview pool must add the preview sets on top of the base's pool.
-    $checks["$pf pool is a superset of $bf"] =
-        empty(array_diff(SWUFormatLegalSets($bf), SWUFormatLegalSets($pf)));
+    // Amended 2026-12-27 (owner): Premier Preview also drops the sets the previewing set rotates out, and only those.
+    // Every other preview pool is built on Eternal, which does not rotate. Detail: test_swusim_preview_rotation.php.
+    $checks["$pf pool keeps all of $bf except the rotating sets"] =
+        array_values(array_diff(SWUFormatLegalSets($bf), SWUFormatLegalSets($pf)))
+        === ($pf === 'preview' ? ['JTL', 'LOF', 'SEC', 'IBH'] : []);
     // Between preview windows (e.g. 2026-11-21..12-05, after IC27 released) nothing is flagged preview and every preview pool
     // is off; while a set previews (SKY since 2026-12-05) every preview pool is flagged, enabled and listed.
     // The current window's full state is pinned in test_swusim_sky_preview_window.php.

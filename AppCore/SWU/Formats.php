@@ -17,6 +17,11 @@ function SWUFormatDefinitions() {
     // dualingsuns / padawan) do NOT carry it (owner, 2026-12-05) — the IC27-era "twinsuns carries the preview set" was a
     // one-off, not a standing rule.
     $previewSets = ['SKY'];
+    // Premier sets that rotate out when $previewSets releases (owner, 2026-12-27): SKY opens a new rotation symbol, so every
+    // symbol-A set leaves. Only 'preview' drops them now, because it is the pool SKY will be played in; Premier keeps them until
+    // the real rotation. Reprints need nothing here: SWUCardHasLegalPrint accepts a rotated printing whose card is in a surviving
+    // set (IBH_010 Han Solo = IC27_161). When SKY releases, take these out of $premierSets and empty this list.
+    $rotatingOutSets = ['JTL', 'LOF', 'SEC', 'IBH'];
     $premierBans = ['ASH_011', 'ASH_248', 'ASH_052', 'ASH_079', 'SEC_179'];   // 2026-11-09: Neel, Chimaera (ASH), Koska Reeves (ASH), Aggressive Negotiations
     $eternalBans = ['JTL_140', 'JTL_170'];
     return [
@@ -190,12 +195,12 @@ function SWUFormatDefinitions() {
         ],
 
         // ── PREVIEW (temporary) ──────────────────────────────────────────────
-        // Premier pool + the upcoming set's previews. Flip 'enabled' => true and
+        // Premier pool + the upcoming set's previews, minus the sets that set rotates out ($rotatingOutSets). Flip 'enabled' => true and
         // add the new set code to 'legalSets' when a preview window opens; set it
         // back to false (or comment out) when the window closes.
         'preview' => [
             'displayName' => 'Premier Preview (SKY)',
-            'legalSets'   => array_merge($premierSets, $previewSets),
+            'legalSets'   => array_merge(array_values(array_diff($premierSets, $rotatingOutSets)), $previewSets),
             'banned'      => $premierBans,
             'enabled'     => true,    // ON for the SKY window (owner, 2026-12-05). OFF between windows; still resolvable in flight.
             'publicQueue' => true,   // public matchmaking (owner, 2026-09-16: Constructed only)
