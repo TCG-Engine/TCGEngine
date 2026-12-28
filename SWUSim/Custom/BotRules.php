@@ -53,6 +53,80 @@ function SWUBotRuleLethalNow(array $ctx): ?array {
 }
 
 
+// Rule 'take-win' (2026-12-28) — one move that wins the game right now is always taken (all styles, before every other choice). 'lethal-now' only adds up attack
+// power, so it missed a win by card or ability (Aggressive Negotiations, Planetary Bombardment, an On Attack) and opened a chain of attacks, or a later rule played a
+// blocker, while the winning card sat in hand: 54 of 1,000 self-play games, 6 of them lost. Each move that could deal damage is played out on a copy of the game, my own
+// follow-up prompts included, never the opponent's. Nothing is planned: the next prompt asks this rule again. Hidden cards are re-dealt first and a win must hold in two
+// deals, so it can never use the real deck order. '@no-rule:take-win' turns it off. Two-seat games only (Twin Suns has its own kill policy).
+const SWU_BOT_WIN_HP = 12;        // a bigger base is out of one move's reach, short of a single attacker that 'lethal-now' already sees
+const SWU_BOT_WIN_BUDGET = 48;    // lookaheads per move
+const SWU_BOT_WIN_BRANCH = 40;    // answers tried per prompt
+function SWUBotRuleTakeWin(array $ctx): ?array {
+    try { return _SWUBotFindWin($ctx); }
+    catch (\Throwable $e) {   // the lookahead restores the board in its finally block, so a failed search changes nothing: a live game plays on
+        unset($GLOBALS['SWUBotLookaheadPrep']); SWUBotRecordCoverage(intval($ctx['seat'] ?? 0), 'take-win:error');
+        return null;
+    }
+}
+function _SWUBotFindWin(array $ctx): ?array {
+    if (!empty($GLOBALS['SWUValueNetSettling']) || SeatCountForGame() > 2 || strval(GetCurrentPhase()) !== 'MAIN') return null;
+    $seat = intval($ctx['seat']); $hp = SWUBaseRemainingHp(intval($ctx['opp']));
+    if ($hp > SWU_BOT_WIN_HP || $hp <= 0) return null;
+    $free = _SWUBotIsFreePlay($ctx);
+    if ($free) foreach ($ctx['actions'] as $a) {   // a single attack for the win: rule 2 takes it without a search
+        if (SWUBotActionKind($a) !== 'attack') continue;
+        $att = SWUBotViewForMz($seat, SWUBotActionMz($a));
+        if ($att !== null && $att['attackPower'] >= $hp && SWUBotAttackTargets($seat, $att)['base']) return null;
+    }
+    foreach (_SWUBotWinOrder($ctx['actions']) as $a) {
+        if ($free ? !_SWUBotCouldWin($seat, $a) : _SWUBotIndirectAtMyself($ctx, $a)) continue;
+        $won = true;
+        for ($deal = 0; $deal < 2 && $won; $deal++) {
+            $left = SWU_BOT_WIN_BUDGET;
+            $GLOBALS['SWUBotLookaheadPrep'] = fn() => _SWUValueNetRedeal($seat, 90 + $deal);
+            $won = _SWUBotLineWins($seat, $a, SWU_BOT_LOOKAHEAD_DEPTH, $left);
+            unset($GLOBALS['SWUBotLookaheadPrep']);
+        }
+        if ($won) { unset($GLOBALS['SWUBotPlan'][$seat]); return $a; }
+    }
+    return null;
+}
+// Can this free-play move deal damage at all? Attacks and abilities are always tried; a card in hand only when its text says so.
+function _SWUBotCouldWin(int $seat, array $a): bool {
+    $k = SWUBotActionKind($a);
+    if ($k === 'pass' || $k === 'initiative') return false;
+    if ($k !== 'play') return true;
+    global $playerID; $saved = $playerID; $playerID = $seat; $o = GetZoneObject(SWUBotActionMz($a)); $playerID = $saved;
+    return $o === null || preg_match('/damage|attack|ambush/i', strval(CardText(strval($o->CardID ?? '')))) === 1;
+}
+// Indirect damage aimed at MYSELF looks like a win when the attack behind it is lethal anyway: the other answer only waits for the opponent's assignment.
+function _SWUBotIndirectAtMyself(array $ctx, array $a): bool {
+    return ($ctx['tooltip'] ?? '') === 'Choose_a_player_to_deal_indirect_damage' && strval($a['cardID'] ?? '') === 'You';
+}
+// Base answers first: the search stops at the first win.
+function _SWUBotWinOrder(array $actions): array {
+    $isBase = fn($a) => str_contains(strval($a['cardID'] ?? ''), 'theirBase');
+    return array_slice(array_merge(array_values(array_filter($actions, $isBase)), array_values(array_filter($actions, fn($a) => !$isBase($a)))), 0, SWU_BOT_WIN_BRANCH);
+}
+function _SWUBotLineWins(int $seat, array $action, int $depth, int &$left): bool {
+    if (--$left < 0) return false;
+    $r = SWUBotLookahead($seat, $action, function () use ($seat, $depth, &$left) {
+        $w = _SWUValueNetWinner();
+        if ($w !== 0) return ['won' => $w === $seat];
+        if ($depth <= 0 || SWUBotPendingDecisionSeat() !== $seat || strval(GetCurrentPhase()) !== 'MAIN') return ['won' => false];
+        $legal = SWUBotLegalActions(strval($GLOBALS['gameName'] ?? ''), $seat);
+        if (($legal['kind'] ?? '') !== 'decision') return ['won' => false];
+        $answers = (array)($legal['actions'] ?? []);
+        if (function_exists('SWUBotStripGatedAnswers')) $answers = SWUBotStripGatedAnswers($answers);
+        foreach (_SWUBotWinOrder($answers) as $a) {
+            if ($left <= 0) break;
+            if (_SWUBotLineWins($seat, $a, $depth - 1, $left)) return ['won' => true];
+        }
+        return ['won' => false];
+    });
+    return !empty($r['won']);
+}
+
 // Rule 3 — take the initiative for guaranteed lethal next round (all styles; CR 1.15.5: the initiative
 // holder acts first next round). Not lethal now, lethal once everything readies (CR 5.5.1d), and the
 // opponent cannot put a Sentinel in the way (CR 7.5.11).
@@ -1318,7 +1392,7 @@ function SWUBotRuleSurvivalClaim(array $ctx): ?array {
 }
 
 function SWUBotRulesBeforeFilter(): array {
-    return ['single' => 'SWUBotRuleSingle', 'lethal-now' => 'SWUBotRuleLethalNow', 'ts-attack' => 'SWUBotRuleTwinSunsAttack',
+    return ['single' => 'SWUBotRuleSingle', 'take-win' => 'SWUBotRuleTakeWin', 'lethal-now' => 'SWUBotRuleLethalNow', 'ts-attack' => 'SWUBotRuleTwinSunsAttack',
             'planned-answer' => 'SWUBotRulePlannedAnswer'];
 }
 

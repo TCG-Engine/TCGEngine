@@ -7,15 +7,24 @@
 // A CARD-AWARE model (value_mlp_cards.py, 'swu-value-mlp-cards-v1') adds groups (= SWU_VALUE_CARD_GROUPS) and cards:{cardId:[[groupIndex,[H weights]],…]}: layers[0] holds the
 // dense rows only, and each card in play (SWUValueCards) adds its group's H-vector to the first layer. A card the model never saw adds nothing.
 
-// Which model: env SWU_VALUE_MODEL unset or empty = the SHIPPED model (SWUSim/Rl/models/value_cards_v1.php); 'off' = no model (the plain heuristic); anything else = that
+// Which model: env SWU_VALUE_MODEL unset or empty = the SHIPPED model (two seats: SWUSim/Rl/models/value_cards_v2.php; 3-4 seats: value_cards_v1.php); 'off' = no model (the plain heuristic); anything else = that
 // file (.json, or a .php file value_export_php.py wrote). A .php model is `return`ed by include, so opcache serves it from shared memory; it is marked prevalidated (every
 // shape check ran at export), so only its featureVersion is compared here.
 const SWU_VALUENET_DEFAULT_MODEL = __DIR__ . '/models/value_cards_v1.php';
+// TWO-SEAT GAMES (2026-12-28): the round-2 self-play brain with settled lines, 4 shortlisted moves and margin 0.05 — one package, replayed together: 57.9% against the plain
+// heuristic where v1 with K2 / 0.10 / unsettled won 52.1% (6,000 fresh games, both seats). Games with 3-4 seats were never measured and keep the older package.
+// To reproduce the older one in a two-seat run: SWU_VALUE_MODEL=<v1 file> SWU_VALUENET_SETTLE=0 SWU_VALUENET_K=2 SWU_VALUENET_DELTA=0.10.
+const SWU_VALUENET_DUEL_MODEL = __DIR__ . '/models/value_cards_v2.php';
+const SWU_VALUENET_DUEL_K = 4;
+const SWU_VALUENET_DUEL_DELTA = 0.05;
+function _SWUValueNetDuel(): bool {
+    return !function_exists('GetSeatOrderArray') || count(GetSeatOrderArray()) <= 2;
+}
 function SWUValueNetModel(): ?array {
     static $cache = [];
     $path = strval(getenv('SWU_VALUE_MODEL') ?: '');
     if ($path === 'off') return null;
-    if ($path === '') $path = SWU_VALUENET_DEFAULT_MODEL;
+    if ($path === '') $path = _SWUValueNetDuel() ? SWU_VALUENET_DUEL_MODEL : SWU_VALUENET_DEFAULT_MODEL;
     if (!is_file($path)) return null;
     $k = $path . '|' . @filemtime($path) . '|' . @filesize($path);
     if (!array_key_exists($k, $cache)) {
@@ -88,13 +97,13 @@ function SWUValueNetScore(array $features, array $model, ?array $cards = null): 
 
 // ── The @valuenet chooser (design 2026-12-21) ────────────────────────────────────────────────────────────────────────────────────────────────────
 // On only for 'heuristic-<style>@valuenet', only at FREE-PLAY decisions that reach the fallback (rules, filters, the resource floor, prompts, resourcing and
-// mulligans stay heuristic). The heuristic scores every candidate as today; the shortlist is its pick plus the next K-1 by score (env SWU_VALUENET_K, default 2).
+// mulligans stay heuristic). The heuristic scores every candidate as today; the shortlist is its pick plus the next K-1 by score (env SWU_VALUENET_K; two seats 4, more seats 2).
 // Each shortlisted candidate is applied by the sequence lookahead and its line end scored by the MLP's P(win) from this seat's view. The heuristic's pick is
-// overridden only when another candidate's line beats the pick's line by at least SWU_VALUENET_DELTA (default 0.10: hysteresis against model noise; 0.02 lost badly on unseen decks). Keeping the
+// overridden only when another candidate's line beats the pick's line by at least SWU_VALUENET_DELTA (two seats 0.05, more seats 0.10: hysteresis against model noise; 0.02 lost badly on unseen decks). Keeping the
 // pick leaves the heuristic's own plan untouched; an override installs the overriding line's follow-up answers as the plan.
 // HAND GUARD: hand features come from the hand BEFORE the move minus the card played (SwuValueFeatures.php header), as in SWUValueChoose.
 // Coverage keys, only under the variant: valuenet:chose (a decision it judged), valuenet:override, valuenet:off (no usable model or scores).
-// Shipped defaults = the configuration the paired A/B validated on fresh seeds (K=2 shortlisted moves, override margin 0.10); env still overrides them for experiments.
+// Defaults for 3-4 seats = the first shipped package (K=2 shortlisted moves, override margin 0.10); two seats use SWU_VALUENET_DUEL_* above. Env overrides either.
 const SWU_VALUENET_DEFAULT_K = 2;
 const SWU_VALUENET_DEFAULT_DELTA = 0.10;
 // SWU_VALUENET=off (an ops switch, not a player setting) returns the heuristic's pick untouched. Any error inside the chooser returns the heuristic's pick too, counted as
@@ -109,7 +118,7 @@ function SWUValueNetChoose(array $ctx, ?array $fallbackPick): ?array {
     }
 }
 
-// ── SETTLE MODE (2026-12-25, env SWU_VALUENET_SETTLE=1; unset = the shipped behaviour) ───────────────────────────────────────────────────────────────
+// ── SETTLE MODE (2026-12-25; ON in two-seat games since 2026-12-28, env SWU_VALUENET_SETTLE=0 turns it off) ───────────────────────────────────────────────────────────────
 // The logger records positions ONLY at free-play decisions, but a line can end anywhere: mid-regroup after a round-ending pass, at the opponent's prompt, on a finished
 // game. The model never trained on those. Settle mode plays the copy on — each pending prompt answered by the plain heuristic — to the next free-play decision, so what is
 // scored is the kind of position that was recorded. The cards I cannot see are re-dealt on the copy first (my deck's order; the opponent's hand and deck as one pool), so
@@ -117,7 +126,7 @@ function SWUValueNetChoose(array $ctx, ?array $fallbackPick): ?array {
 // crosses a round. Two-seat games only. SWU_VALUENET_LEAF_STATS=1 counts where lines end (coverage keys valuenet:leaf:<move>:<where>), in either mode.
 const SWU_VALUENET_SETTLE_STEPS = 24;
 function _SWUValueNetSettleOn(): bool {
-    return getenv('SWU_VALUENET_SETTLE') === '1' && (!function_exists('GetSeatOrderArray') || count(GetSeatOrderArray()) <= 2);
+    return getenv('SWU_VALUENET_SETTLE') !== '0' && _SWUValueNetDuel();
 }
 function _SWUValueNetWinner(): int {
     $w = intval(SWUGetGameWinner());
@@ -194,8 +203,9 @@ function _SWUValueNetChooseInner(array $ctx, ?array $fallbackPick): ?array {
     $model = SWUValueNetModel();
     $scores = $GLOBALS['SWUBotFallbackScores'] ?? [];
     if ($model === null || count($scores) !== count($ctx['actions'])) { SWUBotRecordCoverage($seat, 'valuenet:off'); return $fallbackPick; }
-    $k = max(2, min(8, intval(getenv('SWU_VALUENET_K') ?: SWU_VALUENET_DEFAULT_K)));
-    $dEnv = getenv('SWU_VALUENET_DELTA'); $delta = ($dEnv === false || $dEnv === '' || !is_numeric($dEnv)) ? SWU_VALUENET_DEFAULT_DELTA : max(0.0, floatval($dEnv));
+    $duel = _SWUValueNetDuel();
+    $k = max(2, min(8, intval(getenv('SWU_VALUENET_K') ?: ($duel ? SWU_VALUENET_DUEL_K : SWU_VALUENET_DEFAULT_K))));
+    $dEnv = getenv('SWU_VALUENET_DELTA'); $delta = ($dEnv === false || $dEnv === '' || !is_numeric($dEnv)) ? ($duel ? SWU_VALUENET_DUEL_DELTA : SWU_VALUENET_DEFAULT_DELTA) : max(0.0, floatval($dEnv));
     $cands = array_values($ctx['actions']);
     $order = array_keys($scores);
     usort($order, fn($a, $b) => $scores[$b] <=> $scores[$a] ?: $a <=> $b);   // best heuristic score first; ties keep the candidate order (the fallback's own tie rule)
