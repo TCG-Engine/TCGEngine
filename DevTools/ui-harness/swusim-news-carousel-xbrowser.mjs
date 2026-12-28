@@ -13,11 +13,17 @@
 //   node swusim-news-carousel-xbrowser.mjs [baseUrl] [screenshotDir]
 //
 // ⚠ WEBKIT: see swusim-guest-notice-xbrowser.mjs — the pinned Playwright 1.61.1 launches it directly.
+import { readFileSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
 
 const BASE = process.argv[2] || 'http://localhost:3400/TCGEngine/';
 const SHOTS = process.argv[3] || '';
 const MENU = BASE + 'SharedUI/Sites/SWUSim/MainMenu.php';
+// The carousel must open on the newest item, which is the FIRST entry in News.php. Read from there, so a new announcement
+// doesn't break this check.
+const NEWS_PHP = readFileSync(new URL('../../SharedUI/Sites/SWUSim/News.php', import.meta.url), 'utf8');
+const NEWEST_TITLE = (NEWS_PHP.match(/^\s*'title'\s*=>\s*'((?:[^'\\]|\\.)*)'/m)?.[1] ?? '').replace(/\\(['\\])/g, '$1');
+if (!NEWEST_TITLE) throw new Error('no title found in News.php');
 const ENGINES = { chromium, firefox, webkit };
 const SIZES = [{ name: 'desktop', width: 1400, height: 900 }, { name: 'phone', width: 420, height: 900 }];
 
@@ -57,7 +63,7 @@ for (const [engineName, engine] of Object.entries(ENGINES)) {
     ok(tag, 'counter reads 1 / n', s.count === `1 / ${s.n}`, s.count);
     ok(tag, 'first dot is current', s.current === 0);
     const firstText = await page.locator('.news__slide').first().innerText();
-    ok(tag, 'first slide is the IC27 announcement', /IC27/.test(firstText), firstText.replace(/\s+/g, ' ').slice(0, 80));
+    ok(tag, 'first slide is the newest News.php item', firstText.includes(NEWEST_TITLE), firstText.replace(/\s+/g, ' ').slice(0, 80));
     // The news image: between the title and the body, loaded, a horizontal 2:1 rectangle filling the slide's width.
     const img = await page.evaluate(() => {
       const slide = document.querySelector('.news__slide');

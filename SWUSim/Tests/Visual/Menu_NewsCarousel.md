@@ -15,9 +15,10 @@ Then look, by eye, at http://localhost:3400/TCGEngine/SharedUI/Sites/SWUSim/Main
 
 ## WHAT TO LOOK AT
 
-1. **Opens on the newest news item.** Gold "NEWS · NOV 8, 2026" kicker, the title, then the image as a wide
-   rectangle filling the panel's width (the IC27 art: Ahsoka, Boba Fett, the Death Star, two duelists — uncropped), then the body text. Counter top-right reads "1 / 2".
-2. **Paging.** The right arrow, the second dot, and → (with focus on a carousel control) all show the shortcuts tip;
+1. **Opens on the newest news item.** Gold "NEWS · <date>" kicker, the title, then the image as a wide
+   rectangle filling the panel's width (uncropped, matching the first entry in News.php), then the body text. Counter
+   top-right reads "1 / N", where N is the number of News.php items plus the shortcuts tip.
+2. **Paging.** The right arrow, the second dot, and → (with focus on a carousel control) all show the next slide;
    the left arrow on slide 1 wraps to the last slide. The active dot is the longer gold bar.
 3. **Nothing below moves.** Games in Progress stays put while paging — the carousel is always as tall as its
    tallest slide, so the shortcuts slide has empty space under its list. That gap is intended.

@@ -9,6 +9,12 @@
 //           assets/news/ fits exactly). Leave it out for a text-only slide.
 return [
   [
+    'date'  => '2026-12-27',
+    'title' => 'SKY Previews Have Begun!',
+    'body'  => 'Try the newly revealed SKY cards now in the preview formats.',
+    'image' => '/TCGEngine/SharedUI/Sites/SWUSim/assets/news/news-item-sky-previews.webp',
+  ],
+  [
     'date'  => '2026-11-08',
     'title' => 'Every IC27 preview is playable',
     'body'  => 'All 194 IC27 cards are implemented and now run on official card data.',
