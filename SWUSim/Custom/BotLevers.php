@@ -42,7 +42,8 @@ function _SWUBotShippedLevers(): array {
                        defined('SWU_BOT_PART70_FEATURES') ? SWU_BOT_PART70_FEATURES : [],    // + p70 (beastearly + spacepitch, levers/beastpitch_*.php)
                        defined('SWU_BOT_PART72_FEATURES') ? SWU_BOT_PART72_FEATURES : [],    // + p72 (shipwait, levers/survival_shipwait.php)
                        defined('SWU_BOT_PART74_FEATURES') ? SWU_BOT_PART74_FEATURES : [],
-                       defined('SWU_BOT_PART78_FEATURES') ? SWU_BOT_PART78_FEATURES : []);   // + p74 (spaceanswer, levers/postban_spaceanswer.php) + p78 (debuffready, levers/pricing_debuffready.php)
+                       defined('SWU_BOT_PART78_FEATURES') ? SWU_BOT_PART78_FEATURES : [],
+                       defined('SWU_BOT_PART83_FEATURES') ? array_values(array_diff(SWU_BOT_PART83_FEATURES, ['discardprompt'])) : []);   // + p74 (spaceanswer, levers/postban_spaceanswer.php) + p78 (debuffready, levers/pricing_debuffready.php) + p83 (levers/reports_*.php; 'discardprompt' lives in BotFallback.php)
 }
 
 function SWUBotLeverRegister(string $theme, string $name, array $hooks): void {

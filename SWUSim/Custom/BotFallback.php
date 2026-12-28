@@ -3113,6 +3113,8 @@ function _SWUBotEnabledPlayValue(int $seat, array $handBefore, array $after, arr
     if ($d !== null) {
         $parts = array_values(array_filter(explode('&', strval($d['param'] ?? ''))));
         if (empty($parts) || count(array_filter($parts, fn($p) => !preg_match('/^myHand-\d+$/', $p))) > 0) return 0.0;
+        // Feature 'discardprompt' (p83): choosing the hand card a COST discards plays nothing (Kylo's Action scored 8.3 for a 12-drop in hand).
+        if (SWUBotFeatureOn('discardprompt') && preg_match('/^(Discard|Choose_a_card_to_discard)/i', strval($d['tooltip'] ?? ''))) return 0.0;
         $best = 0.0;
         foreach ($parts as $p) {
             $o = GetHand($seat)[intval(substr($p, strlen('myHand-')))] ?? null;
