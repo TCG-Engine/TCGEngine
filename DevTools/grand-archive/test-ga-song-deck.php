@@ -24,10 +24,11 @@ foreach ([1,2] as $seat) {
     GALoadSongDeck($seat,$parsed);
     $songs = GetSong($seat);
     songCheck(count($songs) === 2 && $songs[0]->FaceUp === 0, 'Songs start face down');
-    songCheck(GASongVisibleToViewer($songs[0],$seat,$seat), 'Owner can inspect Songs');
-    songCheck(!GASongVisibleToViewer($songs[0],$seat,3-$seat) && !GASongVisibleToViewer($songs[0],$seat,0), 'Opponent and spectator cannot inspect face-down Songs');
+    songCheck($songs[0]->CardVisibleToViewer($seat, ['viewerSeat'=>$seat]), 'Owner can inspect Songs');
+    songCheck(!$songs[0]->CardVisibleToViewer($seat, ['viewerSeat'=>3-$seat]) && !$songs[0]->CardVisibleToViewer($seat, ['viewerSeat'=>0]), 'Opponent and spectator cannot inspect face-down Songs');
+    songCheck(!$songs[0]->CardVisibleToViewer($seat, ['viewerSeat'=>$seat, 'isSpectator'=>true]), 'Spectator perspective never grants ownership');
     $songs[0]->FaceUp = 1;
-    songCheck(GASongVisibleToViewer($songs[0],$seat,3-$seat) && GASongVisibleToViewer($songs[0],$seat,0), 'Face-up Songs are public');
+    songCheck($songs[0]->CardVisibleToViewer($seat, ['viewerSeat'=>3-$seat]) && $songs[0]->CardVisibleToViewer($seat, ['viewerSeat'=>0]), 'Face-up Songs are public');
 }
 // Execute the generated poll's Song renderer itself; hidden identities must never be serialized.
 $poll = file_get_contents('GrandArchiveSim/GetNextTurn.php');

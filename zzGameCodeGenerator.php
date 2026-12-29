@@ -376,6 +376,10 @@ while(!feof($handler)) {
             case "Visibility":
               $zoneObj->Visibility = $propertyArr[1];
               break;
+            case "CardVisibility":
+              if ($propertyArr[1] !== "OwnerOrFaceUp") throw new RuntimeException("Unknown CardVisibility rule");
+              $zoneObj->CardVisibility = $propertyArr[1];
+              break;
             case "Mode":
               $thisPropArr = explode("(",$propertyArr[1]);
               $zoneObj->DisplayMode = $thisPropArr[0];
@@ -1799,6 +1803,16 @@ for($i=0; $i<count($zones); ++$i) {
   fwrite($handler, "    return \"" . $zone->DragMode . "\";\r\n");
   fwrite($handler, "  }\r\n");
 
+  // Public player zones can expose individual cards without exposing the whole zone.
+  if (($zone->CardVisibility ?? '') === 'OwnerOrFaceUp') {
+    if ($zone->Visibility !== 'Public' || $zone->DisplayMode !== 'All' || strtolower($zone->Scope ?? '') === 'global') {
+      throw new RuntimeException("OwnerOrFaceUp requires a public player zone with Mode=All");
+    }
+    fwrite($handler, "  function CardVisibleToViewer(int \$owner, array \$viewer): bool {\r\n");
+    fwrite($handler, "    return intval(\$this->FaceUp ?? 0) === 1 || (\$owner > 0 && empty(\$viewer['isSpectator']) && intval(\$viewer['viewerSeat'] ?? 0) === \$owner);\r\n");
+    fwrite($handler, "  }\r\n");
+  }
+
   fwrite($handler, "  static function GetMacros() {\r\n");
   fwrite($handler, "    return [");
   for($j=0; $j<count($zone->Macros); ++$j) {
@@ -2688,8 +2702,8 @@ function AddGetNextTurnForPlayer($player) {
           ? "    \$displayID = isset(\$obj->CardID) ? SWUDisplayCardID(\$obj->CardID) : \"-\";\r\n"
           : "    \$displayID = isset(\$obj->CardID) ? \$obj->CardID : \"-\";\r\n";
         }
-        if ($rootName === 'GrandArchiveSim' && $zone->Name === 'Song') {
-          $getNextTurn .= "    if (!GASongVisibleToViewer(\$obj, " . $player . ", intval(\$viewerInfo['viewerSeat'] ?? 0))) echo(ClientRenderedCard('CardBack'));\r\n";
+        if (($zone->CardVisibility ?? '') === 'OwnerOrFaceUp') {
+          $getNextTurn .= "    if (!\$obj->CardVisibleToViewer(" . $player . ", \$viewerInfo)) echo(ClientRenderedCard('CardBack'));\r\n";
           $getNextTurn .= "    else echo(ClientRenderedCard(\$displayID, cardJSON:json_encode(\$obj)));\r\n";
         } else if ($rootName === 'GrandArchiveSim' && $zone->Name === 'Banish') {
           $getNextTurn .= "    if (!empty(\$obj->Counters['_sealFaceDown'])) echo(ClientRenderedCard('CardBack'));\r\n";
@@ -2795,8 +2809,8 @@ function AddGetNextTurnForPlayer($player) {
           ? "    \$displayID = isset(\$obj->CardID) ? SWUDisplayCardID(\$obj->CardID) : \"-\";\r\n"
           : "    \$displayID = isset(\$obj->CardID) ? \$obj->CardID : \"-\";\r\n";
         }
-        if ($rootName === 'GrandArchiveSim' && $zone->Name === 'Song') {
-          $getNextTurn .= "    if (!GASongVisibleToViewer(\$obj, " . $player . ", intval(\$viewerInfo['viewerSeat'] ?? 0))) echo(ClientRenderedCard('CardBack'));\r\n";
+        if (($zone->CardVisibility ?? '') === 'OwnerOrFaceUp') {
+          $getNextTurn .= "    if (!\$obj->CardVisibleToViewer(" . $player . ", \$viewerInfo)) echo(ClientRenderedCard('CardBack'));\r\n";
           $getNextTurn .= "    else echo(ClientRenderedCard(\$displayID, cardJSON:json_encode(\$obj)));\r\n";
         } else if ($rootName === 'GrandArchiveSim' && $zone->Name === 'Banish') {
           $getNextTurn .= "    if (!empty(\$obj->Counters['_sealFaceDown'])) echo(ClientRenderedCard('CardBack'));\r\n";

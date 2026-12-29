@@ -49,6 +49,7 @@ $popupSpectatorCanSeeHands = function_exists('SimGameViewerCanSeeHands') && SimG
 switch ($popupType) {
   default://Zone popups can be the default
     $arr = &GetZone($popupType);
+    [$zoneOwner] = PopupZoneOwner(strval($popupType), intval($viewerPerspective));
     $shouldMaskContents = !PopupMayShowZone(strval($folderPath), strval($popupType), $viewerInfo, intval($viewerPerspective), $popupSpectatorCanSeeHands);
     $popup = ($shouldMaskContents || count($arr) === 0 ? "" : implode(",", $arr[0]->GetMacros())) . "</>";
     if ($shouldMaskContents) {
@@ -66,12 +67,9 @@ switch ($popupType) {
       if($i > 0) $popup .= "<|>";
       $obj = $arr[$i];
       ComputeVirtualProperties($obj);
-      if ($folderPath === 'GrandArchiveSim') {
-        [$songOwner, $songZone] = PopupZoneOwner(strval($popupType), intval($viewerPerspective));
-        if ($songZone === 'Song' && !GASongVisibleToViewer($obj, intval($songOwner), !empty($viewerInfo['isSpectator']) ? 0 : intval($viewerInfo['viewerSeat'] ?? 0))) {
-          $popup .= ClientRenderedCard('CardBack');
-          continue;
-        }
+      if (method_exists($obj, 'CardVisibleToViewer') && !$obj->CardVisibleToViewer(intval($zoneOwner), $viewerInfo)) {
+        $popup .= ClientRenderedCard('CardBack');
+        continue;
       }
       $popup .= ClientRenderedCard($obj->CardID, cardJSON: json_encode($obj));
     }

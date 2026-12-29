@@ -1,9 +1,5 @@
 <?php
 // Song decks are unordered. Only their owner may inspect face-down Songs.
-function GASongVisibleToViewer($song, int $owner, int $viewer): bool {
-    return intval($song->FaceUp ?? 0) === 1 || ($owner > 0 && $viewer === $owner);
-}
-
 function GAIsSongCard(string $id): bool {
     return in_array('SONG', explode(',', str_replace(' ', '', strtoupper((string) CardSubtypes($id)))), true);
 }

@@ -3,6 +3,10 @@
 include_once __DIR__ . '/../GeneratedCode/GeneratedCardDictionaries.php';
 include_once __DIR__ . '/DeckTextParser.php';
 require_once __DIR__ . '/SongDeck.php';
+
+function LoadAdditionalDeckZones(int $player, array $resolved): void {
+  GALoadSongDeck($player, $resolved);
+}
 require_once __DIR__ . '/../Formats.php';
 
 function GrandArchiveValidateDeckForQueue($deckLink, $preconstructedDeck = '', $format = 'standard') {

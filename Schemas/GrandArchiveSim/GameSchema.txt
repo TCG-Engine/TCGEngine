@@ -261,4 +261,4 @@ Display: Visibility=None, Mode=Value, Scope=Global, Display=None
 Telemetry - Value:string=-
 Display: Visibility=None, Mode=Value, Scope=Global, Display=None
 Song - CardID:string, FaceUp:number=0
-Display: Visibility=Public, Mode=All, BindTo=SongSlot
+Display: Visibility=Public, Mode=All, BindTo=SongSlot, CardVisibility=OwnerOrFaceUp
