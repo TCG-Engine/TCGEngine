@@ -262,6 +262,34 @@ On Attack: You may inherit Jedi. This unit uses the "On Attack" abilities of the
     'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/028.png',
     'imageUrlBack' => '',
   ),
+  'SKY_035' => 
+  array (
+    'title' => 'Grogu',
+    'subtitle' => 'Child of Two Worlds',
+    'type' => 'Unit',
+    'arena' => 'Ground',
+    'rarity' => 'Legendary',
+    'set' => 'SKY',
+    'cost' => 2,
+    'power' => 2,
+    'hp' => 4,
+    'aspect' => 
+    array (
+      0 => 'Command',
+      1 => 'Aggression',
+      2 => 'Heroism',
+    ),
+    'trait' => 
+    array (
+      0 => 'Force',
+    ),
+    'text' => 'When Played: You may inherit Jedi or Mandalorian. If you inherit Jedi, deal 2 damage to a unit and 2 damage to a base. If you inherit Mandalorian, give an Experience token to this unit and to another friendly unit.',
+    'epicAction' => '',
+    'deployText' => '',
+    'unique' => true,
+    'imageUrl' => 'https://swudb.com/cdn-cgi/image/quality=95/images/cards/SKY/035.png',
+    'imageUrlBack' => '',
+  ),
   'SKY_044' => 
   array (
     'title' => 'Thrawn\'s Legionnaire',

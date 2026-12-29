@@ -1274,6 +1274,8 @@ if (!function_exists('SWUPurgeFromDiscard')) {
 // SWUInheritPool       — the offered pool: "myDiscard-N" (RAW discard index) of the player's OWN live discard entries carrying
 //                        the trait, minus $excludeDiscardIndex. "Another <trait> card" (SKY_044 Thrawn's Legionnaire, whose own
 //                        card is already in the discard when its When Defeated resolves) passes that card's index.
+//                        "Inherit A or B" (SKY_035 Grogu) passes "A/B": a card carrying EITHER trait is offered. Traits are read
+//                        by OWNER (_SWUCardHasTrait), so an out-of-play card that lost the trait (HMW_108) is not offered.
 // SWUQueueInherit      — queues the optional pick; returns false and queues NOTHING when the pool is empty (no empty prompt, and
 //                        the payoff is not reached). $continuation is a CUSTOM handler spec "NAME" or "NAME|p1|p2" (NO spaces —
 //                        the DQ param is split on spaces) run INLINE as the "If you do" payoff with $lastDecision = 'INHERITED'.
@@ -1282,11 +1284,14 @@ if (!function_exists('SWUPurgeFromDiscard')) {
 if (!function_exists('SWUInheritPool')) {
     function SWUInheritPool(int $player, string $trait, int $excludeDiscardIndex = -1): array {
         $out = [];
+        $traits = explode('/', $trait);
         $discard = GetDiscard($player);
         for ($i = 0; $i < count($discard); $i++) {
             $o = $discard[$i];
             if ($i === $excludeDiscardIndex || SWUObjGone($o)) continue;
-            if (HasTrait(strval($o->CardID ?? ''), $trait)) $out[] = "myDiscard-$i";
+            foreach ($traits as $one) {
+                if (_SWUCardHasTrait($player, strval($o->CardID ?? ''), $one)) { $out[] = "myDiscard-$i"; break; }
+            }
         }
         return $out;
     }
@@ -1305,7 +1310,8 @@ if (!function_exists('SWUQueueInherit')) {
         $pool = SWUInheritPool(intval($player), $trait, _SWUInheritResolveExclude($exclude, intval($player)));
         if (empty($pool)) return false;
         $t = str_replace(' ', '_', $trait);
-        $tip = "Inherit_{$t}_(purge_a_{$t}_card_from_your_discard_pile)?";
+        $label = str_replace('/', '_or_', $t);
+        $tip = "Inherit_{$label}_(purge_a_{$label}_card_from_your_discard_pile)?";
         SWUQueueMayChooseTarget(intval($player), $pool, $tip, $tip,
             "SWU_INHERIT_PICK|{$t}|{$exclude}|{$continuation}");
         return true;
@@ -1321,7 +1327,7 @@ $customDQHandlers["SWU_INHERIT_PICK"] = function ($player, $parts, $lastDecision
     if (!preg_match('/^myDiscard-(\d+)$/', strval($lastDecision), $m)) return;
     $idx = intval($m[1]);
     if (!in_array("myDiscard-$idx", SWUInheritPool(intval($player), $trait, $excl), true)) return;
-    $inheritedID = SWUPurgeFromDiscard(intval($player), $idx, "Inherit {$trait}");
+    $inheritedID = SWUPurgeFromDiscard(intval($player), $idx, "Inherit " . str_replace('/', ' or ', $trait));
     if ($inheritedID === null) return;
     // The purged card's identity, for a payoff that USES the inherited card (SKY_014 Rey: "uses the abilities of the inherited
     // card"). Set only around the inline payoff — every payoff that doesn't read it is unaffected.

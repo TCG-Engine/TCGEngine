@@ -1533,11 +1533,19 @@ function SWUBotRuleBolster(array $ctx): ?array {
 // INHERIT: always purge when the payoff has somewhere good to land, and purge the CHEAPEST eligible card that carries no play-from-discard
 // permission (a TPF/TPP modifier is a card the owner may still play). A payoff that defeats or damages needs an ENEMY unit to hit — with
 // none, the mandatory payoff would land on our own board, so decline.
+// SKY_035 Grogu is different: the CARD purged decides the payoff, so the trait is chosen first (_SWUBotSky035Trait), and a card
+// with both traits is asked a second time (the OPTIONCHOOSE before SKY_035#1).
 function SWUBotRuleInherit(array $ctx): ?array {
-    if (($ctx['type'] ?? '') !== 'MZMAYCHOOSE' || strncmp(strval($ctx['tooltip'] ?? ''), 'Inherit_', 8) !== 0) return null;
     $p = explode('|', strval(($ctx['following'] ?? [])[0] ?? ''));
-    if ($p[0] !== 'SWU_INHERIT_PICK') return null;
     $seat = intval($ctx['seat']);
+    if (($ctx['type'] ?? '') === 'OPTIONCHOOSE' && $p[0] === 'SKY_035#1') {
+        $want = _SWUBotSky035Trait($seat);
+        SWUBotRecordCoverage($seat, 'grogu:asked-' . strtolower($want));
+        return _SWUBotFind($ctx, fn($a) => strval($a['cardID'] ?? '') === $want);
+    }
+    if (($ctx['type'] ?? '') !== 'MZMAYCHOOSE' || strncmp(strval($ctx['tooltip'] ?? ''), 'Inherit_', 8) !== 0) return null;
+    if ($p[0] !== 'SWU_INHERIT_PICK') return null;
+    if (str_starts_with(strval($p[3] ?? ''), 'SKY_035#')) return _SWUBotSky035Purge($ctx, $seat);
     if (in_array(strval($p[3] ?? ''), ['SKY_067#DEFEAT', 'SKY_167#DAMAGE'], true) && empty(SWUBotEnemyUnits($seat)))
         return _SWUBotFind($ctx, fn($a) => strval($a['cardID'] ?? '') === 'PASS');
     $discard = GetDiscard($seat);
@@ -1550,6 +1558,43 @@ function SWUBotRuleInherit(array $ctx): ?array {
         if ($c < $bestCost) { $bestCost = $c; $best = $a; }
     }
     return $best;   // null (only permission cards offered, say) → the fallback chooses
+}
+// SKY_035 Grogu's two payoffs — Jedi: 2 damage to a unit AND 2 to a base (mandatory, so with no enemy unit 2 of it lands on our
+// own board). Mandalorian: an Experience token to Grogu and one to another friendly unit.
+function _SWUBotSky035Trait(int $seat): string {
+    foreach (SWUBotOpponents($seat) as $o) if (SWUBaseRemainingHp($o) <= 2) return 'Jedi';          // the base damage finishes a base
+    $enemies = SWUBotEnemyUnits($seat);
+    foreach ($enemies as $u) if ($u['remaining'] <= 2 && $u['shields'] === 0) return 'Jedi';          // the 2 damage kills a unit
+    $friendly = 0;
+    foreach (array_merge([$seat], SWUTeammatesOf($seat)) as $s) $friendly += count(SWUBotUnits($s));
+    if ($friendly >= 2 || empty($enemies)) return 'Mandalorian';   // two tokens; or Jedi would have to hit our own unit
+    return 'Jedi';   // only Grogu to grow: 2 on their unit and 2 on their base is worth more than one token
+}
+// Which card to purge: the cheapest card (no play-from-discard permission) carrying the wanted trait, else the other trait's. With
+// no enemy unit there is no Jedi fallback — decline rather than damage our own board.
+function _SWUBotSky035Purge(array $ctx, int $seat): ?array {
+    $want = _SWUBotSky035Trait($seat);
+    $order = [$want, $want === 'Jedi' ? 'Mandalorian' : 'Jedi'];
+    if ($want === 'Mandalorian' && empty(SWUBotEnemyUnits($seat))) $order = ['Mandalorian'];
+    $discard = GetDiscard($seat);
+    foreach ($order as $trait) {
+        $best = null; $bestCost = PHP_INT_MAX;
+        foreach ($ctx['actions'] as $a) {
+            if (!preg_match('/^myDiscard-(\d+)$/', strval($a['cardID'] ?? ''), $m)) continue;
+            $o = $discard[intval($m[1])] ?? null;
+            if ($o === null || !empty($o->removed) || trim(strval($o->Modifier ?? '')) !== '') continue;
+            $cid = strval($o->CardID ?? '');
+            if (!_SWUCardHasTrait($seat, $cid, $trait)) continue;
+            $c = intval(CardCost($cid));
+            if ($c < $bestCost) { $bestCost = $c; $best = $a; }
+        }
+        if ($best !== null) { SWUBotRecordCoverage($seat, 'grogu:purge-' . strtolower($trait)); return $best; }
+    }
+    if (count($order) === 1) {   // nothing Mandalorian to take and Jedi is not wanted
+        SWUBotRecordCoverage($seat, 'grogu:decline');
+        return _SWUBotFind($ctx, fn($a) => strval($a['cardID'] ?? '') === 'PASS');
+    }
+    return null;   // only play-from-discard cards offered → the fallback chooses
 }
 
 function SWUBotRulesAfterFilter(): array {

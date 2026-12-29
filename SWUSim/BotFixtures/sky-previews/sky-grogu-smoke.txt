@@ -1,0 +1,29 @@
+# Self-play SMOKE fixture — SKY_035 Grogu's inherit pick. NOT a meta deck: a Command / Heroism pile of cheap Jedi and
+# Mandalorian cards (plus ASH_208 Sabine Wren, who is both) so a bot game reaches both payoffs, the two-trait question and the
+# decline. Aspect penalties are expected and irrelevant. Added 2026-12-29.
+# Style: midrange
+
+Leader
+1 SOR_009
+
+Base
+1 SOR_021
+
+Deck
+3 SKY_035
+3 SOR_045
+3 SOR_142
+3 ASH_208
+3 SOR_095
+3 SOR_063
+3 SOR_046
+3 SOR_237
+3 SOR_049
+3 TWI_250
+3 SHD_069
+3 SOR_162
+3 SOR_047
+3 SOR_101
+3 SOR_111
+3 SOR_239
+2 SOR_220

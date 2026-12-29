@@ -1368,6 +1368,7 @@ return [
     'SKY_022' => 'sky/CovenEnclave.php',
     'SKY_027' => 'sky/TheImperialPalace.php',
     'SKY_028' => 'sky/CaretakerVillage.php',
+    'SKY_035' => 'sky/Grogu_ChildOfTwoWorlds.php',
     'SKY_044' => 'sky/ThrawnsLegionnaire.php',
     'SKY_046' => 'sky/Albrekh_SithAlchemist.php',
     'SKY_049' => 'sky/SupportingUATT.php',

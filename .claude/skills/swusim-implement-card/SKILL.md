@@ -2367,6 +2367,14 @@ the suite.** If nothing fails, it is not on the path you think it is.
 - **Process traps that cost a cycle:** (1) macOS `sed -i` needs `-i ''` — a failed sed in an `&&` chain SKIPPED the suite run and I re-read stale output; check each command's exit before reading results. (2) A mutation referencing a variable not in scope (`$owner` inside a closure without `use`) is a BROKEN probe — it reds 2-seat sections for the wrong reason; re-run with the `use` added and confirm only the intended section reds. (3) The mutation runner must assert `count == 1` on the OLD string — a phrase that also appears in a comment (`"count:1:must"`) failed the assert (good) and needed a longer anchor. (4) New card files need `php SWUSim/DevTools/regen-card-index.php` (the index is TRACKED). (5) I wrote the handlers before the tests this run; the first suite run then surfaced fixture errors instead of a RED — keep tests-first, the mutation pass is a substitute only for proving guards, not for RED.
 - **Tracker format differs per set:** SKY's tracker has `## Cards done` (not `### Already Done`); a grep for the heading returned 0 ids and made all 31 mocks look unimplemented. Slice by the REAL heading (`sed -n '/^## Cards done/,/^## Open/p'`) before trusting the diff.
 
+### ★ SKY_035 Grogu retro (2026-12-29) — a clause queued AFTER damage lands behind the triggers that damage raised
+
+- **"Deal N to a unit (and M to a base). <next clause>": pick every target FIRST, then deal it all in ONE handler and run the next clause INLINE there.** The bag a defeat fills is flushed when the damaging handler returns, so anything a LATER continuation queues sits behind it: a friendly When Defeated resolved in the MIDDLE of Grogu's When Played (on a first build that gave both halves) (CR 7.6.8/7.6.11: it must wait). Exception: HMW_185 Ty Yorrick's "+1?" defers the damage, so there the next clause queues behind the question (`_SWUHmw185Decider($player) > 0`).
+- **The section that catches it** kills a unit with a CHOOSING When Defeated (SOR_049 Obi-Wan pre-damaged to 2 HP, two other friendlies) and asserts `P1DECISIONTOOLTIP` is still the card's OWN next pick.
+- **"Inherit A or B"** = `SWUQueueInherit($p, 'A/B', …)`; read the purged card's traits from `$GLOBALS['gInheritedCardID']` with `_SWUCardHasTrait($p, …)`. A card carrying both traits gives ONE "If you inherit" half, the player's pick (USER RULING 2026-12-29; judge clarification pending).
+
+---
+
 ### Test file naming & layout — the `Title_Subtitle` standard (set 2026-07-15)
 
 **One file per card, named by the card's title, holding ALL that card's tests as sections.** Path: `SWUSim/Tests/Cases/{set}/{Name}.md`.
