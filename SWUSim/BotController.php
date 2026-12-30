@@ -41,8 +41,13 @@ require_once __DIR__ . '/BotHeuristic.php';
 //                   ProcessBotControllerStep()'s $noOp stayed false, its exclude-and-retry loop
 //                   never excluded the rejected candidate, and 'first-legal' re-chose the same
 //                   illegal DeployLeader 2,996 times in a row (harness run 3 of Task 8).
+//
+//   SWU_ACTION_CLOSED — the same ledger's closed counter (2026-12-30). A free Action with nothing to do (deployed
+//                   Maz Kanata HMW_002, Osha HMW_017) closes itself, and with the opponent out of the round the
+//                   turn comes straight back: only this key had moved, so the bot repeated the ability forever.
+//                   DevTools/tdd-regression/test_swusim_noop_hash_action_closed.php.
 function SWUBotVolatileDecisionVariables() {
-    return ['SWU_ACTION_ID'];
+    return ['SWU_ACTION_ID', 'SWU_ACTION_CLOSED'];
 }
 
 // UniqueIDCounter (2026-12-22): a play allocates a fresh id BEFORE the engine can refuse it ("Not enough ready resources"), so a rejected play moved the counter by one on every

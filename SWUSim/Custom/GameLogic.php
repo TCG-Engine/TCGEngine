@@ -10697,7 +10697,9 @@ function SWUPassAction($player) {
         // first and the exit didn't actually fire, the phase would stay MAIN with PASS=0 — a fresh
         // action sequence, letting BOTH players keep acting (the Grogu bug). So only clear PASS
         // when the exit really fires; otherwise keep PASS=1 and retry once the queue drains
-        // (high block so it runs after the triggers; DontSkipOnPass so a PASS answer can't skip it).
+        // (DontSkipOnPass so a PASS answer can't skip it). Block 999: behind EVERYTHING else in the queue.
+        // At 9 it ran before an On Attack bonus attacker's combat resume (block 20), was blocked by it and
+        // re-queued in front of it forever (core/EndPhaseRetry_WaitsForAttackTriggers.md).
         //
         // ⚠ The retry must be queued on the seat that is actually BLOCKING, which is not always
         // $player — see _SWUEndPhaseBlockingSeat.
@@ -10707,7 +10709,7 @@ function SWUPassAction($player) {
         } else {
             $blocker = _SWUEndPhaseBlockingSeat();
             if ($blocker !== null) {
-                DecisionQueueController::AddDecision($blocker, 'CUSTOM', 'SWU_RETRY_ENDPHASE', 9, '', 1);
+                DecisionQueueController::AddDecision($blocker, 'CUSTOM', 'SWU_RETRY_ENDPHASE', 999, '', 1);
             }
         }
     } else {
