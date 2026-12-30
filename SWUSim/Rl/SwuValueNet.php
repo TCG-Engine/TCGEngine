@@ -7,14 +7,15 @@
 // A CARD-AWARE model (value_mlp_cards.py, 'swu-value-mlp-cards-v1') adds groups (= SWU_VALUE_CARD_GROUPS) and cards:{cardId:[[groupIndex,[H weights]],…]}: layers[0] holds the
 // dense rows only, and each card in play (SWUValueCards) adds its group's H-vector to the first layer. A card the model never saw adds nothing.
 
-// Which model: env SWU_VALUE_MODEL unset or empty = the SHIPPED model (two seats: SWUSim/Rl/models/value_cards_v2.php; 3-4 seats: value_cards_v1.php); 'off' = no model (the plain heuristic); anything else = that
+// Which model: env SWU_VALUE_MODEL unset or empty = the SHIPPED model (two seats: SWUSim/Rl/models/value_cards_v3.php; 3-4 seats: value_cards_v1.php); 'off' = no model (the plain heuristic); anything else = that
 // file (.json, or a .php file value_export_php.py wrote). A .php model is `return`ed by include, so opcache serves it from shared memory; it is marked prevalidated (every
 // shape check ran at export), so only its featureVersion is compared here.
 const SWU_VALUENET_DEFAULT_MODEL = __DIR__ . '/models/value_cards_v1.php';
-// TWO-SEAT GAMES (2026-12-28): the round-2 self-play brain with settled lines, 4 shortlisted moves and margin 0.05 — one package, replayed together: 57.9% against the plain
-// heuristic where v1 with K2 / 0.10 / unsettled won 52.1% (6,000 fresh games, both seats). Games with 3-4 seats were never measured and keep the older package.
-// To reproduce the older one in a two-seat run: SWU_VALUE_MODEL=<v1 file> SWU_VALUENET_SETTLE=0 SWU_VALUENET_K=2 SWU_VALUENET_DELTA=0.10.
-const SWU_VALUENET_DUEL_MODEL = __DIR__ . '/models/value_cards_v2.php';
+// TWO-SEAT GAMES: a self-play brain with settled lines, 4 shortlisted moves and margin 0.05. Since 2026-12-29 v3 (same size as v2, trained on five rounds of self-play with
+// stronger weight decay): 57.5% against the plain heuristic where v2 won 56.2% (12,000 paired games, both seats), most of it on decks neither brain trained on. v2 with these
+// settings beat v1 with K2 / 0.10 / unsettled the same way (2026-12-28: 57.9% to 52.1%). Games with 3-4 seats were never measured and keep the older package.
+// To go back to v2, change the file name below. To reproduce v1's package in a two-seat run: SWU_VALUE_MODEL=<v1 file> SWU_VALUENET_SETTLE=0 SWU_VALUENET_K=2 SWU_VALUENET_DELTA=0.10.
+const SWU_VALUENET_DUEL_MODEL = __DIR__ . '/models/value_cards_v3.php';
 const SWU_VALUENET_DUEL_K = 4;
 const SWU_VALUENET_DUEL_DELTA = 0.05;
 function _SWUValueNetDuel(): bool {
