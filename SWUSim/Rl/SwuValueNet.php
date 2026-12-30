@@ -20,9 +20,9 @@ const SWU_VALUENET_DUEL_DELTA = 0.05;
 function _SWUValueNetDuel(): bool {
     return !function_exists('GetSeatOrderArray') || count(GetSeatOrderArray()) <= 2;
 }
-function SWUValueNetModel(): ?array {
+function SWUValueNetModel(int $seat = 0): ?array {
     static $cache = [];
-    $path = strval(getenv('SWU_VALUE_MODEL') ?: '');
+    $path = strval(($seat > 0 ? getenv('SWU_VALUE_MODEL_P' . $seat) : '') ?: (getenv('SWU_VALUE_MODEL') ?: ''));
     if ($path === 'off') return null;
     if ($path === '') $path = _SWUValueNetDuel() ? SWU_VALUENET_DUEL_MODEL : SWU_VALUENET_DEFAULT_MODEL;
     if (!is_file($path)) return null;
@@ -32,7 +32,7 @@ function SWUValueNetModel(): ?array {
             $m = include $path;
             $pv = is_array($m) && !empty($m['prevalidated']) && ($m['featureVersion'] ?? '') === SWUValueFeatureVersion() && !empty($m['names']);
             if (!$pv) fwrite(STDERR, "[valuenet] model $path refused (not prevalidated, or featureVersion != " . SWUValueFeatureVersion() . ")\n");
-            $cache = [$k => $pv ? $m : null];
+            $cache[$k] = $pv ? $m : null;
             return $cache[$k];
         }
         $m = json_decode(strval(@file_get_contents($path)), true);
@@ -65,7 +65,7 @@ function SWUValueNetModel(): ?array {
             if ($ok) $m['cardIdx'] = $idx;   // cardId -> groupIndex -> weights, built once
         }
         if (!$ok) fwrite(STDERR, "[valuenet] model $path refused (missing fields, featureVersion != " . SWUValueFeatureVersion() . ", or layer shapes do not chain to one output)\n");
-        $cache = [$k => $ok ? $m : null];
+        $cache[$k] = $ok ? $m : null;
     }
     return $cache[$k];
 }
@@ -200,7 +200,7 @@ function _SWUValueNetRealPath(array $path, int $handCount): array {
 function _SWUValueNetChooseInner(array $ctx, ?array $fallbackPick): ?array {
     if (($ctx['kind'] ?? '') !== 'free-play' || $fallbackPick === null || count($ctx['actions']) < 2) return $fallbackPick;
     $seat = intval($ctx['seat']); $style = strval($ctx['style']);
-    $model = SWUValueNetModel();
+    $model = SWUValueNetModel($seat);
     $scores = $GLOBALS['SWUBotFallbackScores'] ?? [];
     if ($model === null || count($scores) !== count($ctx['actions'])) { SWUBotRecordCoverage($seat, 'valuenet:off'); return $fallbackPick; }
     $duel = _SWUValueNetDuel();
@@ -271,7 +271,20 @@ function _SWUValueNetChooseInner(array $ctx, ?array $fallbackPick): ?array {
     foreach ($lines as $pos => $line) {
         if ($line !== null && $line['_score'] > $bestV) { $bestV = $line['_score']; $bestPos = $pos; }
     }
-    if ($bestPos === 0 || $bestV - $base['_score'] < $delta) return $fallbackPick;
+    // Exploration (self-play only): now and then play a random shortlisted move the brain rates within SWU_VALUENET_EXPLORE_GAP of its best. Seeded by game, seat and decision.
+    $eps = floatval(getenv('SWU_VALUENET_EXPLORE_P' . $seat) ?: 0);
+    $picked = false;
+    if ($eps > 0) {
+        $n = $GLOBALS['SWUValueNetExploreN'][$seat] = ($GLOBALS['SWUValueNetExploreN'][$seat] ?? 0) + 1;
+        $roll = fn(string $w) => hexdec(substr(md5(strval(getenv('SWU_VALUE_SEED')) . "|$seat|$n|$w"), 0, 7)) / 268435456;
+        if ($roll('go') < $eps) {
+            $gap = floatval(getenv('SWU_VALUENET_EXPLORE_GAP') ?: 0.15);
+            $near = array_keys(array_filter($lines, fn($l) => $l !== null && $l['_score'] >= $bestV - $gap));
+            $bestPos = $near[(int)floor($roll('which') * count($near))]; $picked = true;
+            SWUBotRecordCoverage($seat, 'valuenet:explore');
+        }
+    }
+    if ($bestPos === 0 || (!$picked && $bestV - $base['_score'] < $delta)) return $fallbackPick;
     SWUBotRecordCoverage($seat, 'valuenet:override');
     if (!empty($lines[$bestPos]['_path'])) $GLOBALS['SWUBotPlan'][$seat] = $lines[$bestPos]['_path'];
     else unset($GLOBALS['SWUBotPlan'][$seat]);

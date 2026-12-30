@@ -133,6 +133,9 @@ $checks['import rejects empty']              = SWUDeckImportCardID('') === null;
 $checks['import rejects a UUID as input']    = SWUDeckImportCardID('2579145458') === null;
 // TS26 uses 2-digit padding; normalisation must happen before the existence test.
 $checks['import normalises TS26 padding']    = SWUDeckImportCardID('TS26_4') === 'TS26_04';
+// Every other set is keyed 3-digit; twinsunshub.com exports IBH_15, and the card was dropped from the deck.
+$checks['import pads a short number to 3 digits'] = SWUDeckImportCardID('IBH_15') === 'IBH_015' && SWUDeckImportCardID('SOR_5') === 'SOR_005';
+$checks['a 3-digit id is unchanged']         = NormalizeCardID('SOR_033') === 'SOR_033';
 $checks['import leaves 3-digit sets alone']  = SWUDeckImportCardID('SOR_033') === 'SOR_033';
 
 // ── Source scan: the conversion must not come back ───────────────────────────

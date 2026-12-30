@@ -26,6 +26,7 @@ const SWU_DECK_SOURCE_SWUCARDHUB    = 5;
 const SWU_DECK_SOURCE_SWUFORGE      = 6;
 const SWU_DECK_SOURCE_SWUMETASTATS  = 7;
 const SWU_DECK_SOURCE_SWUNLIMITEDDB = 8;
+const SWU_DECK_SOURCE_TWINSUNSHUB   = 9;
 
 // ownership.assetSourceID is varchar(32).
 const SWU_DECK_SOURCE_ID_MAX = 32;
@@ -98,6 +99,12 @@ function SWUDeckLinkSources() {
             'idRegex' => '#sw-unlimited-db\.com/decks/(\d+)#i',
             'api' => 'https://sw-unlimited-db.com/umbraco/api/deckapi/get?id={id}',
             'notFound' => 'Deck not found. Make sure it is set to Published on sw-unlimited-db.com.',
+        ],
+        SWU_DECK_SOURCE_TWINSUNSHUB => [
+            'name' => 'twinsunshub.com', 'host' => 'twinsunshub.com',
+            'idRegex' => '#twinsunshub\.com/decks/([A-Za-z0-9_-]+)#i',
+            'api' => 'https://twinsunshub.com/decks/{id}/export.json',
+            'notFound' => 'Deck not found. Make sure the deck exists and is not private on twinsunshub.com.',
         ],
     ];
 }

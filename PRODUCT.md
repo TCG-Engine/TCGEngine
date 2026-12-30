@@ -26,7 +26,7 @@ A complete server-side rules engine, not a playmat with draggable images: the si
 
 ## Operating Context
 
-- Players arrive **mid-workflow**, with a decklist open elsewhere. Supported import sources: SWUStats, SWUDB, melee.gg, SWUBase, Protect the Pod, SWU Card Hub, SWUForge, SWU Meta Stats, SW-Unlimited-DB.
+- Players arrive **mid-workflow**, with a decklist open elsewhere. Supported import sources: SWUStats, SWUDB, melee.gg, SWUBase, Protect the Pod, SWU Card Hub, SWUForge, SWU Meta Stats, SW-Unlimited-DB, TwinSunsHub.
 - Game setup is a view over a format registry: game type → opponent/players/mode → card pool. Opponent modes include PvP, Arenabot, Hotseat and Goldfish; pools include Premier, Eternal, Padawan and Open, each with a preview variant during spoiler season.
 - Matchmaking runs through a public queue, private invite rooms, and direct bot starts. Public games in progress are spectatable.
 - The sim is one of several products sharing a UI layer in the same monolith (SWUDeck, FaBSim, GrandArchiveSim, HellbreakSim and others).

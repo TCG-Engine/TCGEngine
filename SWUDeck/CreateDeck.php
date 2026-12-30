@@ -69,7 +69,8 @@ SWUMaintenanceRequire('SWUDeck', 'deck');
       curl_close($curl);
       $json = $apiDeck;
     } else if(SWUDeckLinkParse($deckLink) !== null) {
-      // melee.gg, swubase, protectthepod, swucardhub, swuforge, swumetastats, sw-unlimited-db —
+      // melee.gg, swubase, protectthepod, swucardhub, swuforge, swumetastats, sw-unlimited-db,
+      // twinsunshub —
       // see AppCore/SWU/DeckLinkImport.php. On a failed fetch $json stays unset (no import).
       $fetched = SWUDeckLinkFetch($deckLink);
       if($fetched['success']) {

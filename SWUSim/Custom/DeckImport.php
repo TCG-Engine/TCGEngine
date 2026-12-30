@@ -168,7 +168,7 @@ function SWUResolveDeckInput($deckLink) {
     }
 
     // ── Other deck builders (shared with SWUDeck) ─────────────────────────────
-    // melee.gg, swubase, protectthepod, swucardhub, swuforge, swumetastats, sw-unlimited-db.
+    // melee.gg, swubase, protectthepod, swucardhub, swuforge, swumetastats, sw-unlimited-db, twinsunshub.
     if (SWUDeckLinkParse($deckLink) !== null) {
         return SWUImportFromDeckLink($deckLink);
     }
@@ -178,7 +178,7 @@ function SWUResolveDeckInput($deckLink) {
         return SWUImportFromSWUStats($deckLink);
     }
 
-    return SWUDeckError('Unsupported deck format. Paste a deck list, JSON, or a deck link from SWUStats, SWUDB, melee.gg, SWUBase, Protect the Pod, SWU Card Hub, SWUForge, SWU Meta Stats or SW-Unlimited-DB.');
+    return SWUDeckError('Unsupported deck format. Paste a deck list, JSON, or a deck link from SWUStats, SWUDB, melee.gg, SWUBase, Protect the Pod, SWU Card Hub, SWUForge, SWU Meta Stats, SW-Unlimited-DB or TwinSunsHub.');
 }
 
 // ─── Source: standardized SWU JSON ───────────────────────────────────────────

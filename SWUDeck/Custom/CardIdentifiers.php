@@ -21,7 +21,7 @@ $doubleDigitsSets = ['TS26'];
 
 /**
  * Canonicalizes a card ID's numeric suffix to the width its set expects — 2 digits
- * for sets in $doubleDigitsSets, unchanged otherwise — so it matches UUIDLookup's
+ * for sets in $doubleDigitsSets, at least 3 otherwise (IBH_15 -> IBH_015) — so it matches UUIDLookup's
  * dictionary keys regardless of how the source padded it.
  *
  * @param string|null $cardID
@@ -30,9 +30,11 @@ $doubleDigitsSets = ['TS26'];
 function NormalizeCardID($cardID) {
     global $doubleDigitsSets;
     if ($cardID === null || $cardID === '') return $cardID;
-    if (preg_match('/^([A-Za-z0-9]+)_(\d+)$/', $cardID, $m)
-        && in_array($m[1], $doubleDigitsSets, true)) {
-        return $m[1] . '_' . str_pad(ltrim($m[2], '0') ?: '0', 2, '0', STR_PAD_LEFT);
+    if (preg_match('/^([A-Za-z0-9]+)_(\d+)$/', $cardID, $m)) {
+        if (in_array($m[1], $doubleDigitsSets, true)) {
+            return $m[1] . '_' . str_pad(ltrim($m[2], '0') ?: '0', 2, '0', STR_PAD_LEFT);
+        }
+        return $m[1] . '_' . str_pad($m[2], 3, '0', STR_PAD_LEFT);
     }
     return $cardID;
 }

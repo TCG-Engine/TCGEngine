@@ -31,6 +31,9 @@ $links = [
     ['https://swuforge.com/decks/abcDEF123',                         SWU_DECK_SOURCE_SWUFORGE,      'abcDEF123'],
     ["https://www.swumetastats.com/decklists/$uuid?format=premier",  SWU_DECK_SOURCE_SWUMETASTATS,  $uuid],
     ['https://sw-unlimited-db.com/decks/162905',                     SWU_DECK_SOURCE_SWUNLIMITEDDB, '162905'],
+    ['https://twinsunshub.com/decks/kkdmpwUQ',                       SWU_DECK_SOURCE_TWINSUNSHUB,   'kkdmpwUQ'],
+    ['https://www.TwinSunsHub.com/decks/kkdmpwUQ/',                  SWU_DECK_SOURCE_TWINSUNSHUB,   'kkdmpwUQ'],
+    ['https://twinsunshub.com/decks/kkdmpwUQ/export.json',           SWU_DECK_SOURCE_TWINSUNSHUB,   'kkdmpwUQ'],
     ['https://swudb.com/deck/eeFFtweXI',                             SWU_DECK_SOURCE_SWUDB,         'eeFFtweXI'],
 ];
 foreach ($links as [$link, $source, $id]) {
@@ -39,6 +42,9 @@ foreach ($links as [$link, $source, $id]) {
 }
 // sw-unlimited-db.com must not be mistaken for swudb.com (and vice versa).
 $checks['sw-unlimited-db is not swudb'] = SWUDeckLinkParse('https://sw-unlimited-db.com/decks/1')['source'] === SWU_DECK_SOURCE_SWUNLIMITEDDB;
+// Source numbers are persisted in ownership.assetSource: append only, never renumber.
+$checks['twinsunshub is source 9'] = SWU_DECK_SOURCE_TWINSUNSHUB === 9;
+$checks['twinsunshub deck JSON url'] = str_replace('{id}', 'kkdmpwUQ', SWUDeckLinkSources()[SWU_DECK_SOURCE_TWINSUNSHUB]['api']) === 'https://twinsunshub.com/decks/kkdmpwUQ/export.json';
 // A recognised host with no deck id yields an empty id, not a wrong one.
 $checks['host without id → empty id']   = SWUDeckLinkParse('https://swucardhub.fr/cardlist') === ['source' => SWU_DECK_SOURCE_SWUCARDHUB, 'id' => ''];
 $checks['unknown host → null']          = SWUDeckLinkParse('https://example.com/decks/1') === null;
