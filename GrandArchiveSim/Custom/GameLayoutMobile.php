@@ -974,6 +974,7 @@
           <div id="theirHandSummary" class="ga-m-hand-summary" aria-label="Their hand summary"></div>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Memory</div><div id="theirMemorySlot" class="ga-zone" data-label="Memory"></div></div>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Material</div><div id="theirMaterialSlot" class="ga-zone" data-label="Material"></div></div>
+          <details class="ga-m-pile"><summary>Song Deck</summary><div id="theirSongSlot" class="ga-zone" data-label="Songs" style="max-width:280px; max-height:180px; overflow:auto;"></div></details>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Mastery</div><div id="theirMasterySlot" class="ga-zone" data-label="Mastery"></div></div>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Deck</div><div id="theirDeckSlot" class="ga-zone" data-label="Deck"></div></div>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Banish</div><div id="theirBanishSlot" class="ga-zone" data-label="Banish"></div></div>
@@ -1014,6 +1015,7 @@
           <div class="ga-m-pass"><div id="myHealthSlot" class="ga-zone" data-label="Pass"></div></div>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Memory</div><div id="myMemorySlot" class="ga-zone" data-label="Memory"></div></div>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Material</div><div id="myMaterialSlot" class="ga-zone" data-label="Material"></div></div>
+          <details class="ga-m-pile"><summary>Song Deck</summary><div id="mySongSlot" class="ga-zone" data-label="Songs" style="max-width:280px; max-height:180px; overflow:auto;"></div></details>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Mastery</div><div id="myMasterySlot" class="ga-zone" data-label="Mastery"></div></div>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Deck</div><div id="myDeckSlot" class="ga-zone" data-label="Deck"></div></div>
           <div class="ga-m-pile"><div class="ga-m-pile-label">Banish</div><div id="myBanishSlot" class="ga-zone" data-label="Banish"></div></div>

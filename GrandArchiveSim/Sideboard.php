@@ -21,12 +21,14 @@ $deck = $__p['currentDeck'] ?? $__p['originalDeck'] ?? ['material' => [], 'mainD
 
 $matCounts  = array_count_values($deck['material']  ?? []);
 $mainCounts = array_count_values($deck['mainDeck']  ?? []);
+$songCounts = array_count_values($deck['song'] ?? []);
 $sideCounts = array_count_values($deck['sideboard'] ?? []);
 
 // Per-card metadata for every id in the pool: display name + whether it is a material-type card
 // (Champion/Regalia → lives in material, worth 3 sideboard points).
-$names = []; $isMat = [];
-foreach (array_keys($matCounts + $mainCounts + $sideCounts) as $id) {
+$names = []; $isMat = []; $isSong = [];
+foreach (array_keys($matCounts + $mainCounts + $sideCounts + $songCounts) as $id) {
+    $isSong[$id] = GAIsSongCard($id);
     $nm = CardName($id);
     $names[$id] = ($nm === '' || $nm === null) ? $id : $nm;
     $t = strtoupper(strval($typeData[$id] ?? ''));
@@ -74,13 +76,14 @@ foreach (array_keys($matCounts + $mainCounts + $sideCounts) as $id) {
 </style></head>
 <body>
 <h2>Sideboard — game <?= count($m['games']) + 1 ?> of best-of-<?= intval($m['bestOf']) ?></h2>
-<p class="hint">Click a <b>Main Deck</b> or <b>Material</b> card to move one copy to your Sideboard. Click a
-<b>Sideboard</b> card to send it back to its deck (Champions &amp; Regalia return to Material). Sideboard is
-capped at 15 cards and 15 points (Champion/Regalia = 3 pts each). Submit when ready — the next game starts
+<p class="hint">Click a <b>Main Deck</b> , <b>Song Deck</b>, or <b>Material</b> card to move one copy to your Sideboard. Click a
+<b>Sideboard</b> card to send it back to its deck (Champions &amp; Regalia return to Material; Songs return to Song Deck). Sideboard is
+capped at 15 cards and 15 points (Champion/Regalia/Song = 3 pts each). Submit when ready — the next game starts
 once both players are in.</p>
 
 <div class="section"><h3>Material <span class="ct" id="matCount"></span></h3><div class="grid" id="matGrid"></div></div>
 <div class="section"><h3>Main Deck <span class="ct" id="mainCount"></span></h3><div class="grid" id="mainGrid"></div></div>
+<div class="section"><h3>Song Deck <span class="ct" id="songCount"></span></h3><div class="grid" id="songGrid"></div></div>
 <div class="section"><h3>Sideboard <span class="ct" id="sideCount"></span></h3><div class="grid" id="sideGrid"></div></div>
 
 <div style="margin-top:6px;">
@@ -92,20 +95,21 @@ once both players are in.</p>
 <script>
 var matchId=<?= json_encode($matchId) ?>, seat=<?= json_encode($seat) ?>, authKey=<?= json_encode($authKey) ?>;
 var names=<?= json_encode($names, JSON_UNESCAPED_UNICODE) ?>;
+var isSong=<?= json_encode((object)$isSong, JSON_FORCE_OBJECT) ?>;
 var isMat=<?= json_encode((object)$isMat, JSON_FORCE_OBJECT) ?>;
 // Starting composition (mutable working copies + a pristine snapshot for Reset).
-var START={ mat:<?= json_encode((object)array_map('intval',$matCounts), JSON_FORCE_OBJECT) ?>,
+var START={ song:<?= json_encode((object)array_map('intval',$songCounts), JSON_FORCE_OBJECT) ?>, mat:<?= json_encode((object)array_map('intval',$matCounts), JSON_FORCE_OBJECT) ?>,
             main:<?= json_encode((object)array_map('intval',$mainCounts), JSON_FORCE_OBJECT) ?>,
             side:<?= json_encode((object)array_map('intval',$sideCounts), JSON_FORCE_OBJECT) ?> };
-var mat={}, main={}, side={};
+var mat={}, main={}, side={}, song={};
 function clone(o){ var r={}; for(var k in o) r[k]=o[k]; return r; }
-function resetDecks(){ mat=clone(START.mat); main=clone(START.main); side=clone(START.side); render(); }
+function resetDecks(){ song=clone(START.song); mat=clone(START.mat); main=clone(START.main); side=clone(START.side); render(); }
 // If this round already advanced (opponent submitted while we were away), jump into the spawned game.
 var advanced=<?= json_encode(($m['state'] ?? '') === 'in_progress' && !empty($m['games'])) ?>;
 var advancedGame=<?= json_encode(!empty($m['games']) ? strval($m['games'][count($m['games'])-1]['gameName']) : '') ?>;
 
 function total(m){ var n=0; for(var k in m) n+=m[k]; return n; }
-function sidePoints(){ var p=0; for(var k in side) p += side[k]*(isMat[k]?3:1); return p; }
+function sidePoints(){ var p=0; for(var k in side) p += side[k]*((isMat[k]||isSong[k])?3:1); return p; }
 function move(id, from, to){ if(!from[id]) return; from[id]--; if(from[id]<=0) delete from[id]; to[id]=(to[id]||0)+1; render(); }
 
 function renderGrid(el, map, onClick){
@@ -125,12 +129,14 @@ function setCount(el, txt, bad){ el.textContent=txt; el.className='ct'+(bad?' ba
 function render(){
   renderGrid(document.getElementById('matGrid'),  mat,  function(id){ move(id, mat,  side); });
   renderGrid(document.getElementById('mainGrid'), main, function(id){ move(id, main, side); });
-  renderGrid(document.getElementById('sideGrid'), side, function(id){ move(id, side, isMat[id]?mat:main); });
+  renderGrid(document.getElementById('songGrid'), song, function(id){ move(id, song, side); });
+  renderGrid(document.getElementById('sideGrid'), side, function(id){ move(id, side, isSong[id]?song:(isMat[id]?mat:main)); });
   var mt=total(mat), mn=total(main), sc=total(side), sp=sidePoints();
   setCount(document.getElementById('matCount'),  mt+' / 12', mt>12);
   setCount(document.getElementById('mainCount'), mn+' cards (min 60)', mn<60);
   setCount(document.getElementById('sideCount'), sc+' / 15 cards · '+sp+' / 15 pts', sc>15 || sp>15);
-  var legal = mt<=12 && mn>=60 && sc<=15 && sp<=15;
+  setCount(document.getElementById('songCount'), total(song)+' / 4', total(song)>4);
+  var legal = total(song)<=4 && mt<=12 && mn>=60 && sc<=15 && sp<=15;
   document.getElementById('submit').disabled = submitting || !legal;
 }
 
@@ -145,6 +151,7 @@ function go(next){
 function send(){
   var fd=new URLSearchParams();
   fd.set('matchId',matchId); fd.set('playerID',seat); fd.set('authKey',authKey);
+  fd.set('song', JSON.stringify(flat(song)));
   fd.set('material', JSON.stringify(flat(mat)));
   fd.set('mainDeck', JSON.stringify(flat(main)));
   fd.set('sideboard', JSON.stringify(flat(side)));

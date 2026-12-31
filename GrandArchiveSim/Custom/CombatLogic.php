@@ -526,7 +526,7 @@ function GetValidAttackTargets($attackerMZ) {
                 $validTargets[] = $mzID;
             }
         }
-        return $validTargets;
+        return GACBLAttackTargets($attacker, $validTargets);
     }
 
     $opponents = ZoneSearch("theirField", ["ALLY", "CHAMPION"]);
@@ -558,6 +558,7 @@ function GetValidAttackTargets($attackerMZ) {
         if(empty($opponents)) return $opponents;
     }
 
+    $opponents = GACBLAttackTargets($attacker, $opponents);
     $bypassIntercept = AttackBypassesInterceptAndTaunt($attackerMZ, $player);
 
     // Check for Taunt -- awake units with Taunt must be targeted before other units.
@@ -1234,6 +1235,7 @@ function GetAttackMultistrike($attackerMZ, $player) {
             if(preg_match('/^MULTISTRIKE_(\d+)$/', $effect, $m)) $best = max($best, intval($m[1]));
         }
     }
+    if($attacker !== null && !HasNoAbilities($attacker)) $best=max($best,GAStaticProperty($player,'multistrike',$attacker));
     return $best;
 }
 
@@ -1904,6 +1906,7 @@ function OnAttackTrigger($player, $mzID) {
             QueueAttackTriggeredAbility($player, $obj->CardID, $mzID, $mzID);
         }
     }
+    GAProgramAttackEvents($obj);
     // Also dispatch OnAttack for any attack cards currently in the player's intent zone
     $intentCards = GetIntentCards($player);
     foreach($intentCards as $iMZ) {
@@ -4169,7 +4172,19 @@ function OnDealDamage($player, $source, $target, $amount, $skipAssassinsMantlePr
     $targetObj = &GetZoneObject($target);
     if($targetObj === null) return; // Target no longer on the field (e.g. stale mzID after redirect)
 
+    if(GACBLMusicUnpreventable($player,$source)) {
+        DealUnpreventableDamage($player,$source,$target,$amount);
+        return;
+    }
+    $programSource = GetZoneObject($source);
+    if($programSource !== null && IsCombatDamageFrom($source)
+        && GAStaticProperty($programSource->Controller,'unpreventableCombat',$programSource)>0) {
+        DealUnpreventableDamage($player,$source,$target,$amount);
+        return;
+    }
+
     $amount += GADTRMarkedDamageBonus($targetObj, $amount);
+    $amount = GACBLFrostbiteDamage($player, $source, $targetObj, $amount);
 
     // Bulwark counters prevent the next combat damage to that ally.
     if($amount > 0 && $targetObj !== null && PropertyContains(EffectiveCardType($targetObj), "ALLY")
@@ -4567,6 +4582,11 @@ function OnDealDamage($player, $source, $target, $amount, $skipAssassinsMantlePr
         QueueOnDealDamagePreventionIfNeeded($player, $target, $originalAmount, $amount, $targetObj); return; // All damage prevented
     }
 
+    if($targetObj->CardID==='mo8Invdjpe' && !HasNoAbilities($targetObj) && GADTRObjectProperty($targetObj,'preventDamage')>0) {
+        $amount=max(0,$amount-1);
+        if($amount===0) { QueueOnDealDamagePreventionIfNeeded($player,$target,$originalAmount,$amount,$targetObj); return; }
+    }
+
     // Barrier Servant: prevent next damage if tagged with BARRIER_PREVENT_DAMAGE (one-time)
     if(in_array("BARRIER_PREVENT_DAMAGE", $targetObj->TurnEffects)) {
         $targetObj->TurnEffects = array_values(array_filter($targetObj->TurnEffects, fn($e) => $e !== "BARRIER_PREVENT_DAMAGE"));
@@ -4891,6 +4911,9 @@ function OnDealDamage($player, $source, $target, $amount, $skipAssassinsMantlePr
         }
         if($amount <= 0) { QueueOnDealDamagePreventionIfNeeded($player, $target, $originalAmount, $amount, $targetObj); return; }
     }
+
+    $amount = GACBLPreventDamage($player, $source, $targetObj, $amount);
+    if($amount <= 0) { QueueOnDealDamagePreventionIfNeeded($player, $target, $originalAmount, $amount, $targetObj); return; }
 
     // PREVENT_ALL_N: prevent up to N of any damage this turn (Guarded Dissipation)
     if($amount > 0) {
@@ -5478,6 +5501,8 @@ function OnDealDamage($player, $source, $target, $amount, $skipAssassinsMantlePr
     RecordTrackedCombatDamageAmount($source, $target, $amount);
     TrackMacroGameOpponentChampionDamage($source, $target, $amount, $player);
     $targetObj->Damage += $amount;
+    GACBLMarkedDamage($player, $source, $targetObj, $amount);
+    GACBLChampionDamage($targetObj, $amount);
     TrackPRDChampionDamage($player, $source, $targetObj, $amount, $isCombat);
     TriggerDanteHemomancerEmpoweredSpellDamage($player, $source, $amount);
     
@@ -5580,6 +5605,7 @@ function DealUnpreventableDamage($player, $source, $target, $amount) {
     $targetObj = &GetZoneObject($target);
     if($targetObj === null) return;
     $amount += GADTRMarkedDamageBonus($targetObj, $amount);
+    $amount = GACBLFrostbiteDamage($player, $source, $targetObj, $amount);
 
     // Siegeable domains: same handling as OnDealDamage (unpreventable doesn't change the mechanic)
     if(IsSiegeable($targetObj)) {
@@ -5723,6 +5749,8 @@ function DealUnpreventableDamage($player, $source, $target, $amount) {
     RecordTrackedCombatDamageAmount($source, $target, $amount);
     TrackMacroGameOpponentChampionDamage($source, $target, $amount, $player);
     $targetObj->Damage += $amount;
+    GACBLMarkedDamage($player, $source, $targetObj, $amount);
+    GACBLChampionDamage($targetObj, $amount);
     TrackPRDChampionDamage($player, $source, $targetObj, $amount, DecisionQueueController::GetVariable("CombatAttacker") !== null);
     TriggerDanteHemomancerEmpoweredSpellDamage($player, $source, $amount);
     

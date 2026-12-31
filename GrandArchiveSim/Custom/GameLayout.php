@@ -1612,6 +1612,8 @@ if (GrandArchiveSimIsMobileRequest()) { include __DIR__ . '/GameLayoutMobile.php
            data-label="Material"
            style="bottom:126px; left:30px;">
 </div>
+<details style="position:absolute; bottom:126px; left:130px; z-index:50; background:#171b22; padding:6px; border-radius:8px;"><summary>Song Deck</summary><div id="mySongSlot" class="ga-zone" data-label="Songs" style="max-width:300px; max-height:200px; overflow:auto;"></div></details>
+
 
 <!-- myHealthSlot: top-right of bottom half -->
 <div id="myHealthSlot" class="ga-zone ga-stat"
@@ -1673,6 +1675,8 @@ if (GrandArchiveSimIsMobileRequest()) { include __DIR__ . '/GameLayoutMobile.php
            data-label="Material"
            style="top:126px; left:30px;">
 </div>
+<details style="position:absolute; top:126px; left:130px; z-index:50; background:#171b22; padding:6px; border-radius:8px;"><summary>Song Deck</summary><div id="theirSongSlot" class="ga-zone" data-label="Songs" style="max-width:300px; max-height:200px; overflow:auto;"></div></details>
+
 
 <!-- theirHealthSlot: mirrors my health in the top half -->
 <div id="theirHealthSlot" class="ga-zone ga-stat"

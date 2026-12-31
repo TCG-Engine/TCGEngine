@@ -43,25 +43,27 @@ if (($m['state'] ?? '') !== 'sideboarding') {
 // The card-image editor posts three JSON arrays of card ids.
 $material  = json_decode($_POST['material']  ?? '[]', true);
 $mainDeck  = json_decode($_POST['mainDeck']  ?? '[]', true);
+$song = json_decode($_POST['song'] ?? '[]', true);
 $sideboard = json_decode($_POST['sideboard'] ?? '[]', true);
-if (!is_array($material) || !is_array($mainDeck) || !is_array($sideboard)) {
+if (!is_array($material) || !is_array($mainDeck) || !is_array($sideboard) || !is_array($song)) {
     echo json_encode(['success' => false, 'message' => 'Malformed deck submission.']); exit;
 }
 $material  = array_values(array_map('strval', $material));
 $mainDeck  = array_values(array_map('strval', $mainDeck));
+$song = array_values(array_map('strval', $song));
 $sideboard = array_values(array_map('strval', $sideboard));
 
 // Pool integrity: you may only REARRANGE your registered cards — the combined multiset must be unchanged.
 $orig = $m['players'][strval($seat)]['originalDeck'] ?? [];
-$origPool = array_merge($orig['material'] ?? [], $orig['mainDeck'] ?? [], $orig['sideboard'] ?? []);
-$subPool  = array_merge($material, $mainDeck, $sideboard);
+$origPool = array_merge($orig['material'] ?? [], $orig['mainDeck'] ?? [], $orig['sideboard'] ?? [], $orig['song'] ?? []);
+$subPool  = array_merge($material, $mainDeck, $sideboard, $song);
 sort($origPool); sort($subPool);
 if ($origPool !== $subPool) {
     echo json_encode(['success' => false, 'message' => 'Sideboarded deck must use exactly your registered cards.']); exit;
 }
 
 $resolved = ['success' => true, 'message' => '', 'material' => $material, 'mainDeck' => $mainDeck,
-             'sideboard' => $sideboard, 'unresolved' => []];
+             'sideboard' => $sideboard, 'song' => $song, 'unresolved' => []];
 $vr = GAValidateResolvedDeck($resolved, strval($m['format'] ?? 'standard'));
 if (empty($vr['success'])) { echo json_encode(['success' => false, 'message' => $vr['message'] ?? 'Illegal deck.']); exit; }
 

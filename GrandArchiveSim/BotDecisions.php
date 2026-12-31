@@ -924,9 +924,17 @@ function GABotChooseDecision(array $actions, array $legal) {
                 });
                 $actions[0]['cardID'] = implode('&', array_slice($candidates, 0, $min)) ?: '-';
             } elseif (str_starts_with($handler, 'PAYFLOATING|')) {
-                $candidates = array_values(array_filter($candidates, fn($mz) => strpos($mz, 'Graveyard-') !== false));
                 $max = min($max, max(0, intval(explode('|', $handler)[1])));
-                $actions[0]['cardID'] = implode('&', array_slice($candidates, 0, $max)) ?: '-';
+                $floating = array_values(array_filter($candidates, fn($mz) => strpos($mz, 'Graveyard-') !== false));
+                $chosen = array_slice($floating, 0, $max);
+                $memory = count(array_filter(GetMemory($player), fn($obj) => !$obj->removed));
+                // Preserve field objects when ordinary memory covers the balance,
+                // but do not decline payment after relying on them for affordability.
+                $needed = max(0, intval(explode('|', $handler)[1]) - count($chosen) - $memory);
+                $fieldPayments = array_values(array_filter($candidates, fn($mz) => str_starts_with($mz, 'myField-')));
+                usort($fieldPayments, fn($a, $b) => intval(!IsTokenObject(GetZoneObject($a))) <=> intval(!IsTokenObject(GetZoneObject($b))));
+                $chosen = array_merge($chosen, array_slice($fieldPayments, 0, min($needed, $max - count($chosen))));
+                $actions[0]['cardID'] = implode('&', $chosen) ?: '-';
             } elseif ($min === 0) {
                 GABotRecordUnsupportedDecision($legal);
             }

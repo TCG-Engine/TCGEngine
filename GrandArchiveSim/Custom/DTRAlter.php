@@ -52,6 +52,13 @@ function GADTRSuitedSiegeableTargets() {
     return FilterSpellshroudTargets(array_values(array_filter(array_merge(ZoneSearch('myField',cardSubtypes:['SUITED']),ZoneSearch('theirField',cardSubtypes:['SUITED'])),fn($ref)=>IsSiegeable(GetZoneObject($ref)))));
 }
 function GADTRQueueEvent($obj, $macro, $context = []) {
+    if($obj !== null && $obj->CardID==='eME9D7NQsv' && $macro==='BeginRecollection') {
+        if($obj->removed || HasNoAbilities($obj) || !IsDanteBonusActive($obj->Controller) || !empty($obj->Counters['cblVectorUsed']))return false;
+        $obj->Counters['cblVectorUsed']=1;
+    }
+    if($obj !== null && $obj->CardID==='rrodlchsYF' && $macro==='BeginEnd' && intval($obj->Owner)===intval($obj->Controller)) return false;
+    if($obj !== null && $obj->CardID==='DralH0fRQe' && $macro==='BeginEnd' && !empty($obj->Counters['cblIdyllUsed'])) return false;
+    if($obj !== null && $obj->CardID==='ZXhKVGYdJs' && $macro==='BeginRecollection') return GACBLQueueContrapasso($obj);
     $table = lcfirst($macro).'Abilities';
     if($obj === null || $obj->removed || HasNoAbilities($obj) || !isset($GLOBALS[$table][$obj->CardID.':0'])) return false;
     $context['dtrEventMacro']=$macro;
@@ -69,6 +76,7 @@ function GADTRFireEvent($player,$cardID) {
 }
 function GADTRPhaseEvents($player,$macro) {
     BeginTriggeredAbilityBatch();
+    if($macro==='BeginRecollection') GACBLTorchEvents($player);
     foreach(GetField($player) as $obj) GADTRQueueEvent($obj,$macro);
     EndTriggeredAbilityBatch();
 }
@@ -189,6 +197,11 @@ function GADTRTrefleCanPay($player) {
     return ($sums[10] ?? 0)>=2;
 }
 function GADTRCanPayAlternative($player,$obj) {
+    if($obj->CardID==='kjwP9zezbf') {
+        $exclude=($obj->Location ?? '')==='Hand' ? $obj->GetMzID() : null;
+        return GACBLCanRestForEvacuation($player) && CountAvailableReservePayments($player,$exclude)+2>=PreviewActivateReserveCost($player,$obj);
+    }
+    if($obj->CardID==='yj9Aynrrzm') return IsBeatriceBonusActive($player) && !empty(GAProgramEssences($player));
     if($obj->CardID==='OKkRsNIzM8') return GADTRTrefleCanPay($player);
     if($obj->CardID==='3gNdl3BERA') {
         $exclude=($obj->Location ?? '')==='Hand' ? $obj->GetMzID() : null;

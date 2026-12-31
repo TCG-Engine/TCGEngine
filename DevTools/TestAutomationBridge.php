@@ -2522,6 +2522,7 @@ function BridgeLoadDeckForPlayer($root, $playerID, $deckText, &$summary) {
 
   $gameDeck = &GetDeck($playerID);
   $material = &GetMaterial($playerID);
+  if (function_exists('LoadAdditionalDeckZones')) LoadAdditionalDeckZones($playerID, $resolved);
   $mainCards = is_array($resolved['mainDeck'] ?? null) ? $resolved['mainDeck'] : [];
   $materialCards = is_array($resolved['material'] ?? null) ? $resolved['material'] : [];
 

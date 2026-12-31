@@ -1,0 +1,1599 @@
+{
+  "root": "GrandArchiveSim",
+  "cards": {
+    "Tp4tDzyTBk": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "MZAddZone($player, \"myField\", \"tCTH0Bpfr5\");"
+      }
+    ],
+    "mDamQGdCNR": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "MZAddZone($player, \"myField\", \"3DCP7WmBpx\");"
+      }
+    ],
+    "IYdwFlCzXU": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "MZAddZone($player, \"myField\", \"9WQZUGyMDr\");"
+      }
+    ],
+    "FvXjwolWjH": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "ScavengeForProperty($player, 8, \"subtypeAny\", \"AUTOMATON,ELYSIAN,PROGRAM\");"
+      }
+    ],
+    "Z4c8gfEFJV": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$programs = ZoneSearch(\"myField\", cardSubtypes: [\"PROGRAM\"]);\nRecoverChampion($player, 2 + count($programs));"
+      }
+    ],
+    "grm4QwPcu6": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$champMZ = FindChampionMZ($player);\nif($champMZ === null || $champMZ === \"\") return;\n$champion = GetZoneObject($champMZ);\n$amount = 2 + min(4, max(0, GetCounterCount($champion, \"aria\")));\nAddTurnEffect($champMZ, \"PREVENT_ALL_\" . $amount);"
+      }
+    ],
+    "aqFni5PBXJ": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$hand = ZoneSearch(\"myHand\");\nif(empty($hand)) return;\n$choices = implode(\"&\", $hand);\n$chosen = await $player.MZMayChoose($choices);\nif($chosen === \"-\" || $chosen === \"\" || $chosen === null) return;\n$moved = MZMove($player, $chosen, \"myDeck\");\nif($moved !== null) Draw($player, 1);"
+      }
+    ],
+    "dm110jCKnh": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$allies = ZoneSearch(\"myField\", [\"ALLY\"], cardSubtypes: [\"ELYSIAN\"]);\n$maximum = min(2, count($allies));\nif($maximum === 0) return;\n$amount = await $player.NumberChoose(0, $maximum, \"Choose_how_many_Elysian_allies_to_draw_for\");\nDrawIntoMemory($player, intval($amount));"
+      }
+    ],
+    "5PrFgfyg73": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "await Empower($player, 2, \"5PrFgfyg73\");"
+      }
+    ],
+    "jQio03WVO4": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "RecoverChampion($player, 2);"
+      }
+    ],
+    "Hy9TsA17y7": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsHarmonizeActive($player)) return;\nGlimpse($player, 3);\nQueuePendingAfterGlimpseDecision($player, \"RecoverAfterGlimpse|3\");"
+      }
+    ],
+    "uxCGSWtMfa": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"opponent\", ZoneSearch(\"theirField\", [\"CHAMPION\"]), 1, 1, \"player\")];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$opponent = GAReadDeclaredPlayer(\"opponent\");\nif($opponent !== 3 - $player) return;\nAddGlobalEffects($opponent, \"CANT_RECOVER\");\nif(IsClassBonusActive($player, CardClasses(\"uxCGSWtMfa\"))) {\n    await Empower($player, 2, \"uxCGSWtMfa\");\n}"
+      }
+    ],
+    "bbUAk25wyh": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "$specs = [GAModeSpec(\"mode\", \"Suppress_target_ally&Empower_3\")];\nif(GAActivationMode($mzID) === \"0\") $specs[] = GATargetSpec(\"primary\", GAAllFieldTargets([\"ALLY\"]));\nreturn $specs;"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$mode = GAReadDeclaredMode();\nif($mode === \"0\") {\n    $target = GAReadDeclaredTarget(\"primary\", GAAllFieldTargets([\"ALLY\"]));\n    if($target !== \"-\") SuppressAlly($player, $target);\n} else if($mode === \"1\") {\n    await Empower($player, 3, \"bbUAk25wyh\");\n}"
+      }
+    ],
+    "xWVqUTczMK": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "$targets = GAAllFieldTargets([\"CHAMPION\"]);\n$choices = implode(\"&\", $targets);\nif($choices === \"\") return;\n$target = await $player.MZChoose($choices, \"Deal_2_damage_to_target_champion\");\n$targets = GAAllFieldTargets([\"CHAMPION\"]);\nif(in_array($target, $targets, true)) DealDamage($player, \"xWVqUTczMK\", $target, 2);"
+      },
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "await Empower($player, 2, \"xWVqUTczMK\");\nDrawIntoMemory($player, 1);",
+        "prereqCode": "$source = GetZoneObject($mzID);\nreturn $source !== null && !$source->removed && !HasNoAbilities($source);"
+      }
+    ],
+    "8NlodaRGjB": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsCasellaBonusActive($player)) return;\n$choices = GASingSongChoices($player);\nif($choices === \"\") return;\n$chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\nGASingSong($player, $chosen);"
+      },
+      {
+        "macroName": "CardActivationDeclared",
+        "abilityType": "listener",
+        "listenerZones": "Field",
+        "abilityCode": "if(intval($eventPlayer) !== intval($player)) return;\nif(!PropertyContains($event_type, \"UNLOCKABLE\") || !GAIsSongCard($event_cardID)) return;\n$source = GetZoneObject($listenerMZ);\n$aria = intval(CardCost_aria($event_cardID));\nif($source === null || $source->removed || $aria <= GetCounterCount($source, \"buff\")) return;\nGADTRQueueEvent($source, \"GrantedAbility\", [\"kizunaAriaCost\" => strval($aria)]);"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$source = $mzID === \"\" ? null : GetZoneObject($mzID);\n$aria = intval(DecisionQueueController::GetVariable(\"kizunaAriaCost\"));\nif($source !== null && !$source->removed && $aria > GetCounterCount($source, \"buff\")) AddCounters($player, $mzID, \"buff\", 1);"
+      }
+    ],
+    "1mqYgiSXvU": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "AddGlobalEffects($player, \"1mqYgiSXvU\");\nif(!IsCasellaBonusActive($player)) return;\n$choices = GASingSongChoices($player);\nif($choices === \"\") return;\n$chosen = await $player.MZMayChoose($choices, \"You_may_sing_a_Song\");\nGASingSong($player, $chosen);"
+      },
+      {
+        "macroName": "MemoryCostModifier",
+        "abilityCode": "if($sourceObj === null || ($sourceObj->Location ?? \"\") !== \"GlobalEffects\") return 0;\nreturn PropertyContains(EffectiveCardType($subjectObj), \"CHAMPION\") ? 1 : 0;"
+      }
+    ],
+    "tDyrK0RjKr": [
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"tDyrK0RjKr\") return 0;\nreturn IsClassBonusActive($player, CardClasses(\"tDyrK0RjKr\")) ? -2 : 0;"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "$history = json_decode(GetMacroTurnIndex(), true) ?: [];\n$count = !empty($history[\"ArcaneEnteredBanish\"][$player]) ? 2 : 1;\n$specs = [];\nfor($i = 0; $i < $count; ++$i) {\n    $key = \"mode\" . $i;\n    $specs[] = GAModeSpec($key, \"Deal_6_damage_to_up_to_one_ally&Empower_4&Draw_into_memory\");\n}\nfor($i = 0; $i < $count; ++$i) {\n    if(GAActivationMode($mzID, \"mode\" . $i) === \"0\") $specs[] = GATargetSpec(\"damage\" . $i, GAAllFieldTargets([\"ALLY\"]), 0, 1);\n}\nreturn $specs;"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$modes = [GAReadDeclaredMode(\"mode0\"), GAReadDeclaredMode(\"mode1\")];\n// Resolve selected effects in printed order, including repeated modes.\nfor($i = 0; $i < 2; ++$i) {\n    if($modes[$i] === \"0\") {\n        $target = GAReadDeclaredTarget(\"damage\" . $i, GAAllFieldTargets([\"ALLY\"]));\n        if($target !== \"-\") DealDamage($player, \"tDyrK0RjKr\", $target, 6);\n    }\n}\nfor($i = 0; $i < 2; ++$i) {\n    if($modes[$i] === \"1\") {\n        await Empower($player, 4, \"tDyrK0RjKr\");\n    }\n}\nfor($i = 0; $i < 2; ++$i) {\n    if($modes[$i] === \"2\") DrawIntoMemory($player, 1);\n}"
+      }
+    ],
+    "pjCEZzADvx": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$mode = await $player.Modal(1, 1, \"Summon_a_rested_Powercell&Compile_a_Program\", \"Choose_one\");\nif($mode === \"0\") {\n    $token = MZAddZone($player, \"myField\", \"qzzadf9q1v\");\n    if($token !== null) $token->Status = 1;\n} else if($mode === \"1\") {\n    $choices = GACompileChoices($player);\n    if(!empty($choices)) {\n        $choiceString = implode(\"&\", $choices);\n        $selected = await $player.MZChoose($choiceString, \"Banish_a_Program_compiled\");\n        if(GACompileProgram($player, $selected)) DrawIntoMemory($player, 1);\n    }\n}"
+      }
+    ],
+    "pLR4sC9lLq": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsBeatriceBonusActive($player)) return;\n$choices = GACompileChoices($player);\nif(!empty($choices)) {\n    $choiceString = implode(\"&\", $choices);\n    $maximum = min(2, count($choices));\n    $selected = await $player.MZMultiChoose($choiceString, 0, $maximum, \"Compile_up_to_two_Programs\");\n    $compiled = 0;\n    foreach(array_slice(array_unique(explode(\"&\", $selected)), 0, 2) as $ref) {\n        if(GACompileProgram($player, $ref)) ++$compiled;\n    }\n    if($compiled > 0) DrawIntoMemory($player, $compiled);\n}"
+      }
+    ],
+    "38oEAzdP20": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "$choices = GABeatriceSacrificeChoices($player);\nif(!empty($choices)) {\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZMayChoose($choiceString, \"Sacrifice_a_Powercell_or_Automaton\");\n    if(GABeatriceSacrifice($player, $selected)) Draw($player, 1);\n}"
+      }
+    ],
+    "sPBk7xPbXw": [
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "GABeatriceDirective($player);"
+      }
+    ],
+    "gn2jOyevRY": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsBeatriceBonusActive($player) || !empty(GACompiledChoices($player))) return;\n$choices = GACompileChoices($player);\nif(!empty($choices)) {\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZMayChoose($choiceString, \"You_may_compile_a_Program\");\n    if(GACompileProgram($player, $selected)) DrawIntoMemory($player, 1);\n}"
+      }
+    ],
+    "NAoHvCVul6": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "if(GetInfluence($player) <= 4) Draw($player, 2);"
+      }
+    ],
+    "dmODHttWk6": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if(!in_array($property, [\"power\", \"life\"], true) || $subjectObj !== $sourceObj || !IsBeatriceBonusActive($player)) return 0;\nif(!empty(GetLinkedCards($sourceObj))) return 1;\n$hostUID = intval($sourceObj->Counters['linkedHostUID'] ?? 0);\nreturn $hostUID > 0 && FindFieldMzByUniqueID($hostUID) !== \"\" ? 1 : 0;"
+      }
+    ],
+    "cwoVi9Ux6I": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if(!GAProgramLinkedTo($sourceObj, $subjectObj)) return 0;\nif($property === \"life\") return 4;\nif($property === \"cannotWake\") return 1;\nreturn 0;"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsBeatriceBonusActive($player)) return;\n$host = GAProgramLinkedAlly(GetZoneObject($mzID));\nif($host !== null) ExhaustCard($player, $host->GetMzID());"
+      }
+    ],
+    "Y0RA2t3NCh": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if(!GAProgramLinkedTo($sourceObj, $subjectObj)) return 0;\nif($property === \"life\") return 2;\nif($property === \"intercept\") return 1;\nif($property === \"spellshroud\") return 1;\nreturn 0;"
+      }
+    ],
+    "uYtifa65aO": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "$host = GAProgramLinkedAlly($sourceObj);\nif($property === \"activeMemory\" && $subjectObj === $sourceObj && $host !== null && PropertyContains(EffectiveCardSubtypes($host), \"AUTOMATON\")) return 1;\nif($property === \"life\" && $host !== null && $subjectObj === $host) return 1;\nreturn 0;"
+      }
+    ],
+    "97tIIqzblM": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if(!GAProgramLinkedTo($sourceObj, $subjectObj)) return 0;\nif($property === \"vigor\") return 1;\nreturn 0;"
+      }
+    ],
+    "L3BdN3gCiF": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "BeginRecollection",
+        "abilityCode": "$source = GetZoneObject($mzID);\nif($source === null || $source->removed || HasNoAbilities($source)) return;\n$host = GAProgramLinkedAlly($source);\nif($host !== null) AddCounters($player, $host->GetMzID(), \"buff\", 1);"
+      }
+    ],
+    "zoDaUUR3HC": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if(!GAProgramLinkedTo($sourceObj, $subjectObj)) return 0;\nif($property === \"power\") return 1;\nif($property === \"life\") return 0;\nreturn 0;"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$choices = GAProgramPowercells($player);\nif(!empty($choices)) {\n    $hostUID = intval(DecisionQueueController::GetVariable(\"programHostUID\"));\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZMayChoose($choiceString, \"Sacrifice_a_Powercell_to_wake_linked_ally\");\n    if(GAProgramSacrifice($player, $selected, GAProgramPowercells($player))) {\n        $hostRef = FindFieldMzByUniqueID($hostUID);\n        if($hostRef !== \"\") WakeupCard($player, $hostRef);\n    }\n}"
+      }
+    ],
+    "ZJAzPDXr3F": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "GAProgramBlitz($player, GetZoneObject($mzID));"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$hostRef = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"programHostUID\")));\n$host = $hostRef === \"\" ? null : GetZoneObject($hostRef);\nif($host !== null && intval($host->Controller) === intval($player)) DoSacrificeFighter($player, $hostRef);"
+      }
+    ],
+    "Z3ivKhePTu": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"unpreventableCombat\" && GAProgramLinkedTo($sourceObj, $subjectObj) ? 1 : 0;"
+      },
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"Z3ivKhePTu\") return 0;\nreturn IsClassBonusActive($player, CardClasses(\"Z3ivKhePTu\")) ? -1 : 0;"
+      }
+    ],
+    "2wvg8TAwkz": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if(!GAProgramLinkedTo($sourceObj, $subjectObj)) return 0;\nif($property === \"power\") return 3;\nif($property === \"life\") return 0;\nreturn 0;"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "GAProgramDamageUnits($player, 2);"
+      }
+    ],
+    "yj9Aynrrzm": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if(!GAProgramLinkedTo($sourceObj, $subjectObj)) return 0;\nif($property === \"power\") return 3;\nif($property === \"life\") return 3;\nreturn 0;"
+      },
+      {
+        "macroName": "AlternativeCost",
+        "abilityCode": "$reserve = intval(DecisionQueueController::GetVariable(\"reserveCost\"));\n$choices = GAProgramEssences($player);\nif(!empty($choices) && IsBeatriceBonusActive($player)) {\n    $modes = \"Sacrifice_Neos_Essence\";\n    if(CountAvailableReservePayments($player) >= $reserve) $modes .= \"&Pay_reserve\";\n    $mode = await $player.Modal(1, 1, $modes, \"Choose_activation_cost\");\n    if($mode === \"0\") {\n        $choiceString = implode(\"&\", GAProgramEssences($player));\n        $selected = await $player.MZChoose($choiceString, \"Sacrifice_Neos_Essence\");\n        if(GAProgramSacrifice($player, $selected, GAProgramEssences($player))) GADTRFinishReserveCost($player, 0);\n    } else {\n        GADTRFinishReserveCost($player, $reserve);\n    }\n} else {\n    GADTRFinishReserveCost($player, $reserve);\n}"
+      }
+    ],
+    "C6uWRWrnHL": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"C6uWRWrnHL\") return 0;\nreturn IsClassBonusActive($player, CardClasses(\"C6uWRWrnHL\")) ? -1 : 0;"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "GAProgramDamageUnits($player, 4, true);"
+      },
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "$host = GAProgramLinkedAlly(GetZoneObject($mzID));\nif($host !== null) DoAllyDestroyed($player, $host->GetMzID());",
+        "prereqCode": "return GAProgramLinkedAlly(GetZoneObject($mzID)) !== null;",
+        "abilityName": "Destroy_linked_ally"
+      }
+    ],
+    "ZXhKVGYdJs": [
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "GACBLContrapasso($player, intval(DecisionQueueController::GetVariable(\"programHostUID\")), intval(DecisionQueueController::GetVariable(\"cblCascadeStep\")));"
+      }
+    ],
+    "IuYNGBL2vQ": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if($property !== \"activeMemory\" || $subjectObj === null || intval($subjectObj->Controller) !== intval($player) || !IsClassBonusActive($player, CardClasses(\"IuYNGBL2vQ\"))) return 0;\nreturn PropertyContains(EffectiveCardSubtypes($subjectObj), \"POWERCELL\") ? 1 : 0;"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "AddTurnEffect($mzID, \"STEALTH_NEXT_TURN\");"
+      }
+    ],
+    "N06C45Dgbp": [
+      {
+        "macroName": "MemoryCostModifier",
+        "abilityCode": "if($sourceObj !== null) return 0;\nif($subjectObj->CardID !== \"N06C45Dgbp\") return 0;\nreturn IsBeatriceBonusActive($player) ? -1 : 0;"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "Draw($player, 2);\nfor($i = 0; $i < 2; ++$i) {\n    $choices = implode(\"&\", ZoneSearch(\"myHand\"));\n    if($choices !== \"\") {\n        $selected = await $player.MZChoose($choices, \"Discard_a_card\");\n        DiscardCard($player, $selected);\n    }\n}"
+      }
+    ],
+    "OOVu373gch": [
+      {
+        "macroName": "MemoryCostModifier",
+        "abilityCode": "if($sourceObj !== null) return 0;\nif($subjectObj->CardID !== \"OOVu373gch\") return 0;\nreturn IsBeatriceBonusActive($player) ? -1 : 0;"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "SummonRestedPowercell($player);"
+      }
+    ],
+    "on7hyo6K1I": [
+      {
+        "macroName": "MemoryCostModifier",
+        "abilityCode": "if($sourceObj !== null) return 0;\nif($subjectObj->CardID !== \"on7hyo6K1I\") return 0;\nreturn IsBeatriceBonusActive($player) ? -1 : 0;"
+      },
+      {
+        "macroName": "OnAttack",
+        "abilityCode": "RecoverChampion($player, 3);"
+      }
+    ],
+    "caLUApuvNt": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if($sourceObj !== $subjectObj || !in_array($property, [\"power\", \"life\"], true) || !IsClassBonusActive($player, CardClasses(\"caLUApuvNt\"))) return 0;\nreturn !empty(GetLinkedCards($sourceObj)) || GAProgramLinkedAlly($sourceObj) !== null ? 2 : 0;"
+      }
+    ],
+    "wt6V69naa0": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "if(!IsBeatriceBonusActive($player)) return;\n$choices = GACBLDeployChoices($player);\nif(!empty($choices)) {\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZMayChoose($choiceString, \"Put_an_Automaton_ally_onto_the_field_without_Enter_abilities\");\n    GACBLDeploy($player, $selected);\n}"
+      }
+    ],
+    "Q4qwgYZ4eg": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $sourceObj === $subjectObj && $property === \"multistrike\" && IsBeatriceBonusActive($player) ? GACBLLinkedPrograms($sourceObj) : 0;"
+      },
+      {
+        "macroName": "AllyDestroyed",
+        "abilityCode": "if(!IsBeatriceBonusActive($player)) return;\n$count = intval(DecisionQueueController::GetVariable(\"cblDeathLinks\"));\nGACBLSummonGroup($player, \"dmODHttWk6\", $count);"
+      }
+    ],
+    "dfC7hMaT9n": [
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$choices = ZoneSearch(\"myGraveyard\", floatingMemoryOnly:true);\nif(!empty($choices)) {\n    $uid = intval(DecisionQueueController::GetVariable(\"dtrEventUID\"));\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZMayChoose($choiceString, \"Banish_floating_memory_to_draw_and_buff\");\n    if(GACBLBanishChoices($player, $selected, ZoneSearch(\"myGraveyard\", floatingMemoryOnly:true), 1)) {\n        Draw($player, 1);\n        $ref = FindFieldMzByUniqueID($uid);\n        if($ref !== \"\") AddCounters($player, $ref, \"buff\", 1);\n    }\n}"
+      }
+    ],
+    "ECuPTFSS1X": [
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "GACBLScavengeFloating($player, 3);"
+      }
+    ],
+    "fiY2DzPLw6": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $sourceObj === $subjectObj && $property === \"activeMemory\" ? 1 : 0;"
+      }
+    ],
+    "FM1QqhQVFB": [
+      {
+        "macroName": "AllyDestroyed",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"FM1QqhQVFB\"))) return;\n$choices = GACBLFireGraveyard($player, $mzID);\nif(count($choices) >= 2) {\n    $excluded = $mzID;\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZMultiChoose($choiceString, 0, 2, \"Banish_two_other_fire_cards_to_draw_into_memory\");\n    if(GACBLBanishChoices($player, $selected, GACBLFireGraveyard($player, $excluded), 2)) DrawIntoMemory($player, 1);\n}"
+      }
+    ],
+    "yEJDXq2vY1": [
+      {
+        "macroName": "OnAttack",
+        "abilityCode": "if(!IsBeatriceBonusActive($player)) return;\n$count = GACBLLinkedPrograms(GetZoneObject($mzID));\nGACBLSummonGroup($player, \"dmODHttWk6\", $count, true);"
+      }
+    ],
+    "IjCUaDr9hF": [
+      {
+        "macroName": "AllyDestroyed",
+        "abilityCode": "DrawIntoMemory($player, 1);"
+      }
+    ],
+    "01YEKMfWSO": [
+      {
+        "macroName": "BeginRecollection",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"01YEKMfWSO\"))) return;\n$choices = GACBLFireGraveyard($player);\nif(!empty($choices)) {\n    $uid = intval(DecisionQueueController::GetVariable(\"dtrEventUID\"));\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZMayChoose($choiceString, \"Banish_a_fire_card_to_buff_Sting_Prowler\");\n    if(GACBLBanishChoices($player, $selected, GACBLFireGraveyard($player), 1)) {\n        $ref = FindFieldMzByUniqueID($uid);\n        if($ref !== \"\") AddCounters($player, $ref, \"buff\", 1);\n    }\n}"
+      }
+    ],
+    "k4jpIuEvRb": [
+      {
+        "macroName": "BeginEnd",
+        "abilityCode": "$choices = GAPowercellTargets();\nif(!empty($choices)) {\n    $uid = intval(DecisionQueueController::GetVariable(\"dtrEventUID\"));\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZMayChoose($choiceString, \"Sacrifice_a_Powercell_for_three_durability\");\n    if(GAProgramSacrifice($player, $selected, GAPowercellTargets())) {\n        $ref = FindFieldMzByUniqueID($uid);\n        if($ref !== \"\") AddCounters($player, $ref, \"durability\", 3);\n    }\n}"
+      },
+      {
+        "macroName": "BeginRecollection",
+        "abilityCode": "$source = GetZoneObject($mzID);\nif($source !== null && !$source->removed && GetCounterCount($source, \"durability\") >= 9) DrawIntoMemory($player, 1);"
+      }
+    ],
+    "mo8Invdjpe": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $sourceObj === $subjectObj && $property === \"preventDamage\" && IsClassBonusActive($player, CardClasses(\"mo8Invdjpe\")) && GACBLLinkedPrograms($sourceObj) > 0 ? 1 : 0;"
+      }
+    ],
+    "oTPhCI18OS": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref === \"-\") return;\n$count = 0;\nforeach(GetField($player) as $obj) if(!$obj->removed && PropertyContains(EffectiveCardSubtypes($obj), \"PROGRAM\")) ++$count;\nAddTurnEffect($ref, \"PREVENT_ALL_\" . (2 + $count));"
+      }
+    ],
+    "30bJo25MTk": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"link\", GAProgramLinkTargets(\"30bJo25MTk\"))];"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(IsBeatriceBonusActive($player)) Draw($player, 1);"
+      }
+    ],
+    "Iil0B90S7b": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"ally\", GAProgramLinkTargets())];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"ally\", GAProgramLinkTargets());\nif($ref !== \"-\") AddCounters($player, $ref, \"buff\", 2);"
+      }
+    ],
+    "BWuKDfyzNH": [
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "AddGlobalEffects($player, \"CBL_CAPACITOR\");"
+      }
+    ],
+    "S1b09628tK": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"S1b09628tK\")) || empty(ZoneSearch(\"myMemory\"))) return;\n$source = GetZoneObject($mzID);\nif($source !== null) {\n    $uid = intval($source->UniqueID);\n    $answer = await $player.YesNo(\"Banish_random_memory_for_ElecTech_Slime?\");\n    if($answer === \"YES\") GACBLElecTech($player, $uid);\n}"
+      }
+    ],
+    "pvWCL7XNkN": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "$source = GetZoneObject($mzID);\nif(CanPlayerUseCardElement($player, \"pvWCL7XNkN\", false, false) && !empty(GACBLCultivationFuel($player, $mzID))) return [GAModeSpec(\"cultivation\", \"Pay_normal_cost&Banish_Neos_card_as_additional_cost\")];\nreturn [];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "GACBLSummonGroup($player, \"9WQZUGyMDr\", 2);"
+      }
+    ],
+    "Lvuf0KmHIW": [
+      {
+        "macroName": "HandActivatedAbility",
+        "abilityCode": "MZAddZone($player, \"myField\", \"9WQZUGyMDr\");",
+        "prereqCode": "return CountAvailableReservePayments($player, $mzID) >= 2;",
+        "abilityName": "Discard_to_summon_Neos_Essence"
+      }
+    ],
+    "7O1R8PHJfR": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsBeatriceBonusActive($player)) return;\n$source = GetZoneObject($mzID);\nif($source !== null) {\n    $uid = intval($source->UniqueID);\n    $mode = await $player.Modal(1, 1, \"Summon_Neos_Essence&Sacrifice_Neos_Essence\", \"Choose_one\");\n    if($mode === \"0\") {\n        MZAddZone($player, \"myField\", \"9WQZUGyMDr\");\n    } else {\n        $choices = GACBLNamedEssences($player);\n        if(!empty($choices)) {\n            $choiceString = implode(\"&\", $choices);\n            $selected = await $player.MZMayChoose($choiceString, \"Sacrifice_Neos_Essence\");\n            if(GAProgramSacrifice($player, $selected, GACBLNamedEssences($player))) {\n                $ref = FindFieldMzByUniqueID($uid);\n                GACBLQueueCalcabrina($player, $ref);\n            }\n        }\n    }\n}"
+      },
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [GATargetSpec(\"opponent\", [FindChampionMZ(3-$player)], 1, 1, \"player\")];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$opponent = GAReadDeclaredPlayer(\"opponent\");\nif($opponent > 0 && GetInfluence($opponent) >= 8) {\n    GACBLRandomMemory($opponent);\n    GACBLRandomMemory($opponent);\n}"
+      }
+    ],
+    "YA9dJPu2vn": [
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "GACBLActivate($player, $mzID);",
+        "prereqCode": "return GACBLCanActivate($player, $mzID);",
+        "abilityName": "REST_Cascade"
+      },
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "$event = GetZoneObject($mzID);\nreturn intval($event->Counters[\"cblStep\"] ?? 0) === 3 ? [GATargetSpec(\"essence\", GACBLNamedEssences())] : [];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$step = intval(DecisionQueueController::GetVariable(\"cblStep\"));\nif($step === 1) {\n    GACBLSummonGroup($player, \"9WQZUGyMDr\", 2);\n} else if($step === 2) {\n    $choices = GACBLNamedEssences($player);\n    if(!empty($choices)) {\n        $choiceString = implode(\"&\", $choices);\n        $selected = await $player.MZMayChoose($choiceString, \"Sacrifice_Neos_Essence_to_draw_two\");\n        if(GAProgramSacrifice($player, $selected, GACBLNamedEssences($player))) Draw($player, 2);\n    }\n} else if($step === 3) {\n    $ref = GAReadDeclaredTarget(\"essence\", GACBLNamedEssences());\n    if($ref !== \"-\") GACBLAnimateEssence($ref);\n}"
+      }
+    ],
+    "Jwhmu7EKcD": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"Jwhmu7EKcD\")) || intval(GetTurnPlayer()) === intval($player)) return;\n$source = GetZoneObject($mzID);\nif($source !== null && $source->Status === 2) {\n    $uid = intval($source->UniqueID);\n    $answer = await $player.YesNo(\"Rest_Gustfront_Birdroid_to_deal_two_damage?\");\n    if($answer === \"YES\") {\n        $ref = FindFieldMzByUniqueID($uid);\n        $source = $ref === \"\" ? null : GetZoneObject($ref);\n        if($source !== null && $source->Status === 2) {\n            ExhaustCard($player, $ref);\n            GACBLQueueEvent($source);\n        }\n    }\n}"
+      },
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref !== \"-\") DealDamage($player, \"Jwhmu7EKcD\", $ref, 2);"
+      }
+    ],
+    "WRgClnHgQK": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "$controller = $player;\nfor($i=0; $i<2; ++$i) {\n    $seat = $i === 0 ? $controller : 3-$controller;\n    $choices = GACBLPowercells($seat);\n    if(!empty($choices)) {\n        $choiceString = implode(\"&\", $choices);\n        $selected = await $seat.MZChoose($choiceString, \"Sacrifice_a_Powercell_item\");\n        GAProgramSacrifice($seat, $selected, GACBLPowercells($seat));\n    }\n}"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"power\" && $subjectObj !== null && PropertyContains(EffectiveCardType($subjectObj), \"ALLY\") && PropertyContains(EffectiveCardSubtypes($subjectObj), \"AUTOMATON\") ? -1 : 0;"
+      }
+    ],
+    "kDq1FrhWy9": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"ally\", GAAllFieldTargets([\"ALLY\"]))];"
+      },
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if(($sourceObj !== null && ($sourceObj->Location ?? \"\") === \"Field\") || $subjectObj->CardID !== \"kDq1FrhWy9\" || !IsClassBonusActive($player, CardClasses(\"kDq1FrhWy9\"))) return 0;\n$data = GADeclarationData($subjectObj);\n$ref = GATargetReference($data[\"ally\"][0] ?? null);\nif($ref !== null && $ref !== \"\") return PropertyContains(EffectiveCardSubtypes(GetZoneObject($ref)), \"AUTOMATON\") ? -2 : 0;\nreturn empty($data) && !empty(GAProgramLinkTargets()) ? -2 : 0;"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"ally\", GAAllFieldTargets([\"ALLY\"]));\nif($ref !== \"-\") AddTurnEffect($ref, \"OMNISHROUD\");"
+      }
+    ],
+    "TMbevPuBXY": [
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref !== \"-\") DealDamage($player, \"TMbevPuBXY\", $ref, 2);"
+      }
+    ],
+    "SdmHej1Kah": [
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "GACBLActivate($player, $mzID);",
+        "prereqCode": "return GACBLCanActivate($player, $mzID);",
+        "abilityName": "Deal_one_damage"
+      },
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref !== \"-\") DealDamage($player, \"SdmHej1Kah\", $ref, 1);"
+      }
+    ],
+    "UeRlRqjjXB": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "GACBLSummonGroup($player, \"qzzadf9q1v\", 2);\nforeach(GetField($player) as $obj) {\n    if(!$obj->removed && PropertyContains(EffectiveCardType($obj), \"ALLY\") && CardName($obj->CardID) === \"Sordelle, Unmoored Exception\") {\n        DrawIntoMemory($player, 1);\n        break;\n    }\n}"
+      }
+    ],
+    "BweqnSqrVP": [
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$step = intval(DecisionQueueController::GetVariable(\"cblStep\"));\nif($step === 1 || $step === 2) {\n    $ref = GACBLBuffSource($player);\n    if($step === 1 && $ref !== \"\") AddTurnEffect($ref, \"STEALTH\");\n    if($step === 2) {\n        foreach([1, 2] as $seat) {\n            $champ = FindChampionMZ($seat);\n            if($champ !== null) DealDamage($player, \"BweqnSqrVP\", $champ, 2);\n        }\n    }\n}"
+      }
+    ],
+    "ojMv7Ge00r": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "$first = EngineRandomInt(1, 6);\n$second = EngineRandomInt(1, 6);\nSetFlashMessage(\"Unstable_Bot_D6=\" . $first . \"+\" . $second);\nGACBLUnstable($player, $mzID, $first + $second);"
+      }
+    ],
+    "361DSoqbyL": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if($property !== \"power\" || $subjectObj !== $sourceObj || !IsCasellaBonusActive($player)) return 0;\n$count = 0;\nforeach(GetSong($player) as $song) {\n    if(!$song->removed && intval($song->FaceUp) === 1) ++$count;\n}\nreturn $count;"
+      }
+    ],
+    "ds9br6ZmO2": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"ds9br6ZmO2\"))) return;\n$amount = EngineRandomInt(1, 6);\nSetFlashMessage(\"Transient_Surgeblade_D6=\" . $amount);\nAddCounters($player, $mzID, \"static\", $amount);"
+      }
+    ],
+    "Kd9AmInH9T": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$count = 0;\nforeach(GetSong($player) as $song) {\n    if(!$song->removed && intval($song->FaceUp) === 1) ++$count;\n}\nfor($i = 0; $i < $count; ++$i) {\n    $ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\n    if($ref === \"-\") break;\n    DealDamage($player, \"Kd9AmInH9T\", $ref, 3);\n}"
+      }
+    ],
+    "zEsd0APLjE": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"ally\", GAAllFieldTargets([\"ALLY\"], \"self\"), 0, 1)];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$ref = GAReadDeclaredTarget(\"ally\", GAAllFieldTargets([\"ALLY\"], \"self\"));\nif($ref !== \"-\") AddTurnEffect($ref, \"CBL_POWER_2\");\nif(IsClassBonusActive($player, CardClasses(\"zEsd0APLjE\")) && GACBLSpellLevel($player, \"zEsd0APLjE\") >= 3) {\n    foreach(ZoneSearch(\"myField\", [\"ALLY\"]) as $other) {\n        if($other !== $ref) AddTurnEffect($other, \"CBL_POWER_1\");\n    }\n}"
+      }
+    ],
+    "xrlWgZbwos": [
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"xrlWgZbwos\" || ($sourceObj !== null && ($sourceObj->Location ?? \"\") === \"Field\")) return 0;\nreturn IsClassBonusActive($player, CardClasses(\"xrlWgZbwos\")) && GACBLSpellLevel($player, \"xrlWgZbwos\", $subjectObj) >= 3 ? -2 : 0;"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"target\", GACBLSpellTargets(\"immolation\"))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"target\", GACBLSpellTargets(\"immolation\"));\nif($ref !== \"-\") DoAllyDestroyed($player, $ref);"
+      }
+    ],
+    "jXjPzZguTO": [
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"jXjPzZguTO\" || ($sourceObj !== null && ($sourceObj->Location ?? \"\") === \"Field\")) return 0;\nreturn IsClassBonusActive($player, CardClasses(\"jXjPzZguTO\")) && PlayerControlsElysianObject($player) ? -1 : 0;"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref !== \"-\") AddTurnEffect($ref, \"PREVENT_ALL_\" . (2 + GACBLSpellLevel($player, \"jXjPzZguTO\")));"
+      }
+    ],
+    "Xqvx0tPbKn": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref === \"-\") return;\nBecomeDistant($player, $ref);\n$obj = GetZoneObject($ref);\nif(IsClassBonusActive($player, CardClasses(\"Xqvx0tPbKn\")) && $obj !== null && !$obj->removed && PropertyContains(EffectiveCardType($obj), \"ALLY\") && GetCounterCount($obj, \"buff\") === 0) AddCounters($player, $ref, \"buff\", 1);"
+      }
+    ],
+    "HZTUxaRJJA": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "ScavengeForAeneanSpell($player, 8);"
+      }
+    ],
+    "PMJo2iOXhe": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref === \"-\") return;\n$amount = IsPlayerElementEnabled($player, \"FIRE\") && IsPlayerElementEnabled($player, \"WATER\") && IsPlayerElementEnabled($player, \"WIND\") ? 4 : 2;\nDealDamage($player, \"PMJo2iOXhe\", $ref, $amount);"
+      }
+    ],
+    "aLKqGP0Fjc": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"target\", GACBLSpellTargets(\"cremate\"))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"target\", GACBLSpellTargets(\"cremate\"));\nif($ref !== \"-\") DoAllyDestroyed($player, $ref);"
+      }
+    ],
+    "gkrWG9Rf9W": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "$specs = [GAModeSpec(\"mode\", \"Recover_6&Deal_6_damage\")];\nif(GAActivationMode($mzID) === \"1\") $specs[] = GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nreturn $specs;"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\nif(GAReadDeclaredMode() === \"0\") RecoverChampion($player, 6);\nif(GAReadDeclaredMode() === \"1\") {\n    $ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\n    if($ref !== \"-\") DealDamage($player, \"gkrWG9Rf9W\", $ref, 6);\n}"
+      }
+    ],
+    "ZLVMsocbUs": [
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"ZLVMsocbUs\" || ($sourceObj !== null && ($sourceObj->Location ?? \"\") === \"Field\")) return 0;\nreturn IsClassBonusActive($player, CardClasses(\"ZLVMsocbUs\")) ? -4 * (intval(GACBLSpellLevel($player, \"ZLVMsocbUs\", $subjectObj) >= 5) + intval(GACBLSpellLevel($player, \"ZLVMsocbUs\", $subjectObj) >= 9)) : 0;"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "$targets = GACBLSpellTargets(\"rime\");\nreturn [GATargetSpec(\"objects\", $targets, 0, count($targets))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$refs = GAReadDeclaredTarget(\"objects\", GACBLSpellTargets(\"rime\"));\nif($refs !== \"-\") {\n    $identities = [];\n    foreach(explode(\"&\", $refs) as $ref) $identities[] = GATargetIdentity($ref);\n    foreach($identities as $identity) {\n        $ref = GATargetReference($identity);\n        if($ref !== null && $ref !== \"\") DoAllyDestroyed($player, $ref);\n    }\n}\nforeach(ZoneSearch(\"theirField\") as $ref) RestCard($player, $ref);"
+      }
+    ],
+    "k7Lc23hZnf": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref === \"-\") return;\nRestCard($player, $ref);\nAddTurnEffect($ref, \"SKIP_WAKEUP\");\nif(IsClassBonusActive($player, CardClasses(\"k7Lc23hZnf\")) && GACBLSpellLevel($player, \"k7Lc23hZnf\") >= 3) AddTurnEffect($ref, \"CBL_FROSTBITE\");"
+      }
+    ],
+    "DGkkQA7v5G": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref === \"-\") return;\nAddTurnEffect($ref, \"CBL_DISTANT_PREVENT_4\");\nforeach(GetField(3-$player) as $unit) {\n    if(!$unit->removed && (PropertyContains(EffectiveCardType($unit), \"ALLY\") || PropertyContains(EffectiveCardType($unit), \"CHAMPION\")) && IsDistant($unit)) {\n        DrawIntoMemory($player, 1);\n        break;\n    }\n}"
+      }
+    ],
+    "4yPX2bVqKu": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = FindChampionMZ($player);\nif($ref === null || $ref === \"\") return;\nAddTurnEffect($ref, \"CBL_PREVENT_INSTANCE\");\nAddTurnEffect($ref, \"CBL_PREVENT_INSTANCE\");"
+      }
+    ],
+    "1cFzG361bX": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "AddGlobalEffects($player, \"1cFzG361bX\");\nGACBLBanishResolvingSpell($player, \"1cFzG361bX\");"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"spellshroud\" && $sourceObj !== null && ($sourceObj->_sourceZone ?? \"\") === \"GlobalEffects\" && $subjectObj !== null && intval($subjectObj->Controller) === intval($player) && PropertyContains(EffectiveCardType($subjectObj), \"CHAMPION\") ? 1 : 0;"
+      }
+    ],
+    "oswByX767o": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"oswByX767o\") return 0;\nif($property !== \"ignoreElementRequirements\") return 0;\nreturn IsPlayerElementEnabled(3-$player, \"EXALTED\") ? 1 : 0;"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets([\"ALLY\", \"CHAMPION\"]));\nif($ref === \"-\") return;\nAddTurnEffect($ref, \"PREVENT_ALL_4\");\nDrawIntoMemory($player, 1);"
+      }
+    ],
+    "rIJHvSHIjN": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"rIJHvSHIjN\") return 0;\nif($property !== \"ignoreElementRequirements\") return 0;\nreturn IsPlayerElementEnabled(3-$player, \"EXALTED\") ? 1 : 0;"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "DrawIntoMemory($player, 1);\nAddGlobalEffects($player, \"rIJHvSHIjN\");"
+      },
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if(($subjectObj->Location ?? \"\") === \"Field\") return 0;\nif($sourceObj === null || ($sourceObj->_sourceZone ?? \"\") !== \"GlobalEffects\") return 0;\nreturn array_intersect(explode(\",\", EffectiveCardElement($subjectObj)), GetAdvancedElementNames()) ? 2 : 0;"
+      }
+    ],
+    "z0JjAXW206": [
+      {
+        "macroName": "CardActivationDeclared",
+        "abilityCode": "if(intval($eventPlayer) !== intval($player) || (!PropertyContains(CardSubtypes($event_cardID), \"HARMONY\") && !PropertyContains(CardSubtypes($event_cardID), \"MELODY\"))) return;\n$source = GetZoneObject($listenerMZ);\nif($source !== null && !$source->removed && !HasNoAbilities($source)) GADTRQueueEvent($source, \"GrantedAbility\");",
+        "abilityType": "listener",
+        "listenerZones": "Field"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$ref = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"dtrEventUID\")));\nif($ref !== null && $ref !== \"\") AddTurnEffect($ref, \"DTR_NEXT_ATTACK_POWER_1\");"
+      }
+    ],
+    "mgeEMYGbOW": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "AddGlobalEffects($player, \"mgeEMYGbOW\");"
+      },
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($sourceObj === null || ($sourceObj->_sourceZone ?? \"\") !== \"GlobalEffects\" || intval($sourceObj->Controller) !== intval($player)) return 0;\n$types = EffectiveCardSubtypes($subjectObj);\nreturn PropertyContains($types, \"HARMONY\") || PropertyContains($types, \"MELODY\") ? -2 : 0;"
+      },
+      {
+        "macroName": "CardActivationDeclared",
+        "abilityCode": "if(intval($eventPlayer) !== intval($player)) return;\n$types = CardSubtypes($event_cardID);\nif(!PropertyContains($types, \"HARMONY\") && !PropertyContains($types, \"MELODY\")) return;\n$effect = GetZoneObject($listenerMZ);\nif($effect !== null && !$effect->removed) $effect->Remove();",
+        "abilityType": "listener",
+        "listenerZones": "GlobalEffects"
+      }
+    ],
+    "6xrqJvMjHX": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "GACBLRecycleGraveyard($player);\nGACBLBanishResolvingSpell($player, \"6xrqJvMjHX\");"
+      }
+    ],
+    "MIcxwGaBte": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"object\", GACBLRefundTargets())];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"object\", GACBLRefundTargets());\nif($ref === \"-\") return;\n$obj = GetZoneObject($ref);\n$uid = intval($obj->UniqueID);\n$dest = intval($obj->Owner) === intval($player) ? \"myMemory\" : \"theirMemory\";\nMZMove($player, $ref, $dest);\nif(FindFieldMzByUniqueID($uid) === \"\") DrawIntoMemory($player, 1);"
+      }
+    ],
+    "kGaxiRLwUA": [
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"kGaxiRLwUA\" || ($sourceObj !== null && ($sourceObj->Location ?? \"\") === \"Field\")) return 0;\nreturn IsClassBonusActive($player, CardClasses(\"kGaxiRLwUA\")) ? -1 : 0;"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"ally\", GACBLNonHumanTargets())];"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"ally\", GACBLNonHumanTargets());\nif($ref === \"-\") return;\nAddCounters($player, $ref, \"buff\", 1);\n$uid = intval(GetZoneObject($ref)->UniqueID);\n$choices = ZoneSearch(\"myGraveyard\", floatingMemoryOnly:true);\nif(!empty($choices)) {\n$choiceString = implode(\"&\", $choices);\n$selected = await $player.MZMayChoose($choiceString, \"Banish_floating_memory_for_another_buff_and_draw\");\nif(GACBLBanishChoices($player, $selected, ZoneSearch(\"myGraveyard\", floatingMemoryOnly:true), 1)) {\n    $ref = FindFieldMzByUniqueID($uid);\n    if($ref !== \"\") AddCounters($player, $ref, \"buff\", 1);\n    DrawIntoMemory($player, 1);\n}\n}"
+      }
+    ],
+    "8ItoFYQW4T": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$controller = $player;\n$opponent = 3-$controller;\n$choices = GACBLSacrificableAllies($opponent);\n$sacrificed = false;\nif(!empty($choices)) {\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $opponent.MZChoose($choiceString, \"Sacrifice_an_ally\");\n    $sacrificed = GAProgramSacrifice($opponent, $selected, GACBLSacrificableAllies($opponent));\n}\nif(!$sacrificed) DrawIntoMemory($controller, 1);"
+      }
+    ],
+    "5780RvRwiz": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"5780RvRwiz\"))) return;\nforeach(GetChampionLineage($player) as $id) {\n    if(array_intersect(explode(\",\", CardElement($id)), GetBasicElementNames())) return;\n}\nAddCounters($player, $mzID, \"buff\", 1);"
+      }
+    ],
+    "D2Wl4SJnPZ": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if($property !== \"power\" || $subjectObj !== $sourceObj) return 0;\n$attacker = GetCombatAttackerMZ();\n$target = GetCombatTargetMZ();\nif($attacker === null || $attacker === \"\" || $target === null || $target === \"\") return 0;\n$attackerObj = GetZoneObject($attacker);\n$defender = GetZoneObject($target);\nreturn $attackerObj === $subjectObj && $defender !== null && !$defender->removed && HasStealth($defender) ? 1 : 0;"
+      }
+    ],
+    "cwpAUBSxIr": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "Draw($player, 2);"
+      }
+    ],
+    "hfIIFxwfct": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$count = 0;\nforeach(GetSong($player) as $song) {\n    if(!$song->removed && intval($song->FaceUp) === 1) ++$count;\n}\nDraw($player, $count);\n$choices = ZoneSearch(\"myHand\");\n$amount = min($count, count($choices));\nif($amount > 0) {\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZMultiChoose($choiceString, $amount, $amount, \"Discard_for_Vitrifying_Ballad\");\n    $refs = array_values(array_unique(explode(\"&\", $selected)));\n    rsort($refs, SORT_NATURAL);\n    foreach($refs as $ref) {\n        if(in_array($ref, ZoneSearch(\"myHand\"), true)) DoDiscardCard($player, $ref);\n    }\n}\nif(IsHarmonizeActive($player)) {\n    $amount = 2 + count(ZoneSearch(\"myGraveyard\", cardElements:[\"FIRE\"]));\n    $ref = FindChampionMZ(3-$player);\n    if($ref !== null && $ref !== \"\") DealDamage($player, \"hfIIFxwfct\", $ref, $amount);\n}"
+      }
+    ],
+    "ViDRrVWcVQ": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if($sourceObj !== $subjectObj || !in_array($property, [\"power\", \"vigor\"], true)) return 0;\n$count = 0;\nforeach(GetSong($player) as $song) {\n    if(!$song->removed && intval($song->FaceUp) === 1) ++$count;\n}\nreturn $count >= 4 ? ($property === \"power\" ? 3 : 1) : 0;"
+      },
+      {
+        "macroName": "AllyDestroyed",
+        "abilityCode": "if(!empty(ZoneSearch(\"myMemory\"))) {\n    $answer = await $player.YesNo(\"Banish_a_random_memory_card_to_draw\");\n    if($answer === \"YES\") {\n        $choices = ZoneSearch(\"myMemory\");\n        if(!empty($choices)) {\n            $ref = $choices[EngineRandomInt(0, count($choices)-1)];\n            if(MZMove($player, $ref, \"myBanish\") !== null) Draw($player, 1);\n        }\n    }\n}"
+      }
+    ],
+    "ZYkNhg6xoU": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsCasellaBonusActive($player)) return;\n$ref = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"enterSourceUniqueID\")));\n$source = $ref !== \"\" ? GetZoneObject($ref) : null;\n$isToken = $source !== null ? IsTokenObject($source) : intval(DecisionQueueController::GetVariable(\"enterWasToken\"));\nif($isToken) return;\n$entry = [\"cardID\"=>\"ZYkNhg6xoU\", \"type\"=>CardType(\"ZYkNhg6xoU\")];\nGASummonTokenCopyGroup($player, [$entry, $entry]);"
+      }
+    ],
+    "0ifIOJTTQE": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"ignoreElementRequirements\" && $subjectObj->CardID === \"0ifIOJTTQE\" ? 1 : 0;"
+      },
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "if(CanPlayerMeetCardElementRequirements($player, CardElement(\"0ifIOJTTQE\"))) return [GAModeSpec(\"element\", \"Use_enabled_element&Ignore_element_for_two_more\")];\nreturn [];"
+      },
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($subjectObj->CardID !== \"0ifIOJTTQE\" || ($sourceObj !== null && ($sourceObj->Location ?? \"\") === \"Field\")) return 0;\n$mode = GADeclarationData($subjectObj)[\"element\"][\"mode\"] ?? \"\";\nreturn !CanPlayerMeetCardElementRequirements($player, CardElement(\"0ifIOJTTQE\")) || $mode === \"1\" ? 2 : 0;"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "DrawIntoMemory($player, 1);\nGACBLBanishResolvingSpell($player, \"0ifIOJTTQE\");"
+      }
+    ],
+    "zFsRldAPsO": [
+      {
+        "macroName": "OnAttack",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"zFsRldAPsO\"))) return;\n$defenderController = intval(DecisionQueueController::GetVariable(\"attackDefenderController\"));\nif(!in_array($defenderController, [1, 2], true)) return;\n$before = count(array_filter(GetMemory($defenderController), fn($card)=>!$card->removed));\nDrawIntoMemory($defenderController, 1);\n$after = count(array_filter(GetMemory($defenderController), fn($card)=>!$card->removed));\nif($after > $before) {\n    $ref = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"selfUniqueID\")));\n    if($ref !== \"\") AddTurnEffect($ref, \"DTR_ATTACK_POWER_3\");\n}"
+      }
+    ],
+    "KFk5PMnRLT": [
+      {
+        "macroName": "EnterTargets",
+        "abilityCode": "return [GATargetSpec(\"champion\", GAAllFieldTargets([\"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"champion\", GAAllFieldTargets([\"CHAMPION\"]));\nif($ref !== \"-\") DealDamage($player, \"KFk5PMnRLT\", $ref, 1);"
+      }
+    ],
+    "cQZBgtxkmm": [
+      {
+        "macroName": "EnterTargets",
+        "abilityCode": "return [GATargetSpec(\"phantasia\", GACBLLiberoTargets($player), 0, 1)];"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"phantasia\", GACBLLiberoTargets($player));\nif($ref !== \"-\") DoAllyDestroyed($player, $ref);"
+      },
+      {
+        "macroName": "CardActivationDeclared",
+        "abilityCode": "if(intval($eventPlayer) !== intval($player) || (!PropertyContains(CardSubtypes($event_cardID), \"HARMONY\") && !PropertyContains(CardSubtypes($event_cardID), \"MELODY\"))) return;\nif(PlayerLevel($player) < 1) return;\n$source = GetZoneObject($listenerMZ);\nif($source !== null && !$source->removed && !HasNoAbilities($source)) GADTRQueueEvent($source, \"GrantedAbility\");",
+        "abilityType": "listener",
+        "listenerZones": "Field"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$uid = intval(DecisionQueueController::GetVariable(\"dtrEventUID\"));\n$ref = FindFieldMzByUniqueID($uid);\n$source = $ref === \"\" ? null : GetZoneObject($ref);\nif($source !== null && $source->Status === 2) {\n    $answer = await $player.YesNo(\"Rest_Libero_Shredder_to_trigger_on_enter?\");\n    $ref = FindFieldMzByUniqueID($uid);\n    $source = $ref === \"\" ? null : GetZoneObject($ref);\n    if($answer === \"YES\" && $source !== null && $source->Status === 2) {\n        ExhaustCard($player, $ref);\n        QueueEnterTriggeredAbility($player, $ref);\n    }\n}"
+      }
+    ],
+    "sCTRBfADXs": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "DrawIntoMemory($player, 1);"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"linkedRanged\" ? 1 : 0;"
+      }
+    ],
+    "4dxbX5o6Cq": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"entryStatic\" && $subjectObj === $sourceObj ? 2 : 0;"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(IsClassBonusActive($player, CardClasses(\"4dxbX5o6Cq\")) && GetInfluence($player) <= 6) Draw($player, 1);"
+      }
+    ],
+    "3xJ0Nfvr5s": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"elysianAura\" && $subjectObj === $sourceObj ? 1 : 0;"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"3xJ0Nfvr5s\"))) return;\n$damage = ChampionDamageCounters($player);\nif($damage <= 14) {\n    ScavengeForProperty($player, 7, \"aeneanSpell\", \"\");\n} else if($damage === 15) {\n    await Empower($player, 7, \"3xJ0Nfvr5s\");\n    AddGlobalEffects($player, \"3xJ0Nfvr5s\");\n} else {\n    RecoverChampion($player, 7);\n}"
+      },
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($sourceObj === null || ($sourceObj->_sourceZone ?? \"\") !== \"GlobalEffects\" || intval($sourceObj->Controller) !== intval($player)) return 0;\n$types = EffectiveCardSubtypes($subjectObj);\nreturn PropertyContains($types, \"AENEAN\") && PropertyContains($types, \"SPELL\") ? -2 : 0;"
+      },
+      {
+        "macroName": "CardActivationDeclared",
+        "abilityCode": "if(intval($eventPlayer) !== intval($player)) return;\n$types = CardSubtypes($event_cardID);\nif(!PropertyContains($types, \"AENEAN\") || !PropertyContains($types, \"SPELL\")) return;\n$effect = GetZoneObject($listenerMZ);\nif($effect !== null && !$effect->removed) $effect->Remove();",
+        "abilityType": "listener",
+        "listenerZones": "GlobalEffects"
+      }
+    ],
+    "xKLIYc08Ba": [
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "return -intdiv(ChampionDamageCounters($player), 4);"
+      },
+      {
+        "macroName": "EnterTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", FilterSpellshroudTargets(GAAllFieldTargets()))];"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", FilterSpellshroudTargets(GAAllFieldTargets()));\nif($ref === \"-\") return;\n$source = (object)[\"CardID\"=>\"xKLIYc08Ba\", \"Controller\"=>$player, \"UniqueID\"=>intval(DecisionQueueController::GetVariable(\"enterSourceUniqueID\"))];\nDealDamage($player, GAAsSpellSource($source), $ref, 4);"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$ref = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"dtrEventUID\")));\n$amount = intval(DecisionQueueController::GetVariable(\"cblChampionDamage\"));\nif($ref !== \"\" && $amount > 0) AddTurnEffect($ref, \"CBL_POWER_\".$amount);"
+      }
+    ],
+    "sggls5ETpl": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"halveOtherSpellDamage\" && $subjectObj === $sourceObj ? 1 : 0;"
+      }
+    ],
+    "0jgcHR7wFp": [
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "DrawIntoMemory($player, 1);",
+        "abilityName": "Banish_to_draw_into_memory"
+      }
+    ],
+    "CykXeNguVH": [
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "Draw($player, 1);\n$choices = ZoneSearch(\"myHand\");\nif(!empty($choices)) {\n    $choiceString = implode(\"&\", $choices);\n    $selected = await $player.MZChoose($choiceString, \"Discard_for_Pocket_Incinerator\");\n    if(in_array($selected, ZoneSearch(\"myHand\"), true)) DoDiscardCard($player, $selected);\n}",
+        "abilityName": "Banish_to_draw_then_discard"
+      }
+    ],
+    "Ttol9EPJyO": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"noRetaliation\" && $subjectObj === $sourceObj ? 1 : 0;"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "AddTurnEffect($mzID, \"CBL_POWER_2\");"
+      },
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "$source = GetZoneObject($mzID);\nif($source !== null && !$source->removed && $source->CardID === \"Ttol9EPJyO\") {\n    MZMove($player, $mzID, \"myHand\");\n}",
+        "abilityName": "Return_to_hand"
+      }
+    ],
+    "oDqijJDYt1": [
+      {
+        "macroName": "AllyDestroyed",
+        "abilityCode": "$choices = GACBLVelTechItems($player, [\"Hand\", \"Memory\"]);\n$revealed = 0;\nif(!empty($choices)) {\n    $choiceString = implode(\"&\", $choices);\n    $maximum = count($choices);\n    $selected = await $player.MZMultiChoose($choiceString, 0, $maximum, \"Reveal_VelTech_items\");\n    $legal = GACBLVelTechItems($player, [\"Hand\", \"Memory\"]);\n    foreach(array_unique(explode(\"&\", $selected)) as $ref) {\n        if(!in_array($ref, $legal, true)) continue;\n        Reveal($player, $ref);\n        ++$revealed;\n    }\n}\nScavengeForProperty($player, 2 + 2*$revealed, \"itemSubtype\", \"VELTECH\");"
+      }
+    ],
+    "cE6ObMA56D": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(CountAvailableReservePayments($player) >= 2) {\n    $answer = await $player.YesNo(\"Pay_two_for_VelTech_Technician?\");\n    if($answer === \"YES\") {\n        for($payment = 0; $payment < 2; ++$payment) {\n            await GACBLPayReserve($player);\n        }\n        $choices = GACBLVelTechItems($player, [\"Graveyard\"], 2);\n        if(!empty($choices)) {\n            $choiceString = implode(\"&\", $choices);\n            $selected = await $player.MZMayChoose($choiceString, \"Return_a_VelTech_item\");\n            if(in_array($selected, GACBLVelTechItems($player, [\"Graveyard\"], 2), true)) MZMove($player, $selected, \"myField\");\n        }\n    }\n}"
+      }
+    ],
+    "EBPHLwrK4c": [
+      {
+        "macroName": "BeginEnd",
+        "abilityCode": "$answer = await $player.YesNo(\"Mill_top_card_for_Vaporwave_Anointer?\");\nif($answer === \"YES\") MillCards($player, \"myDeck\", \"myGraveyard\", 1);"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$answer = await $player.YesNo(\"Mill_top_card_for_Vaporwave_Anointer?\");\nif($answer === \"YES\") MillCards($player, \"myDeck\", \"myGraveyard\", 1);"
+      },
+      {
+        "macroName": "CardActivationDeclared",
+        "abilityCode": "if(intval($eventPlayer) !== intval($player) || (!PropertyContains(CardSubtypes($event_cardID), \"HARMONY\") && !PropertyContains(CardSubtypes($event_cardID), \"MELODY\"))) return;\n$source = GetZoneObject($listenerMZ);\nif($source !== null && !$source->removed && !HasNoAbilities($source)) GADTRQueueEvent($source, \"GrantedAbility\");",
+        "abilityType": "listener",
+        "listenerZones": "Field"
+      }
+    ],
+    "DralH0fRQe": [
+      {
+        "macroName": "BeginEnd",
+        "abilityCode": "ScavengeForType($player, 3, \"DOMAIN\", \"GACBLIdyllScavenged\");"
+      }
+    ],
+    "oY7ovRTy3L": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"ally\", GACBLNonHumanTargets())];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"ally\", GACBLNonHumanTargets());\nif($ref !== \"-\") {\n    WakeupCard($player, $ref);\n    AddTurnEffect($ref, \"CBL_NO_CHAMPION_ATTACK\");\n}"
+      }
+    ],
+    "ZL2XMQDUER": [
+      {
+        "macroName": "OnAttack",
+        "abilityCode": "if(IsClassBonusActive($player, CardClasses(\"ZL2XMQDUER\")) && DecisionQueueController::GetVariable(\"attackSourceImbued\") === \"YES\") DrawIntoMemory($player, 1);"
+      }
+    ],
+    "atE924DCnV": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "$step = intval(DecisionQueueController::GetVariable(\"cblCascadeStep\"));\nif($step === 1 || $step === 3) Glimpse($player, 2);\nif($step === 2 || $step === 4) ScavengeForSubtype($player, 2, \"FRACTAL\");"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"fractalRetrigger\" ? 1 : 0;"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$ref = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"dtrEventUID\")));\nif($ref !== \"\") QueueEnterTriggeredAbility($player, $ref);"
+      }
+    ],
+    "eCDeb9da5k": [
+      {
+        "macroName": "CardActivationDeclared",
+        "abilityType": "listener",
+        "listenerZones": "Field",
+        "abilityCode": "if(intval($eventPlayer) !== intval($player) || !IsAeneanSpellCardID($event_cardID) || !PlayerControlsElysianObject($player)) return;\n$source = GetZoneObject($listenerMZ);\nif($source !== null && !$source->removed && !HasNoAbilities($source)) GADTRQueueEvent($source, \"GrantedAbility\");"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$ref = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"dtrEventUID\")));\nif($ref !== \"\") AddCounters($player, $ref, \"training\", 1);"
+      },
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "await Empower($player, 6, \"eCDeb9da5k\");\nRecoverChampion($player, 6);",
+        "prereqCode": "$source = GetZoneObject($mzID);\nreturn $source !== null && !$source->removed && !HasNoAbilities($source) && IsDanteBonusActive($player) && GetCounterCount($source, \"training\") >= 3;",
+        "abilityName": "Sacrifice_to_empower_and_recover"
+      }
+    ],
+    "NDdFzKqwsu": [
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "return IsClassBonusActive($player, CardClasses(\"NDdFzKqwsu\")) ? -1 : 0;"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "AddCounters($player, FindChampionMZ($player), \"preparation\", 3);\nGACBLScheduleEnd($player, \"NDdFzKqwsu\");"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "GACBLCindersEnd($player);"
+      }
+    ],
+    "FQmLqW4YpY": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$choices = GACBLFireDiscardChoices($player);\nif(!empty($choices)) {\n    $params = implode(\"&\", $choices);\n    $maximum = count($choices);\n    $selected = await $player.MZMultiChoose($params, 0, $maximum, \"Discard_fire_cards\");\n    GACBLStokeDiscard($player, $selected);\n}\nGACBLScheduleEnd($player, \"FQmLqW4YpY\", true);"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "GACBLStokeEnd($player);"
+      }
+    ],
+    "xk080tvmyU": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(IsClassBonusActive($player, CardClasses(\"xk080tvmyU\"))) {\n    $choices = GACBLDeadeyeChoices($player);\n    if(!empty($choices)) {\n        $params = implode(\"&\", $choices);\n        $selected = await $player.MZMayChoose($params);\n        if(in_array($selected, GACBLDeadeyeChoices($player), true)) {\n            $moved = MZMove($player, $selected, \"myField\");\n            if($moved !== null) {\n                GACBLScheduleEnd($player, \"xk080tvmyU\", true, intval($moved->UniqueID));\n            }\n        }\n    }\n}"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "GACBLReturnDelayedItem($player);"
+      }
+    ],
+    "OT7Dx6Kp4i": [
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "ScavengeForProperty($player, 8, \"subtypeAny\", \"HARMONY,MELODY\");"
+      }
+    ],
+    "hxC2vIcCKL": [
+      {
+        "macroName": "ActivateCard",
+        "abilityCode": "return;",
+        "prereqCode": "return !GACBLHasActivatedAction($player);"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "AddTurnEffect(FindChampionMZ($player), \"CBL_RISING_AMPLITUDE\");"
+      }
+    ],
+    "cIhIF2aalL": [
+      {
+        "macroName": "OnHit",
+        "abilityCode": "GACBLIgnitiveHit($player);"
+      }
+    ],
+    "2TtCtQcDKX": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if($property !== \"basePowerDelta\" || !IsClassBonusActive($player, CardClasses(\"2TtCtQcDKX\"))) return 0;\n$attacker = GetZoneObject(DecisionQueueController::GetVariable(\"CombatAttacker\"));\nreturn $attacker !== null && intval($attacker->Controller) === intval($player) && GetMultistrikeDefenderUIDs() === null ? 3 : 0;"
+      }
+    ],
+    "3DCP7WmBpx": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"elysianAura\" && $sourceObj === $subjectObj ? 1 : 0;"
+      }
+    ],
+    "aLsD1Newpr": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "Draw($player, 7);"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"spiritDissonance\" ? 1 : 0;"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "for($offset = 0; $offset < 2; ++$offset) {\n    $acting = $offset === 0 ? GetTurnPlayer() : 3 - GetTurnPlayer();\n    $choices = GACBLDissonanceChoices($acting);\n    if(!empty($choices)) {\n        $params = implode(\"&\", $choices);\n        $selected = await $acting.MZChoose($params, \"Put_a_card_on_the_bottom_of_your_deck\");\n        if(in_array($selected, GACBLDissonanceChoices($acting), true)) {\n            MZMove($acting, $selected, \"myDeck\");\n        }\n    }\n}"
+      }
+    ],
+    "dsQZwRFJpk": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "Draw($player, 7);"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"spiritDissonance\" ? 1 : 0;"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "for($offset = 0; $offset < 2; ++$offset) {\n    $acting = $offset === 0 ? GetTurnPlayer() : 3 - GetTurnPlayer();\n    $choices = GACBLDissonanceChoices($acting);\n    if(!empty($choices)) {\n        $params = implode(\"&\", $choices);\n        $selected = await $acting.MZChoose($params, \"Put_a_card_on_the_bottom_of_your_deck\");\n        if(in_array($selected, GACBLDissonanceChoices($acting), true)) {\n            MZMove($acting, $selected, \"myDeck\");\n        }\n    }\n}"
+      }
+    ],
+    "XN2CZkg8X9": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "Draw($player, 7);"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"spiritDissonance\" ? 1 : 0;"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "for($offset = 0; $offset < 2; ++$offset) {\n    $acting = $offset === 0 ? GetTurnPlayer() : 3 - GetTurnPlayer();\n    $choices = GACBLDissonanceChoices($acting);\n    if(!empty($choices)) {\n        $params = implode(\"&\", $choices);\n        $selected = await $acting.MZChoose($params, \"Put_a_card_on_the_bottom_of_your_deck\");\n        if(in_array($selected, GACBLDissonanceChoices($acting), true)) {\n            MZMove($acting, $selected, \"myDeck\");\n        }\n    }\n}"
+      }
+    ],
+    "mQXhzhZkz5": [
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$acting = intval(DecisionQueueController::GetVariable(\"cblEndPlayer\"));\n$owner = intval(DecisionQueueController::GetVariable(\"cblMireController\"));\nif(CountAvailableReservePayments($acting) >= 1) {\n    $answer = await $acting.YesNo(\"Pay_1_for_Avaritas_Mire?\");\n    if($answer === \"YES\" && CountAvailableReservePayments($acting) >= 1) {\n        await GACBLPayReserve($acting);\n        $total = EngineRandomInt(1, 6) + EngineRandomInt(1, 6);\n        GACBLMireRoll($acting, $owner, $total);\n    }\n}"
+      }
+    ],
+    "rrodlchsYF": [
+      {
+        "macroName": "BeginEnd",
+        "abilityCode": "$ref = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"dtrEventUID\")));\n$source = $ref === \"\" ? null : GetZoneObject($ref);\nif($source !== null && intval($source->Owner) !== intval($player)) {\n    $uid = intval($source->UniqueID);\n    DoSacrificeFighter($player, $ref);\n    if(FindFieldMzByUniqueID($uid) === \"\") {\n        $choices = ZoneSearch(\"myHand\");\n        $amount = min(3, count($choices));\n        if($amount > 0) {\n            $params = implode(\"&\", $choices);\n            $selected = await $player.MZMultiChoose($params, $amount, $amount, \"Put_cards_from_hand_into_memory\");\n            $cards = explode(\"&\", $selected);\n            for($i = 0; $i < count($cards); ++$i) {\n                if(in_array($cards[$i], ZoneSearch(\"myHand\"), true)) {\n                    MZMove($player, $cards[$i], \"myMemory\");\n                }\n            }\n        }\n    }\n}"
+      }
+    ],
+    "WRxi4EPXkd": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"trigger\", GACBLNonChampionEnterTargets())];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"trigger\", GACBLNonChampionEnterTargets());\nif($ref !== \"-\") GAQueueDeclaredNegation($player, $ref, 4);"
+      }
+    ],
+    "bF6ZlKj0Hn": [
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "GACBLActivate($player, $mzID);",
+        "prereqCode": "return GACBLCanActivate($player, $mzID);",
+        "abilityName": "Banish_to_prevent_damage"
+      },
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets())];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets());\nif($ref !== \"-\") AddTurnEffect($ref, \"CBL_STRATUS\");"
+      }
+    ],
+    "qCz3qp0VOw": [
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "GACBLActivate($player, $mzID);",
+        "prereqCode": "return GACBLCanActivate($player, $mzID);",
+        "abilityName": "Rest_to_remove_stealth"
+      },
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets())];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets());\nif($ref !== \"-\") AddTurnEffect($ref, \"CBL_NO_STEALTH\");"
+      },
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "DrawIntoMemory($player, 1);",
+        "abilityName": "Pay_3_and_sacrifice_to_draw_into_memory"
+      }
+    ],
+    "1IYQ1QA1yB": [
+      {
+        "macroName": "EnterTargets",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"1IYQ1QA1yB\"))) return [];\nreturn [GATargetSpec(\"unit\", FilterSpellshroudTargets(GAAllFieldTargets()))];"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!IsClassBonusActive($player, CardClasses(\"1IYQ1QA1yB\"))) return;\n$ref = GAReadDeclaredTarget(\"unit\", FilterSpellshroudTargets(GAAllFieldTargets()));\nif($ref !== \"-\") GADTRMark($ref);"
+      },
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"lapithMarkedGrant\" && IsClassBonusActive($player, CardClasses(\"1IYQ1QA1yB\")) && !empty($subjectObj->Counters[\"dtrMarked\"]) ? 1 : 0;"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "DrawIntoMemory(intval(DecisionQueueController::GetVariable(\"cblDeathTurnPlayer\")), 1);"
+      }
+    ],
+    "VYoRPY5LMm": [
+      {
+        "macroName": "EnterTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets())];"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets());\nif($ref !== \"-\") GACBLMoleMark($player, $ref);"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$beneficiary = intval(DecisionQueueController::GetVariable(\"cblDamageController\"));\nGlimpse($beneficiary, 2);\nQueuePendingAfterGlimpseDecision($beneficiary, \"RecoverAfterGlimpse|2\");"
+      }
+    ],
+    "sF079QJI40": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"champion\", GAAllFieldTargets([\"CHAMPION\"], \"opponent\"))];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"champion\", GAAllFieldTargets([\"CHAMPION\"], \"opponent\"));\nif($ref !== \"-\") {\n    $obj = GetZoneObject($ref);\n    $uid = intval($obj->UniqueID);\n    $types = GACBLRemovableCounters($obj);\n    if(!empty($types)) {\n        $modes = implode(\"&\", $types);\n        $choice = await $player.Modal(1, 1, $modes, \"Choose_a_counter_to_remove\");\n        $ref = FindFieldMzByUniqueID($uid);\n        if($ref !== \"\" && isset($types[intval($choice)])) {\n            $kind = $types[intval($choice)];\n            $amount = min(4, intdiv(GetCounterCount(GetZoneObject($ref), $kind) + 1, 2));\n            RemoveCounters($player, $ref, $kind, $amount);\n        }\n    }\n}"
+      }
+    ],
+    "h48CEGOqKY": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"opponent\", [FindChampionMZ(3-$player)], 1, 1, \"player\")];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "$opponent = GAReadDeclaredPlayer(\"opponent\");\nif($opponent > 0 && !GADeclaredTargetsFizzle()) {\n    $preview = GACBLBasicNamePreview();\n    $name = await $player.NameCard($preview, \"Choose_a_non_advanced_card_name\");\n    if(GACBLBasicNameValid($name)) {\n        $choices = GACBLRevealMemoryNames($player, $opponent, $name);\n        if(!empty($choices)) {\n            $params = implode(\"&\", $choices);\n            $selected = await $opponent.MZChoose($params, \"Discard_one_of_the_named_cards\");\n            if(in_array($selected, $choices, true)) {\n                DoDiscardCard($opponent, $selected);\n            }\n        }\n    }\n}"
+      }
+    ],
+    "18Xj52f2Ur": [
+      {
+        "macroName": "OnHit",
+        "abilityCode": "if(IsClassBonusActive($player, CardClasses(\"18Xj52f2Ur\"))) {\n    $choices = ZoneSearch(\"myGraveyard\", floatingMemoryOnly: true);\n    if(!empty($choices)) {\n        $uid = intval(DecisionQueueController::GetVariable(\"HitCombatAttackerUniqueID\"));\n        $params = implode(\"&\", $choices);\n        $maximum = min(3, count($choices));\n        $selected = await $player.MZMultiChoose($params, 0, $maximum, \"Banish_floating_memory_cards\");\n        GACBLLeviathan($player, $selected, $uid);\n    }\n}"
+      }
+    ],
+    "JHBnC6PVkC": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "if($property !== \"basePowerDelta\") return 0;\n$attacker = GetZoneObject(GetCombatAttackerMZ());\n$target = GetZoneObject(GetCombatTargetMZ());\nreturn $attacker === $sourceObj && $target !== null && PropertyContains(EffectiveCardType($target), \"ALLY\") ? 2 : 0;"
+      },
+      {
+        "macroName": "KillTargets",
+        "abilityCode": "return [GATargetSpec(\"champion\", GAAllFieldTargets([\"CHAMPION\"]))];"
+      },
+      {
+        "macroName": "OnKill",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"champion\", GAAllFieldTargets([\"CHAMPION\"]));\nif($ref !== \"-\") DealDamage($player, \"JHBnC6PVkC\", $ref, 2);"
+      }
+    ],
+    "eME9D7NQsv": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"elysianAura\" && $sourceObj === $subjectObj ? 1 : 0;"
+      },
+      {
+        "macroName": "BeginRecollection",
+        "abilityCode": "$choices = GACBLMaterialChoices($player, \"nonChampion\");\nif(!empty($choices)) {\n    $params = implode(\"&\", $choices);\n    $selected = await $player.MZChoose($params, \"Materialize_a_non_champion_card\");\n    GACBLMaterializeChosen($player, $selected, \"nonChampion\");\n}"
+      }
+    ],
+    "XMCDfsfiwJ": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(!GACBLHasMaterializedVelTech($player)) {\n    $uid = intval(DecisionQueueController::GetVariable(\"enterSourceUniqueID\"));\n    $ref = FindFieldMzByUniqueID($uid);\n    $source = $ref === \"\" ? null : GetZoneObject($ref);\n    if($source !== null && $source->Status === 2) {\n        $answer = await $player.YesNo(\"Rest_Maundy_to_materialize_a_VelTech_card?\");\n        $ref = FindFieldMzByUniqueID($uid);\n        $source = $ref === \"\" ? null : GetZoneObject($ref);\n        if($answer === \"YES\" && $source !== null && $source->Status === 2 && !GACBLHasMaterializedVelTech($player)) {\n            ExhaustCard($player, $ref);\n            $choices = GACBLMaterialChoices($player, \"veltech\");\n            if(!empty($choices)) {\n                $params = implode(\"&\", $choices);\n                $selected = await $player.MZChoose($params, \"Materialize_a_VelTech_card\");\n                GACBLMaterializeChosen($player, $selected, \"veltech\");\n            }\n        }\n    }\n}"
+      }
+    ],
+    "eUSeJkKtbc": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return IsClassBonusActive($player, CardClasses(\"eUSeJkKtbc\")) ? [GATargetSpec(\"opponent\", [FindChampionMZ(3-$player)], 1, 1, \"player\")] : [];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "if(GADeclaredTargetsFizzle()) return;\n$opponent = GAReadDeclaredPlayer(\"opponent\");\nif(IsClassBonusActive($player, CardClasses(\"eUSeJkKtbc\")) && $opponent > 0) GACBLMindfrost($opponent);\nDrawIntoMemory($player, 1);"
+      }
+    ],
+    "bYiOYA9lNN": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "$ref = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"enterSourceUniqueID\")));\n$source = $ref === \"\" ? null : GetZoneObject($ref);\nif($source !== null && !empty($source->Counters[\"cblStartingTrial\"])) {\n    unset($source->Counters[\"cblStartingTrial\"]);\n    $choices = GACBLStartingTrials($player);\n    if(!empty($choices)) {\n        $params = implode(\"&\", $choices);\n        $selected = await $player.MZMayChoose($params, \"Begin_with_a_norm_Trial_on_the_field\");\n        GACBLPlaceStartingTrial($player, $selected);\n    }\n}\nDraw($player, 6);"
+      }
+    ],
+    "psCHR2CZ82": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "RecoverChampion($player, 1);\n$choices = GACBLUnfetteredChoices($player);\nif(!empty($choices)) {\n    $params = implode(\"&\", $choices);\n    $selected = await $player.MZMayChoose($params, \"Activate_an_Elysian_ally_ignoring_element\");\n    GACBLUnfetteredActivate($player, $selected);\n}"
+      }
+    ],
+    "NU1GXWOCxI": [
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "return IsClassBonusActive($player, CardClasses(\"NU1GXWOCxI\")) && PlayerLevel($player) >= 5 ? -2 : 0;"
+      },
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "AddGlobalEffects($player, \"NU1GXWOCxI\");"
+      },
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets())];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets());\n$amount = intval(DecisionQueueController::GetVariable(\"cblRecoveryDamage\"));\nif($ref !== \"-\" && $amount > 0) DealDamage($player, \"NU1GXWOCxI\", $ref, $amount);"
+      }
+    ],
+    "uPXj1y5aas": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"cannotWake\" && $sourceObj === $subjectObj ? 1 : 0;"
+      },
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "DrawIntoMemory($player, 1);",
+        "prereqCode": "$obj = GetZoneObject($mzID);\nreturn $obj !== null && $obj->Status === 1 && !HasImmortality($obj);",
+        "abilityName": "Pay_4_and_sacrifice_to_draw_into_memory"
+      },
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "GACBLActivate($player, $mzID, 1);",
+        "prereqCode": "return GACBLCanActivate($player, $mzID, 1);",
+        "abilityName": "Rest_and_sacrifice_to_summon_token_copies"
+      },
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [GATargetSpec(\"opponent\", [FindChampionMZ(3-$player)], 1, 1, \"player\")];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$opponent = GAReadDeclaredPlayer(\"opponent\");\nif($opponent > 0) GACBLTwinCopies($player, $opponent);"
+      }
+    ],
+    "QVVDzh4NSO": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"elysianAura\" && $sourceObj === $subjectObj ? 1 : 0;"
+      },
+      {
+        "macroName": "EnterTargets",
+        "abilityCode": "return [GATargetSpec(\"players\", [FindChampionMZ($player), FindChampionMZ(3-$player)], 0, 2, \"player\")];"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "$controller = $player;\n$uid = intval(DecisionQueueController::GetVariable(\"enterSourceUniqueID\"));\n$players = GACBLDeclaredPlayers(\"players\");\nfor($i = 0; $i < count($players); ++$i) {\n    $acting = $players[$i];\n    $choices = GACBLFoodChoices($acting);\n    if(!empty($choices)) {\n        $params = implode(\"&\", $choices);\n        $selected = await $acting.MZChoose($params, \"Sacrifice_a_Food_item\");\n        if(GACBLSacrificeFood($acting, $selected)) {\n            $ref = FindFieldMzByUniqueID($uid);\n            if($ref !== \"\") {\n                AddCounters($controller, $ref, \"buff\", 2);\n            }\n        }\n    }\n}"
+      }
+    ],
+    "wnVuTDqLsO": [
+      {
+        "macroName": "Enter",
+        "abilityCode": "$uid = intval(DecisionQueueController::GetVariable(\"enterSourceUniqueID\"));\nMZAddZone($player, \"myField\", \"tCTH0Bpfr5\");\n$roll = EngineRandomInt(1, 6);\nSetFlashMessage(\"Klutzy_Waiter_D6=\".$roll);\nif($roll % 2 === 0) {\n    $ref = FindFieldMzByUniqueID($uid);\n    if($ref !== \"\") {\n        RestCard($player, $ref);\n    }\n    $choices = GACBLFoodChoices($player);\n    if(!empty($choices)) {\n        $params = implode(\"&\", $choices);\n        $selected = await $player.MZChoose($params, \"Sacrifice_a_Food_item\");\n        if(GACBLSacrificeFood($player, $selected)) {\n            QueueTriggeredAbility($player, \"wnVuTDqLsO\", \"AUTOMATON_EVENT\");\n        }\n    }\n}"
+      },
+      {
+        "macroName": "AutomatonTargets",
+        "abilityCode": "return [GATargetSpec(\"unit\", GAAllFieldTargets())];"
+      },
+      {
+        "macroName": "AutomatonResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"unit\", GAAllFieldTargets());\nif($ref !== \"-\") DealDamage($player, \"wnVuTDqLsO\", $ref, 4);"
+      }
+    ],
+    "NUd86JMfmx": [
+      {
+        "macroName": "EnterTargets",
+        "abilityCode": "return [GATargetSpec(\"opponent\", [FindChampionMZ(3-$player)], 1, 1, \"player\")];"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "$opponent = GAReadDeclaredPlayer(\"opponent\");\nif($opponent > 0) {\n    $uid = intval(DecisionQueueController::GetVariable(\"enterSourceUniqueID\"));\n    $refs = GACBLPurgingLook($player, $opponent);\n    if(!empty($refs)) {\n        $params = implode(\"&\", $refs);\n        $selected = await $player.MZChoose($params, \"Banish_one_of_the_looked_at_cards\");\n        GACBLPurgingFinish($player, $opponent, $uid, $selected, $refs);\n    }\n}"
+      },
+      {
+        "macroName": "ReserveCostModifier",
+        "abilityCode": "if($sourceObj === null || ($sourceObj->Location ?? \"\") !== \"Field\" || intval($sourceObj->Controller) === intval($player)) return 0;\nreturn in_array(CardName($subjectObj->CardID), $sourceObj->Counters[\"cblPurgedNames\"] ?? [], true) ? 6 : 0;"
+      }
+    ],
+    "kjwP9zezbf": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"ally\", GAAllFieldTargets([\"ALLY\"], \"self\"), 0, 1)];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "$ref = GAReadDeclaredTarget(\"ally\", GAAllFieldTargets([\"ALLY\"], \"self\"));\nif($ref !== \"-\") {\n    $obj = GetZoneObject($ref);\n    MZMove($player, $ref, intval($obj->Owner) === intval($player) ? \"myMemory\" : \"theirMemory\");\n}\n$champ = GetPlayerChampion($player);\nif($champ !== null && $champ->Status === 1) AddTurnEffect(FindChampionMZ($player), \"PREVENT_ALL_2\");"
+      },
+      {
+        "macroName": "AlternativeCost",
+        "abilityCode": "$cost = intval(DecisionQueueController::GetVariable(\"reserveCost\"));\n$modes = \"Rest_champion_to_pay_2\";\nif(CountAvailableReservePayments($player) >= $cost) {\n    $modes .= \"&Pay_reserve\";\n}\n$mode = await $player.Modal(1, 1, $modes, \"Choose_payment\");\n$cost = intval(DecisionQueueController::GetVariable(\"reserveCost\"));\nif($mode === \"0\" && GACBLCanRestForEvacuation($player)) {\n    RestCard($player, FindChampionMZ($player));\n    $cost = max(0, $cost - 2);\n}\nGADTRFinishReserveCost($player, $cost);"
+      }
+    ],
+    "Rmu53G8qja": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"salvationPrevention\" && $sourceObj !== $subjectObj ? 1 : 0;"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$amount = intval(DecisionQueueController::GetVariable(\"cblPrevented\"));\nawait Empower($player, $amount, \"Rmu53G8qja\");"
+      },
+      {
+        "macroName": "BeginRecollection",
+        "abilityCode": "$ref = FindFieldMzByUniqueID(intval(DecisionQueueController::GetVariable(\"dtrEventUID\")));\nif($ref !== \"\") DoSacrificeFighter($player, $ref);"
+      }
+    ],
+    "K0zdiIzQ4L": [
+      {
+        "macroName": "CardActivated",
+        "abilityCode": "$choices = GACBLCondenseChoices($player);\nif(!empty($choices)) {\n    $params = implode(\"&\", $choices);\n    $selected = await $player.MZChoose($params, \"Materialize_using_only_floating_memory\");\n    GACBLCondenseMaterialize($player, $selected);\n} else {\n    GACBLCondenseMaterialize($player, \"-\");\n}"
+      },
+      {
+        "macroName": "GrantedAbility",
+        "abilityCode": "$ref = FindChampionMZ($player);\nif($ref !== null) WakeupCard($player, $ref);"
+      }
+    ],
+    "LbJw8635LV": [
+      {
+        "macroName": "ActivationTargets",
+        "abilityCode": "return [GATargetSpec(\"sword\", GACBLClashSwords($player), 1, 1, \"cost\"), GATargetSpec(\"spell\", GACBLClashTargets($player))];"
+      },
+      {
+        "macroName": "DeclaredCardResolution",
+        "abilityCode": "$controller = $player;\n$ref = GAReadDeclaredTarget(\"spell\", GACBLClashTargets($player));\nif($ref !== \"-\") {\n    $identity = GATargetIdentity($ref);\n    $sword = GACBLDeclaredIdentity(\"sword\");\n    $uid = intval($sword[\"uid\"] ?? 0);\n    $acting = intval(GetZoneObject($ref)->Controller);\n    $paid = false;\n    if(CountAvailableReservePayments($acting) >= 3) {\n        $mode = await $acting.Modal(1, 1, \"Pay_3&Decline\", \"Pay_to_prevent_negation\");\n        if($mode === \"0\") {\n            $choices = GetReservePaymentChoiceSource($acting);\n            $selected = await $acting.MZMultiChoose($choices, 3, 3, \"Pay_3_reserve\");\n            $paid = ProcessReservePaymentSelections($acting, $selected, 3);\n        }\n    }\n    if(!$paid) {\n        GACBLClashNegate($controller, $identity, $uid);\n    }\n}"
+      }
+    ],
+    "gzJ0m8vc3v": [
+      {
+        "macroName": "ActivateAbility",
+        "abilityName": "Rest_and_discard_Trial_to_train",
+        "prereqCode": "$obj = GetZoneObject($mzID);\nreturn $obj !== null && $obj->Status === 2 && !empty(GACBLTrialCards($player));",
+        "abilityCode": "$choices = GACBLTrialCards($player);\nif(!empty($choices)) {\n    $params = implode(\"&\", $choices);\n    $selected = await $player.MZChoose($params, \"Discard_a_Trial_card\");\n    $name = GACBLTrialDiscard($player, $selected);\n    $matches = $name === \"\" ? [] : GACBLTrialPhantasias($player, $name);\n    if(!empty($matches)) {\n        $params = implode(\"&\", $matches);\n        $selected = await $player.MZChoose($params, \"Put_a_training_counter_on_a_matching_phantasia\");\n        if(in_array($selected, GACBLTrialPhantasias($player, $name), true)) {\n            AddCounters($player, $selected, \"training\", 1);\n            Draw($player, 1);\n        }\n    }\n}"
+      }
+    ],
+    "4uXTAYUlqI": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"activatedReserveTax\" && $sourceObj !== $subjectObj ? 3 : 0;"
+      },
+      {
+        "macroName": "ActivateAbility",
+        "abilityCode": "DoAllyDestroyed($player, $mzID);",
+        "prereqCode": "$obj = GetZoneObject($mzID);\nreturn $obj !== null && $obj->Status === 2;",
+        "abilityName": "Rest_to_destroy_Cocytean_Relic"
+      }
+    ],
+    "y1LIFjBPc3": [
+      {
+        "macroName": "StaticPropertyModifier",
+        "abilityCode": "return $property === \"lucanPayment\" && $sourceObj === $subjectObj ? 1 : 0;"
+      },
+      {
+        "macroName": "Enter",
+        "abilityCode": "if(IsClassBonusActive($player, CardClasses(\"y1LIFjBPc3\"))) {\n    $uid = intval(DecisionQueueController::GetVariable(\"enterSourceUniqueID\"));\n    foreach(GetField($player) as $obj) {\n        if(!$obj->removed && intval($obj->UniqueID) !== $uid && PropertyContains(EffectiveCardElement($obj), \"ARCANE\")) {\n            AddCounters($player, $obj->GetMzID(), \"static\", 1);\n        }\n    }\n}"
+      },
+      {
+        "macroName": "ReservePayment",
+        "abilityCode": "$modes = \"Remove_a_static_counter\";\nif(CountAvailableReservePayments($player) > GACBLLucanCount($player)) {\n    $modes .= \"&Reserve_a_card\";\n}\n$mode = await $player.Modal(1, 1, $modes, \"Choose_reserve_payment\");\nif($mode === \"0\") {\n    $params = implode(\"&\", GACBLLucanRefs($player));\n    $selected = await $player.MZChoose($params, \"Remove_one_static_counter\");\n    GACBLLucanPay($player, $selected);\n} else {\n    $params = GetReservePaymentChoiceSource($player);\n    $selected = await $player.MZChoose($params, \"Pay_one_reserve\");\n    ProcessReservePaymentChoice($player, $selected);\n}"
+      }
+    ]
+  }
+}

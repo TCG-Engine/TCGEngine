@@ -376,6 +376,10 @@ while(!feof($handler)) {
             case "Visibility":
               $zoneObj->Visibility = $propertyArr[1];
               break;
+            case "CardVisibility":
+              if ($propertyArr[1] !== "OwnerOrFaceUp") throw new RuntimeException("Unknown CardVisibility rule");
+              $zoneObj->CardVisibility = $propertyArr[1];
+              break;
             case "Mode":
               $thisPropArr = explode("(",$propertyArr[1]);
               $zoneObj->DisplayMode = $thisPropArr[0];
@@ -1799,6 +1803,16 @@ for($i=0; $i<count($zones); ++$i) {
   fwrite($handler, "    return \"" . $zone->DragMode . "\";\r\n");
   fwrite($handler, "  }\r\n");
 
+  // Public player zones can expose individual cards without exposing the whole zone.
+  if (($zone->CardVisibility ?? '') === 'OwnerOrFaceUp') {
+    if ($zone->Visibility !== 'Public' || $zone->DisplayMode !== 'All' || strtolower($zone->Scope ?? '') === 'global') {
+      throw new RuntimeException("OwnerOrFaceUp requires a public player zone with Mode=All");
+    }
+    fwrite($handler, "  function CardVisibleToViewer(int \$owner, array \$viewer): bool {\r\n");
+    fwrite($handler, "    return intval(\$this->FaceUp ?? 0) === 1 || (\$owner > 0 && empty(\$viewer['isSpectator']) && intval(\$viewer['viewerSeat'] ?? 0) === \$owner);\r\n");
+    fwrite($handler, "  }\r\n");
+  }
+
   fwrite($handler, "  static function GetMacros() {\r\n");
   fwrite($handler, "    return [");
   for($j=0; $j<count($zone->Macros); ++$j) {
@@ -2688,7 +2702,10 @@ function AddGetNextTurnForPlayer($player) {
           ? "    \$displayID = isset(\$obj->CardID) ? SWUDisplayCardID(\$obj->CardID) : \"-\";\r\n"
           : "    \$displayID = isset(\$obj->CardID) ? \$obj->CardID : \"-\";\r\n";
         }
-        if ($rootName === 'GrandArchiveSim' && $zone->Name === 'Banish') {
+        if (($zone->CardVisibility ?? '') === 'OwnerOrFaceUp') {
+          $getNextTurn .= "    if (!\$obj->CardVisibleToViewer(" . $player . ", \$viewerInfo)) echo(ClientRenderedCard('CardBack'));\r\n";
+          $getNextTurn .= "    else echo(ClientRenderedCard(\$displayID, cardJSON:json_encode(\$obj)));\r\n";
+        } else if ($rootName === 'GrandArchiveSim' && $zone->Name === 'Banish') {
           $getNextTurn .= "    if (!empty(\$obj->Counters['_sealFaceDown'])) echo(ClientRenderedCard('CardBack'));\r\n";
           $getNextTurn .= "    else echo(ClientRenderedCard(\$displayID, cardJSON:json_encode(\$obj)));\r\n";
         } else if ($rootName === 'FaBSim' && $zone->Name === 'Graveyard') {
@@ -2792,7 +2809,10 @@ function AddGetNextTurnForPlayer($player) {
           ? "    \$displayID = isset(\$obj->CardID) ? SWUDisplayCardID(\$obj->CardID) : \"-\";\r\n"
           : "    \$displayID = isset(\$obj->CardID) ? \$obj->CardID : \"-\";\r\n";
         }
-        if ($rootName === 'GrandArchiveSim' && $zone->Name === 'Banish') {
+        if (($zone->CardVisibility ?? '') === 'OwnerOrFaceUp') {
+          $getNextTurn .= "    if (!\$obj->CardVisibleToViewer(" . $player . ", \$viewerInfo)) echo(ClientRenderedCard('CardBack'));\r\n";
+          $getNextTurn .= "    else echo(ClientRenderedCard(\$displayID, cardJSON:json_encode(\$obj)));\r\n";
+        } else if ($rootName === 'GrandArchiveSim' && $zone->Name === 'Banish') {
           $getNextTurn .= "    if (!empty(\$obj->Counters['_sealFaceDown'])) echo(ClientRenderedCard('CardBack'));\r\n";
           $getNextTurn .= "    else echo(ClientRenderedCard(\$displayID, cardJSON:json_encode(\$obj)));\r\n";
         } else if ($rootName === 'FaBSim' && in_array($zone->Name, ['Equipment','Graveyard'], true)) {
@@ -4540,6 +4560,27 @@ function AwaitParseBlock($lines, &$idx) {
       continue;
     }
 
+    // A synchronous foreach may precede an await. Preserve the entire block;
+    // its closing brace belongs to the loop, not the enclosing await branch.
+    if (preg_match('/^\s*foreach\s*\(.*\)\s*\{\s*$/', $line)) {
+      $block = [];
+      $depth = 0;
+      do {
+        $part = $lines[$idx++];
+        $block[] = $part;
+        foreach (token_get_all("<?php " . $part) as $token) {
+          if ($token === '{') ++$depth;
+          if ($token === '}') --$depth;
+          if (is_array($token) && $token[0] === T_STRING && strtolower($token[1]) === 'await') {
+            throw new RuntimeException('Await inside foreach is unsupported; use a for loop.');
+          }
+        }
+      } while ($depth > 0 && $idx < count($lines));
+      if ($depth !== 0) throw new RuntimeException('Unclosed foreach in await code.');
+      $rawLines[] = implode("\n", $block);
+      continue;
+    }
+
     if (preg_match('/^\s*while\s*\((.*)\)\s*\{\s*$/', $line, $matches)) {
       AwaitFlushRawLines($nodes, $rawLines);
       $idx++;
@@ -4902,6 +4943,7 @@ function WriteMacroListenerCode($handler, $listenerAbilitiesByMacro, $macrosByNa
     foreach ($abilities as $ability) {
       $cardId = $ability['card_id'];
       $code = $ability['ability_code'];
+      if ($rootName === 'GrandArchiveSim') { require_once __DIR__ . '/GrandArchiveSim/Custom/CodeGeneration.php'; $code = GAPrepareEmpowerCode($code); }
       $prereqCode = $ability['prereq_code'] ?? '';
       $name = $ability['ability_name'] ?? $cardId;
       $listenerZones = ParseListenerZones($ability['listener_zones'] ?? '');
@@ -5236,7 +5278,7 @@ function GenerateMacroCode() {
         foreach ($abilities as $ability) {
           $cardId = $ability['card_id'];
           $code = $ability['ability_code'];
-          if ($rootName === 'GrandArchiveSim') { require_once __DIR__ . '/GrandArchiveSim/Custom/CodeGeneration.php'; $code = GAPrepareLegacyModalCode($code); }
+          if ($rootName === 'GrandArchiveSim') { require_once __DIR__ . '/GrandArchiveSim/Custom/CodeGeneration.php'; $code = GAPrepareEmpowerCode(GAPrepareLegacyModalCode($code)); }
           if ($rootName === 'GrandArchiveSim' && $macroName === 'Reveal') { require_once __DIR__ . '/GrandArchiveSim/Custom/CodeGeneration.php'; $code = GAPrepareRevealCode($code, $cardId); }
           if ($rootName === 'FaBSim') { require_once __DIR__ . '/FaBSim/Custom/CodeGeneration.php'; $code = FaBPrepareDamageCode(FaBPrepareHeroCreationCode($code,$cardId)); }
           $prereqCode = $ability['prereq_code'] ?? '';

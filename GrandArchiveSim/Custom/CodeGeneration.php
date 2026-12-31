@@ -24,3 +24,20 @@ function GAPrepareRevealCode($code, $cardID) {
     $code = preg_replace('/IsClassBonusActive\(\$player(?:,\s*\[[^\]]*\])?\)/', 'IsClassBonusActive($player, CardClasses(' . $identity . '))', $code);
     return $code;
 }
+
+// Empower used to be synchronous. Casella can replace it with a player choice;
+// preserve ordinary immediate resolution while suspending subsequent instructions
+// only when that replacement is available. This also covers pre-CBL hosted rows.
+function GAPrepareEmpowerCode($code) {
+    if (!preg_match('/\bEmpower\s*\(/', $code)) return $code;
+    $code = preg_replace('/;[ \t]*(Empower\s*\()/', ";\n$1", $code);
+    $code = preg_replace('/^([ \t]*)if\s*(\(.*\))[ \t]*(Empower\(.*;)[ \t]*$/m', "$1if$2 {\n$1$3\n$1}", $code);
+    return preg_replace_callback('/^([ \t]*)Empower\((.*)\);[ \t]*$/m', function($m) {
+        $args = ParseAwaitArgs($m[2]);
+        $player = trim($args[0]);
+        $call = 'Empower('.$m[2].');';
+        return $m[1].'if(GACanReplaceEmpower('.$player.")) {\n"
+            .$m[1].'    await '.$call."\n".$m[1]."} else {\n"
+            .$m[1].'    '.$call."\n".$m[1].'}';
+    }, $code);
+}

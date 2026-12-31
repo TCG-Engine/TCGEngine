@@ -36,6 +36,7 @@ function CardNameToID($cardName) {
  *   [
  *     'material' => [ cardID, ... ],
  *     'mainDeck' => [ cardID, ... ],
+ *     'song' => [ cardID, ... ],
  *     'sideboard' => [ cardID, ... ],
  *     'unresolved' => [ 'cardName', ... ],   // names that couldn't be matched
  *   ]
@@ -43,6 +44,7 @@ function CardNameToID($cardName) {
  * Supported section headers (case-insensitive):
  *   # Material Deck  /  # Material
  *   # Main Deck      /  # Main
+ *   # Song Deck      /  # Song
  *   # Sideboard
  *
  * Card lines:  <qty> <card name>   e.g.  4 Fireball
@@ -51,6 +53,7 @@ function ParseFreeTextDeck($text) {
     $material   = [];
     $mainDeck   = [];
     $sideboard  = [];
+    $song = [];
     $unresolved = [];
 
     $currentSection = 'main'; // default if no header seen
@@ -67,6 +70,10 @@ function ParseFreeTextDeck($text) {
         }
         if (preg_match('/^#\s*main(\s+deck)?\s*$/i', $line)) {
             $currentSection = 'main';
+            continue;
+        }
+        if (preg_match('/^#\s*song(\s+deck)?\s*$/i', $line)) {
+            $currentSection = 'song';
             continue;
         }
         if (preg_match('/^#\s*sideboard\s*$/i', $line)) {
@@ -91,6 +98,8 @@ function ParseFreeTextDeck($text) {
             for ($i = 0; $i < $quantity; ++$i) {
                 if ($currentSection === 'material') {
                     $material[] = $cardID;
+                } elseif ($currentSection === 'song') {
+                    $song[] = $cardID;
                 } elseif ($currentSection === 'sideboard') {
                     $sideboard[] = $cardID;
                 } else {
@@ -104,6 +113,7 @@ function ParseFreeTextDeck($text) {
         'material'   => $material,
         'mainDeck'   => $mainDeck,
         'sideboard'  => $sideboard,
+        'song' => $song,
         'unresolved' => $unresolved,
     ];
 }

@@ -192,6 +192,16 @@ function GABotLegalActions($gameName, $player) {
         }
     }
 
+    if(GetCurrentPhase()==="MAIN" && intval(GetTurnPlayer())===intval($player)) foreach(GetMaterial($player) as $i=>$obj) {
+        if(GACBLTrialMaterialPermission($player,$obj)) $actions[]=["playerID"=>$player,"mode"=>10002,"cardID"=>"myMaterial-$i!FSM!"];
+    }
+
+    foreach(GetBanish($player) as $i => $obj) {
+        if(GACanActivateCompiled($player, $obj)) {
+            $actions[] = ['playerID' => $player, 'mode' => 10002, 'cardID' => "myBanish-$i!FSM!"];
+        }
+    }
+
     // BeginCombatPhase forbids the opening player's first-turn attacks. Do not
     // offer them only to have the controller execute and retry each rejection.
     $openingAttackBlocked = IsFirstTurnAttackLocked($player);

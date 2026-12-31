@@ -128,6 +128,8 @@ function InferOpportunityWindowId($nextHandler, $firstPlayer = null, $nextPlayer
 }
 
 function QueueEffectStackOpportunityRound($priorityPlayer, $windowId = "STACK_RESPONSE") {
+    GACheckProgramLinks();
+    if(GACBLDeclarePendingTargets()) return true;
     $effectStack = GetLiveEffectStackEntries();
     if(empty($effectStack)) return false;
 
@@ -417,13 +419,20 @@ function NegateCardActivation($player, $targetMZ, $destinationMode = "default") 
     if(($target->TriggerType ?? '') === 'DTR_EVENT' && !empty($target->Counters['tristanIntentToken'])) {
         GATristanReleaseIntent(intval($target->Controller), $target->Counters['tristanIntentToken']);
     }
+    if(!in_array($target->TriggerType ?? '', ['', '-'], true)) {
+        $target->Remove();
+        DecisionQueueController::CleanupRemovedCards();
+        return true;
+    }
     $cardID = $target->CardID;
     $controller = intval($target->Controller);
     $dest = NegatedActivationDestination($targetMZ, $destinationMode);
     global $playerID;
     $savedPlayerID = $playerID;
     $playerID = $controller;
-    MZMove($controller, $targetMZ, $dest);
+    if (($target->TriggerType ?? '') === 'PREMIERE'
+        || in_array('TEMPORARY_ACTIVATION_COPY', $target->TurnEffects ?? [], true)) $target->Remove();
+    else MZMove($controller, $targetMZ, $dest);
     $playerID = $savedPlayerID;
     ReconcileEffectStackSourceZones();
     TrackCardActivationNegated($player, $cardID, $controller);
@@ -1126,6 +1135,7 @@ function CanUseFastOpportunityGraveyardCard($player, $mzID, $obj) {
 }
 
 function CanUseFastOpportunityBanishCard($player, $mzID, $obj) {
+    if(GAIsCompiled($obj)) return GACanActivateCompiled($player, $obj, true);
     if($obj === null || (isset($obj->removed) && $obj->removed)) return false;
     if(CardSpeed($obj->CardID) !== true) return false;
     if(!CanActivateOpportunityCard($player, $mzID, $obj)) return false;
@@ -1420,6 +1430,7 @@ function TryLostPromisesMemory($player, $mzID) {
  * $player = the player who just placed a card on the EffectStack.
  */
 $customDQHandlers["EffectStackOpportunity"] = function($player, $parts, $lastDecision) {
+    DecisionQueueController::ClearVariable("cblArcaneReserveCard");
     ReconcileEffectStackSourceZones();
     DecisionQueueController::CleanupRemovedCards();
     $effectStack = GetLiveEffectStackEntries();
@@ -1437,6 +1448,7 @@ $customDQHandlers["EffectStackOpportunity"] = function($player, $parts, $lastDec
         }
         unset($activation->Counters['activationCostTriggers']);
         GAActivationCompleted(intval($activation->Controller), $activation);
+        GAQueueSongPremiere($activation);
         DispatchMacroListeners("CardActivationDeclared", intval($activation->Controller), [
             "cardID" => $activation->CardID, "element" => EffectiveCardElement($activation),
             "type" => EffectiveCardType($activation),
@@ -1446,6 +1458,8 @@ $customDQHandlers["EffectStackOpportunity"] = function($player, $parts, $lastDec
         DecisionQueueController::ClearVariable('DispatchingActivation');
         if(DecisionQueueController::GetVariable('PendingTriggerOrderGroup')) return;
     }
+    if(GADeclarePendingPremiereTargets()) return;
+    if(GACBLDeclarePendingTargets()) return;
     if(!QueueEffectStackOpportunityRound($player, GetEffectStackWindowId())) {
         ResolveTopOfEffectStack();
     }
@@ -1660,7 +1674,9 @@ function PushTriggeredAbilityNow($player, $cardID, $triggerType, $context = []) 
         CardID: $cardID,
         Controller: $player,
         TriggerType: $triggerType,
-        Counters: $context
+        Counters: $context,
+        TriggerSourceUniqueID:intval($context['enterSourceUniqueID'] ?? 0),
+        TriggerCopiedCardID:strval($context['enterCopiedCardID'] ?? '')
     );
     if($stackObj === null) return false;
 
@@ -1756,7 +1772,7 @@ function EndTriggeredAbilityBatch() {
  * sourceMZ is missing or two candidates share one (can't render a choice that isn't unambiguous).
  */
 function QueueTriggerStackOrderChoice($controller, $group) {
-    if(GALightweaverNeedsOrderChoice($group)) {
+    if(GALightweaverNeedsOrderChoice($group) || isset($group[0]['context']['enterSourceUniqueID'])) {
         DecisionQueueController::StoreVariable('PendingTriggerOrderGroup', base64_encode(json_encode($group)));
         DecisionQueueController::StoreVariable('PendingTriggerOrderChosen', base64_encode(json_encode([])));
         GALightweaverOrderPick($controller);
@@ -1833,9 +1849,13 @@ function PushOrderedTriggeredAbilities($orderedEntries) {
             CardID: $e['cardID'],
             Controller: $e['player'],
             TriggerType: $e['triggerType'],
-            Counters: $e['context']
+            Counters: $e['context'],
+            TriggerSourceUniqueID:intval($e['context']['enterSourceUniqueID'] ?? 0),
+            TriggerCopiedCardID:strval($e['context']['enterCopiedCardID'] ?? '')
         );
-        if ($stackObj !== null) { $pushed = true; $lastPlayer = $e['player']; }
+        if ($stackObj !== null) {
+            $pushed = true; $lastPlayer = $e['player'];
+        }
     }
     if ($pushed && DecisionQueueController::GetVariable("ResolvingEffectStack") !== "YES" && DecisionQueueController::GetVariable("DispatchingActivation") !== "YES") {
         DecisionQueueController::AddDecision($lastPlayer, "CUSTOM", "EffectStackOpportunity", 100, dontSkipOnPass:1);
@@ -1922,7 +1942,18 @@ function ResolveTopOfEffectStack() {
         $cardID = $topObj->CardID ?? "";
         $sourceUniqueID = intval($topObj->TriggerSourceUniqueID ?? 0);
         $copiedCardID = $topObj->TriggerCopiedCardID ?? "";
-        FireEnterTriggeredAbility($cardOwner, $cardID, $sourceUniqueID, $copiedCardID);
+        if(isset($GLOBALS['enterTargetsAbilities'][$cardID.':0'])) {
+            GASetTargetResolutionContext($cardOwner, $topObj);
+            $oldSource=$GLOBALS['gaDeclaredSourceCard'] ?? null;
+            $GLOBALS['gaDeclaredSourceCard']=$cardID;
+            try {
+                if(!GADeclaredTargetsFizzle()) FireEnterTriggeredAbility($cardOwner, $cardID, $sourceUniqueID, $copiedCardID);
+            } finally { $GLOBALS['gaDeclaredSourceCard']=$oldSource; }
+        } else FireEnterTriggeredAbility($cardOwner, $cardID, $sourceUniqueID, $copiedCardID);
+        $topObj->Remove();
+        DecisionQueueController::CleanupRemovedCards();
+    } else if($triggerType === "PREMIERE") {
+        GAFireSongPremiere(intval($cardOwner), $topObj);
         $topObj->Remove();
         DecisionQueueController::CleanupRemovedCards();
     } else if($triggerType === "BREW") {
@@ -1937,6 +1968,14 @@ function ResolveTopOfEffectStack() {
         if(function_exists("FireWitherTriggeredAbility")) {
             FireWitherTriggeredAbility($cardOwner);
         }
+        $topObj->Remove();
+        DecisionQueueController::CleanupRemovedCards();
+    } else if($triggerType === "PROGRAM_EVENT") {
+        GAProgramFireEvent($cardOwner,$topObj->CardID);
+        $topObj->Remove();
+        DecisionQueueController::CleanupRemovedCards();
+    } else if($triggerType === "AUTOMATON_EVENT") {
+        GACBLFireEvent($cardOwner,$topObj);
         $topObj->Remove();
         DecisionQueueController::CleanupRemovedCards();
     } else if($triggerType === "DTR_EVENT") {
@@ -2027,7 +2066,13 @@ function ResolveTopOfEffectStack() {
         DecisionQueueController::CleanupRemovedCards();
     } else if($triggerType === "ON_KILL") {
         $cardID = $topObj->CardID ?? "";
-        if(function_exists("FireKillTriggeredAbility")) {
+        if(isset($GLOBALS['killTargetsAbilities'][$cardID.':0'])) {
+            GASetTargetResolutionContext($cardOwner,$topObj);
+            $oldSource=$GLOBALS['gaDeclaredSourceCard'] ?? null;
+            $GLOBALS['gaDeclaredSourceCard']=$cardID;
+            try { if(!GADeclaredTargetsFizzle()) FireKillTriggeredAbility($cardOwner,$cardID); }
+            finally {$GLOBALS['gaDeclaredSourceCard']=$oldSource;}
+        } else if(function_exists("FireKillTriggeredAbility")) {
             FireKillTriggeredAbility($cardOwner, $cardID);
         }
         $topObj->Remove();
@@ -2073,6 +2118,7 @@ function ResolveTopOfEffectStack() {
  * @param string $windowId    Stable shortcut-window ID used for auto-pass preferences.
  */
 function GrantOpportunityWindow($firstPlayer, $nextHandler, $nextPlayer = null, $windowId = "") {
+    GACheckProgramLinks();
     if($nextPlayer === null) $nextPlayer = $firstPlayer;
     $secondPlayer = ($firstPlayer == 1) ? 2 : 1;
 
