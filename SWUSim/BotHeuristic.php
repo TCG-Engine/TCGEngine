@@ -143,6 +143,17 @@ SWUBotRegisterChooser('random', function (array $actions, array $legal) {
     return $actions[$index] ?? $actions[0];
 });
 
+// TEST-ONLY: SWUBOT_VARIANT_P<seat>="no-wipedraw" applies a feature variant ON TOP of the profile's own, so a switch can be measured
+// together with '@valuenet' (a profile carries only one variant). Unset (production) = nothing. An unknown name throws: a typo must
+// not run as a silent control arm.
+function _SWUBotSeatEnvVariant(int $seat): array {
+    $v = strval(getenv('SWUBOT_VARIANT_P' . $seat) ?: '');
+    if ($v === '') return [];
+    $off = SWUBotVariantDisabled($v);
+    if ($off === null) throw new RuntimeException("SWUBOT_VARIANT_P$seat: unknown variant '$v'");
+    return $off;
+}
+
 // ── 'heuristic-aggro' / 'heuristic-normal' / 'heuristic-control' ─────────────────────────────────
 // The RL bots spec's decision stack (Section 2): rules 1–2 on the full candidate set (lethal outranks the
 // style), then the style filter (layer 1) and the resourcing-floor constraint, then the remaining layer-2
@@ -158,7 +169,7 @@ SWUBotRegisterChooser('random', function (array $actions, array $legal) {
 function SWUBotHeuristicChoose(string $style, array $actions, array $legal, string $variant = ''): ?array {
     $prev = $GLOBALS['SWUBotDisabledFeatures'] ?? [];
     $prevRl = $GLOBALS['SWURlOn'] ?? false;
-    SWUBotSetDisabledFeatures(SWUBotVariantDisabled($variant) ?? []);
+    SWUBotSetDisabledFeatures(array_merge(SWUBotVariantDisabled($variant) ?? [], _SWUBotSeatEnvVariant(intval($legal['playerID'] ?? 0))));
     $GLOBALS['SWUBotLastDecisionDisabled'] = $GLOBALS['SWUBotDisabledFeatures'];
     $GLOBALS['SWURlOn'] = ($variant === 'rl');   // the learned layer (SWUSim/Rl/SwuPolicy.php), fallback decisions only
     $prevValue = $GLOBALS['SWUValueOn'] ?? false;

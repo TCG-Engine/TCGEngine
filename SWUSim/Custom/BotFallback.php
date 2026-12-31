@@ -1145,10 +1145,10 @@ function SWUBotScoreAction(array $ctx, array $action, int $index): float {
                 if (SWUBotFeatureOn('picks') && SWUBotFeatureOn('unique') && !$replay && _SWUBotUniqueClash($seat, $cid) && _SWUBotUniqueCopyHealthy($seat, $cid)) return -0.5;
                 $guides = $ctx['_guides'] ?? _SWUBotGuides($ctx);
                 if ($guides['maxUnits'] === strval($action['cardID'] ?? '')) $v += $W['maxUnits'];
-                // Feature 'wipeinit' (p36): a unit played into the arena of the wipe I am setting up for next round dies to it.
+                // '@try-wipeinit' (off since 2026-12-31): a unit played into the arena of the wipe I am setting up for next round dies to it.
                 // Feature 'selectivewipe' (p42): …unless that wipe is SELECTIVE ("Defeat any number of …", ASH_053 Pre Vizsla) — its player
                 // picks the units, so it never takes mine (user report 2026-10-09: Krennic Blue took the initiative at 7 resources with units in hand).
-                if (SWUBotFeatureOn('wipeinit') && str_contains(strval(CardType($cid)), 'Unit') && ($wp = _SWUBotWipeNextRound($seat)) !== null
+                if (SWUBotProposalOn('wipeinit') && str_contains(strval(CardType($cid)), 'Unit') && ($wp = _SWUBotWipeNextRound($seat)) !== null
                     && !(SWUBotFeatureOn('selectivewipe') && _SWUBotWipeIsSelective($wp['cid']))
                     // Feature 'mitigation' (p42): …nor a unit that mitigates THIS round's damage (a Sentinel, an Ambush kill, Krennic fodder).
                     && !(SWUBotFeatureOn('mitigation') && _SWUBotMitigationPlay($seat, $cid))

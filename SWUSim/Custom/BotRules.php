@@ -1234,7 +1234,7 @@ function SWUBotRuleBankCredits(array $ctx): ?array {
     return _SWUBotFind($ctx, fn($a) => SWUBotSelectionCount($a) === $n);
 }
 
-// ── Features 'wipeinit' + 'wipedraw' (p36) — claim the initiative so next round's wipe goes FIRST ───────────────────────
+// ── '@try-wipeinit' (off since 2026-12-31) + feature 'wipedraw' (p36) — claim the initiative so next round's wipe goes FIRST ───────────────────────
 // Owner 2026-10-04: "this can be for both HSD or SRI … it might be best to not let the opponent take initiative and get another
 // 5+ damage in if you claim and wipe a space aggro deck"; and of Hemlock players claiming every round with no wipe in hand:
 // "they claim in hopes of drawing a wipe". Ninin's games: claimed R5 -> Hyperspace Disaster R6 (vs Vader Yellow); claimed R6 ->
@@ -1290,7 +1290,7 @@ function _SWUBotWipeDrawChance(int $seat): ?array {
 }
 
 function SWUBotRuleInitiativeForWipe(array $ctx): ?array {
-    $hand = SWUBotFeatureOn('wipeinit'); $draw = SWUBotFeatureOn('wipedraw');
+    $hand = SWUBotProposalOn('wipeinit'); $draw = SWUBotFeatureOn('wipedraw');
     if ((!$hand && !$draw) || !_SWUBotIsFreePlay($ctx)) return null;
     $seat = intval($ctx['seat']); $opp = intval($ctx['opp']);
     // Feature 'midwipeinit' (p72): a MIDRANGE seat claims for its wipe too, but only to survive — their board is lethal next round and
@@ -1606,7 +1606,7 @@ function SWUBotRulesAfterFilter(): array {
         'krennic-plan'             => 'SWUBotRuleKrennicPlan',           // proposal 'krennicplan' — inert unless "@try-krennicplan"
         'control-wipe'             => 'SWUBotRuleControlWipe',
         'initiative-for-answer'    => 'SWUBotRuleInitiativeForAnswer',   // proposal 'initiative' — inert unless "@try-initiative"
-        'initiative-for-wipe'      => 'SWUBotRuleInitiativeForWipe',     // features 'wipeinit' + 'wipedraw' (p36), 'midwipeinit' (p72)
+        'initiative-for-wipe'      => 'SWUBotRuleInitiativeForWipe',     // 'wipedraw' (p36), 'midwipeinit' (p72), '@try-wipeinit'
         'survival-claim'           => 'SWUBotRuleSurvivalClaim',         // feature 'survivalclaim' (p72)
         'kill-first'               => 'SWUBotRuleKillFirst',             // proposal 'killfirst'
         'krennic-ramp'             => 'SWUBotRuleKrennicRamp',           // proposal 'krennicramp'

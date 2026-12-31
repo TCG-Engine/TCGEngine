@@ -448,8 +448,7 @@ const SWU_BOT_PART35_FEATURES = ['lockpiece'];
 //                 Guard: bot_disclosereserve_test.php.
 //   condemnfore — an attacker under an ENEMY Condemn expects -6 power when the defender can disclose (the defender knows its hand;
 //                 others see its hand size). Condemned Ahsoka was blanked three times (same game). Guard: bot_condemnfore_test.php.
-//   wipeinit    — a relevant wipe (Hyperspace Disaster / Single Reactor Ignition) castable NEXT round: claim the initiative so it
-//                 goes first, and hold units out of its arena (owner ruling; Ninin's R5/R6 claims). Guard: bot_wipeinit_test.php.
+//   (wipeinit   — claim + hold units for a wipe IN HAND castable next round: switched OFF 2026-12-31, now '@try-wipeinit'.)
 //   wipedraw    — no such wipe in hand, but some in the deck: claim on the 2-draw chance x the damage it stops (owner: "they claim in
 //                 hopes of drawing a wipe" — Reprint_Cad, every round). Guard: bot_wipeinit_test.php.
 //   searchpick  — a deck-search pick never takes a unique already in play or twice (-1 each); the bridge now also OFFERS the maximal
@@ -462,7 +461,7 @@ const SWU_BOT_PART35_FEATURES = ['lockpiece'];
 //   stacklethal — a Support flip turn plans its stacked-buff attacker by its projected SINGLE attack (+ Plot buffs left + its own On
 //                 Attack boost); a lethal one goes first. Three Jar Jars on Mando's N-1 (Ninin vs RussellHoskins R5). Guard:
 //                 bot_stacklethal_test.php.
-const SWU_BOT_PART36_FEATURES = ['upgradecost', 'defeatimmune', 'disclosereserve', 'condemnfore', 'wipeinit', 'wipedraw', 'searchpick',
+const SWU_BOT_PART36_FEATURES = ['upgradecost', 'defeatimmune', 'disclosereserve', 'condemnfore', 'wipedraw', 'searchpick',
                                  'ndsetup', 'onattackfinish', 'stacklethal'];
 
 // Part 37 (2026-10-05): 'actionclock' — "am I winning the race?" (SWUBotIsRacing) counted in ACTIONS: every unit attacks once a round,
@@ -1217,6 +1216,10 @@ function SWUBotActiveWeightFloor(): ?array {
 // make SWUBotProposalOn() false forever and silently switch the shipped behaviour off. Shipped 2026-09-18:
 // 'sentinelkeep' and 'wipethreat' (2026-09-18), 'threathold' (2026-09-19). Their history stays in the feature comment.
 const SWU_BOT_PROPOSALS = [
+    // Was feature 'wipeinit' (p36), OFF since 2026-12-31 (owner): a relevant wipe in hand castable NEXT round = claim the initiative so
+    // it goes first, and hold units out of its arena. With the live brain, 4,000 paired games each, turning it off measured +1.5pp for
+    // Hemlock Red (p .0007) and +0.6pp for 263 other wipe decks (p .02); the claim is the costly half, the hold alone changed nothing.
+    'wipeinit',
     // Owner 2026-09-18 (Q7 / 5.7): "control wants to minimize damage to below 50-60% of their base total by the
     // 6R/7R turn. if they keep it below 40% then they are performing really well." While a control seat is OVER
     // that pace it plays defensively: trades and removal up, healing up, base damage down. Control wing only.

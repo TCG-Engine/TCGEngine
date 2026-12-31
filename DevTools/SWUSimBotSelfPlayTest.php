@@ -661,7 +661,7 @@ function SWUBotTestRunJobs(array $args) {
       if ($pid === 0) {
         if (getenv('SWU_JOBS_FAIL_FIRST_ATTEMPT') === '1' && $job['attempt'] === 1) exit(3);   // TEST HOOK (fork_jobs_runner_test): a transient failure
         @unlink("$out/traces/{$job['key']}.jsonl");
-        putenv('SWUBOT_TRACE=' . "$out/traces/{$job['key']}.jsonl"); putenv('SWUBOT_TRACE_MODE=combo');
+        putenv('SWUBOT_TRACE=' . "$out/traces/{$job['key']}.jsonl"); putenv('SWUBOT_TRACE_MODE=' . (getenv('SWUBOT_TRACE_MODE_OVERRIDE') ?: 'combo'));   // e.g. full: every decision, not only combos
         if ($args['valueLogRate'] !== null) {
           @unlink("$out/pos/{$job['key']}.jsonl");
           putenv('SWU_VALUE_LOG=' . "$out/pos/{$job['key']}.jsonl"); putenv('SWU_VALUE_SEED=' . $job['key']); putenv('SWU_VALUE_LOG_RATE=' . $args['valueLogRate']);
